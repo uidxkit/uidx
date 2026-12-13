@@ -5,6 +5,16 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # typescript-eslint (peer range <6.1) and the TS 7 native compiler do
+      # not work together yet; revisit when typescript-eslint supports TS 7.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # canvaskit-wasm must stay inside @open-pencil/core's range (^0.40.0 for
+      # 0.14.x). 0.42 broke WebGL setup at run time. Move it together with an
+      # @open-pencil/core upgrade, not on its own.
+      - dependency-name: canvaskit-wasm
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
     groups:
       development-tools:
         dependency-type: development
