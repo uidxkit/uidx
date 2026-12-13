@@ -365,8 +365,10 @@ describe('carrying instance values (F9)', () => {
   it('keeps the renamed key where it was, so the order does not reshuffle', async () => {
     const panel = mountFor(new Map([['home.uidx', home]]), 'button.uidx')
     await rename(panel, 'label', 'caption')
-    const [byFile] = panel.emitted('remap')![0] as [Map<string, { value: object }[]>]
-    expect(Object.keys(byFile.get('home.uidx')![0]!.value)).toEqual(['caption', 'showIcon'])
+    const [byFile] = panel.emitted('remap')![0]!
+    const patch = byFile.get('home.uidx')![0]!
+    if (patch.op !== 'set') throw new Error(`expected a set patch, got ${patch.op}`)
+    expect(Object.keys(patch.value as object)).toEqual(['caption', 'showIcon'])
   })
 
   it('stays a plain single-file edit when nothing else names it', async () => {

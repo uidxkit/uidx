@@ -34,7 +34,7 @@
     "tinyglobby": "^0.2.10",
     "yaml": "^2.7.0",
     "@uidx/agent": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.30.0"
+    "@modelcontextprotocol/sdk": "^1.32.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
