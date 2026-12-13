@@ -259,8 +259,7 @@ onUnmounted(() => {
                 @mouseenter="preview = name"
                 @click="choose(name)"
               >
-                <span>{{ name }}</span
-                ><small>{{ source(name) }}</small>
+                <span>{{ name }}</span><small>{{ source(name) }}</small>
               </button>
               <p v-if="!families.length" class="empty">
                 No matching fonts. Add a Google font or upload your own.

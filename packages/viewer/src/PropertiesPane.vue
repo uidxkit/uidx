@@ -1304,9 +1304,8 @@ function onDetach(prop: string, value: JsonValue): void {
     />
     <section v-if="fillSlot" class="fill-actions">
       <p class="note">
-        This fills the slot <strong>{{ fillSlot.name }}</strong
-        >. Its layout belongs to the component that declares it; what is inside is this
-        page&rsquo;s.
+        This fills the slot <strong>{{ fillSlot.name }}</strong>. Its layout belongs to the
+        component that declares it; what is inside is this page&rsquo;s.
       </p>
       <div class="fill-buttons">
         <button

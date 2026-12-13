@@ -169,8 +169,7 @@ function reset(name: string): void {
           :title="`Remove ${u.name} from this instance`"
           @click="reset(u.name)"
         >
-          {{ u.name }}</button
-        ><span v-if="i < undeclared.length - 1">, </span>
+          {{ u.name }}</button><span v-if="i < undeclared.length - 1">, </span>
       </template>
       — click to drop {{ undeclared.length === 1 ? 'it' : 'them' }}.
     </p>
