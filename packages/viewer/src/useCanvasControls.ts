@@ -684,9 +684,12 @@ export function createCanvasController(
     // Hover feedback, so it is obvious what a click would hit — which means it
     // has to honour the same modifier the click will.
     const point = toCanvas(event)
-    const hit = pick(point.x, point.y, isDeep(event))
+    const deep = isDeep(event)
+    const hit = pick(point.x, point.y, deep)
     editor.setHoveredNode(hit?.id ?? null)
-    updateCursor(point)
+    // The cursor asks the shallow question; when the hover asked the same one,
+    // its answer is reused rather than walking the page a second time.
+    updateCursor(point, deep ? undefined : hit)
     repaint()
   }
 
@@ -1359,7 +1362,7 @@ export function createCanvasController(
    * the corner rotate zones are not drawn at all, so for those it is the only
    * affordance there is.
    */
-  const updateCursor = (point: Point): void => {
+  const updateCursor = (point: Point, shallowHit?: { id: string } | null): void => {
     const style = canvas.style
     if (!style) return
     // The points are the only targets inside vertex editing, and they are
@@ -1390,7 +1393,7 @@ export function createCanvasController(
         return
       }
     }
-    const hit = pick(point.x, point.y, false)
+    const hit = shallowHit !== undefined ? shallowHit : pick(point.x, point.y, false)
     const node = hit ? editor.graph?.getNode(hit.id) : undefined
     // A flowed child is draggable again since D7 — as a reorder rather than a
     // move, but the hand that grabs it is the same one, so the cursor says so.

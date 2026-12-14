@@ -178,9 +178,15 @@ watch(
   () => props.selection?.[0],
   (address) => {
     if (!address) return
-    const next = new Set(collapsed.value)
-    for (const ancestor of ancestorsOf(address)) next.delete(ancestor)
-    collapsed.value = next
+    // Only a selection under a collapsed row replaces the set. A fresh set on
+    // every selection re-ran `expanded` and `rows` over the whole tree, which
+    // is every click on an 8,000-layer page paying for the entire rail.
+    const closed = ancestorsOf(address).filter((ancestor) => collapsed.value.has(ancestor))
+    if (closed.length) {
+      const next = new Set(collapsed.value)
+      for (const ancestor of closed) next.delete(ancestor)
+      collapsed.value = next
+    }
     // `flush: 'post'` below is what makes this safe to call synchronously: it
     // guarantees this callback runs after the newly-expanded row's element
     // has landed in the DOM (and in `rowEls`), rather than racing a `nextTick`

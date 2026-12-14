@@ -139,7 +139,11 @@ const resolveAsset = (src: string): string | undefined => assets.hashOf(src)
 
 // Before mount, deliberately: `useCanvas` asks the font manager for Inter as
 // soon as it mounts, and seeding after that is too late for the first paint.
-void seedFonts()
+// A failed seed still lets the page draw, with whatever fonts did arrive.
+const fontsSeeded = seedFonts().then(
+  () => undefined,
+  () => undefined,
+)
 
 const scene = shallowRef<SceneResult | null>(null)
 const editor = createEditor({
@@ -167,8 +171,16 @@ let surfacesReady = 0
 const onSurfaceReady = (): void => {
   surfacesReady += 1
   if (surfacesReady < 2) return
-  ready.value = true
-  void renderWithAssets(props.doc)
+  // The first build waits for the bundled faces. Each face that registers
+  // after a build bumps the renderer's font generation, which throws away every
+  // cached picture; and a build that measured text before its face arrived is
+  // rebuilt when it does. On an 8,000-node page that was five full re-renders
+  // of about a second each, back to back, in the first nine seconds after
+  // opening it. The faces are local files, so the wait is a few milliseconds.
+  void fontsSeeded.then(() => {
+    ready.value = true
+    void renderWithAssets(props.doc)
+  })
 }
 const sceneCanvas = useCanvas(sceneEl, editor, { layer: 'scene', onReady: onSurfaceReady })
 const overlayCanvas = useCanvas(canvasEl, editor, { layer: 'overlays', onReady: onSurfaceReady })
