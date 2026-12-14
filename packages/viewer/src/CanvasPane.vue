@@ -1997,8 +1997,9 @@ onUnmounted(() => unwatchGraph?.())
       </select>
     </div>
     <div v-if="controls.entered.value" class="entered-context">
-      <span :title="controls.entered.value">{{ controls.entered.value }}</span
-      ><kbd>Esc to exit</kbd>
+      <span :title="controls.entered.value">{{ controls.entered.value }}</span><kbd
+        >Esc to exit</kbd
+      >
     </div>
     <div class="canvas-dock">
       <slot name="tools" />

@@ -440,8 +440,7 @@ function chainText(cell: TokenCell): string {
             :title="type.description"
             @click="activeType = type.id"
           >
-            <i>{{ type.glyph }}</i
-            >{{ type.label }} <span>{{ type.count }}</span>
+            <i>{{ type.glyph }}</i>{{ type.label }} <span>{{ type.count }}</span>
           </button>
         </div>
         <div ref="toolbarEl" class="library-toolbar">
@@ -505,8 +504,7 @@ function chainText(cell: TokenCell): string {
             </span>
             <span class="tier-badge" :data-tier="group.tier ?? 'unassigned'">{{
               tierLabel(group.tier)
-            }}</span
-            ><span class="collection-count">{{ group.rows.length }} tokens</span
+            }}</span><span class="collection-count">{{ group.rows.length }} tokens</span
             ><button
               class="add"
               type="button"

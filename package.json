@@ -36,10 +36,10 @@
     "eslint": "^9",
     "eslint-config-prettier": "^10",
     "eslint-plugin-vue": "^9",
-    "globals": "^17.12.0",
-    "playwright": "^1.63.0",
+    "globals": "^17.15.0",
+    "playwright": "^1.65.2",
     "prettier": "^3",
-    "typescript-eslint": "^8.70.0",
+    "typescript-eslint": "^8.75.0",
     "vue-eslint-parser": "^9"
   },
   "pnpm": {
@@ -51,9 +51,19 @@
     "overrides": {
       "@xmldom/xmldom": "0.9.12",
       "expr-eval": "npm:expr-eval-fork@3.0.3",
-      "vite": "8.3.0",
+      "vite": "8.4.2",
       "esbuild": "0.28.1",
-      "js-yaml": "4.3.2"
+      "js-yaml": "4.3.2",
+      "undici@^7": "^7.30.5",
+      "undici@^8": "^8.14.1",
+      "fast-uri@^3": "^3.1.9",
+      "brace-expansion@^1": "^1.1.22",
+      "brace-expansion@^2": "^2.1.8",
+      "proxy-addr@^2": "^2.0.8",
+      "body-parser@^2": "^2.4.0",
+      "cross-spawn@^7": "^7.1.2",
+      "dompurify@^3": "^3.5.1",
+      "source-map-js@^1": "^1.3.0"
     },
     "neverBuiltDependencies": [
       "playwright"

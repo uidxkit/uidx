@@ -43,8 +43,7 @@ function confirm(): void {
           {{ tokens.length === 1 ? 'token' : 'tokens' }} inside it.
         </template>
         <template v-else
-          >This removes the empty collection <strong>{{ name }}</strong
-          >.</template
+          >This removes the empty collection <strong>{{ name }}</strong>.</template
         >
       </p>
       <details v-if="tokens.length" class="tokens">

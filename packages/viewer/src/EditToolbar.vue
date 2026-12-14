@@ -236,8 +236,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', closeOutside))
           <svg viewBox="0 0 12 12" aria-hidden="true">
             <path :d="item.icon" fill="none" stroke="currentColor" />
           </svg>
-          <span>{{ item.label }}</span
-          ><kbd>{{ item.key }}</kbd>
+          <span>{{ item.label }}</span><kbd>{{ item.key }}</kbd>
         </button>
         <p class="menu-hint">
           Draw a graphic, then make it a component to reuse it as an icon or symbol.
