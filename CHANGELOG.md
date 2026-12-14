@@ -4,6 +4,14 @@ User-visible changes are recorded here. Versions follow semantic versioning;
 pre-1.0 releases may change the design format or public APIs. Release notes must
 describe migrations when an existing document or integration is affected.
 
+## 0.1.7 — 2026-12-14
+
+- Security: updated runtime dependencies to clear 30 high and critical
+  advisories reported by `pnpm audit`, including the MCP SDK (1.32), zod,
+  ws, undici, express's body-parser and proxy-addr, cross-spawn, fast-uri and
+  DOMPurify. No API or design-format changes.
+- Dependency updates: hono 4.13.8, chokidar 5 (file watching), `ai` 7.1.
+
 ## 0.1.6 — 2026-09-25
 
 - The first `uidx dev` sets up the workspace itself when the install script did
