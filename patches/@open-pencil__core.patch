@@ -1,5 +1,90 @@
+diff --git a/dist/canvas/component-set-outlines.js b/dist/canvas/component-set-outlines.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..1202704a4bc3a44e1bab0e0e1c1a8614915ff2f4
+--- /dev/null
++++ b/dist/canvas/component-set-outlines.js
+@@ -0,0 +1,78 @@
++// Patched (uidx): the default dashed border of a COMPONENT_SET (a component's
++// variants) is drawn on the overlay layer, every frame, in screen units.
++//
++// It used to be drawn with the scene, at COMPONENT_SET_BORDER_WIDTH / zoom.
++// The scene is recorded into retained pictures (the scene picture, the
++// subtree pictures and the backing image) that are replayed at whatever zoom
++// the viewport has later, so the border kept the zoom it was recorded at:
++// recorded at 100% and viewed at 900%, it was nine times too thick, with
++// dashes to match. Overlays are drawn fresh each frame, so the border here is
++// always 1.5px wide with 6px dashes, whatever the zoom.
++//
++// The list of sets is walked once per scene version, not per frame.
++let cache = null;
++function hasVisibleStroke(node) {
++	return node.strokes.some((stroke) => stroke.visible);
++}
++function collect(graph, pageId) {
++	const out = [];
++	const walk = (parentId, ancestors) => {
++		const parent = graph.getNode(parentId);
++		if (!parent) return;
++		for (const childId of parent.childIds) {
++			const child = graph.getNode(childId);
++			if (!child || !child.visible || child.internalOnly) continue;
++			const chain = [...ancestors, child];
++			if (child.type === "COMPONENT_SET" && !hasVisibleStroke(child)) out.push(chain);
++			if (child.childIds.length > 0) walk(childId, chain);
++		}
++	};
++	walk(pageId ?? graph.rootId, []);
++	return out;
++}
++function componentSetChains(r, graph, sceneVersion) {
++	const key = `${r.pageId}|${sceneVersion}|${graph.positionPreviewVersion}`;
++	if (!cache || cache.graph !== graph || cache.key !== key || sceneVersion < 0) cache = { graph, key, chains: collect(graph, r.pageId) };
++	return cache.chains;
++}
++function applyTransform(canvas, node) {
++	canvas.translate(node.x, node.y);
++	if (node.flipX || node.flipY) {
++		canvas.translate(node.flipX ? node.width : 0, node.flipY ? node.height : 0);
++		canvas.scale(node.flipX ? -1 : 1, node.flipY ? -1 : 1);
++	}
++	if (node.rotation !== 0) canvas.rotate(node.rotation, node.width / 2, node.height / 2);
++}
++function drawComponentSetOutlines(r, canvas, graph, sceneVersion) {
++	const chains = componentSetChains(r, graph, sceneVersion);
++	if (chains.length === 0) return;
++	const vp = r.worldViewport;
++	const paint = r.auxStroke;
++	paint.setStrokeWidth(r.COMPONENT_SET_BORDER_WIDTH / r.zoom);
++	paint.setColor(r.compColor());
++	const dash = r.ck.PathEffect.MakeDash([r.COMPONENT_SET_DASH / r.zoom, r.COMPONENT_SET_DASH_GAP / r.zoom], 0);
++	paint.setPathEffect(dash);
++	canvas.save();
++	canvas.translate(r.panX, r.panY);
++	canvas.scale(r.zoom, r.zoom);
++	for (const chain of chains) {
++		const node = chain[chain.length - 1];
++		if (!chain.some((item) => item.rotation !== 0 || item.flipX || item.flipY)) {
++			let absX = 0;
++			let absY = 0;
++			for (const item of chain) {
++				absX += item.x;
++				absY += item.y;
++			}
++			if (absX > vp.x + vp.w || absY > vp.y + vp.h || absX + node.width < vp.x || absY + node.height < vp.y) continue;
++		}
++		canvas.save();
++		for (const item of chain) applyTransform(canvas, item);
++		canvas.drawRRect(r.ck.RRectXY(r.ck.LTRBRect(0, 0, node.width, node.height), 5, 5), paint);
++		canvas.restore();
++	}
++	canvas.restore();
++	paint.setPathEffect(null);
++	dash.delete();
++}
++export { drawComponentSetOutlines };
 diff --git a/dist/canvas/endpoint-strokes.js b/dist/canvas/endpoint-strokes.js
 new file mode 100644
+index 0000000000000000000000000000000000000000..57a3a91cfd7f92b759813ef24e260bce31d42f84
 --- /dev/null
 +++ b/dist/canvas/endpoint-strokes.js
 @@ -0,0 +1,36 @@
@@ -40,9 +125,10 @@ new file mode 100644
 +
 +export { drawVectorEndpointStroke };
 diff --git a/dist/canvas/labels/selection.js b/dist/canvas/labels/selection.js
+index 10d42408bb0f1beb718a19060b0f196ff3ac254e..35f2690ba7887dff6c85eb635e8e56d632f081ab 100644
 --- a/dist/canvas/labels/selection.js
 +++ b/dist/canvas/labels/selection.js
-@@ -82,13 +82,22 @@
+@@ -82,13 +82,22 @@ function drawSingleSelectionSize(r, canvas, graph, node, overlays, sizeFont) {
  	const pillColor = r.isComponentType(node.type) ? r.compColor() : r.selColor();
  	const overlayRotation = getOverlayRotation(node, overlays);
  	const abs = getAbsolutePosition(node, graph);
@@ -71,34 +157,50 @@ diff --git a/dist/canvas/labels/selection.js b/dist/canvas/labels/selection.js
  }
  function drawMultiSelectionSize(r, canvas, nodes, minX, minY, maxX, maxY, sizeFont) {
  	const sizeText = `${Math.round(maxX - minX)} × ${Math.round(maxY - minY)}`;
-diff --git a/dist/canvas/renderer.js b/dist/canvas/renderer.js
---- a/dist/canvas/renderer.js
-+++ b/dist/canvas/renderer.js
-@@ -54,6 +54,23 @@
- 	nodePictureCache = /* @__PURE__ */ new Map();
- 	nodePictureCacheGenerations = /* @__PURE__ */ new Map();
- 	subtreePictureCache = /* @__PURE__ */ new Map();
-+	/**
-+	* Patched (uidx): nodes the host reports as changed since the last frame.
-+	* The subtree picture cache used to be keyed by `sceneVersion`, so any
-+	* change re-recorded every page child; now a version bump re-records only
-+	* the chunks these nodes sit in, and everything when nothing was reported.
-+	*/
-+	dirtyNodes = /* @__PURE__ */ new Map();
-+	/**
-+	* `moveOnly` says the node's own paint did not change, only where it sits.
-+	* Its picture is recorded in its own local space, so it survives; the
-+	* cached ancestors that bake its position in do not. A reflow moves every
-+	* section after the edit, and this is what keeps those sections cached.
-+	*/
-+	markDirty(nodeId, moveOnly = false) {
-+		const existing = this.dirtyNodes.get(nodeId);
-+		this.dirtyNodes.set(nodeId, existing === false ? false : !!moveOnly);
-+	}
- 	subtreePictureCachePageId = null;
- 	subtreePictureCacheSceneVersion = -1;
- 	subtreePictureCachePositionPreviewVersion = -1;
+diff --git a/dist/canvas/renderer/pipeline.js b/dist/canvas/renderer/pipeline.js
+index 4f4527571976b996d7697a9557cc4c84e31370e3..79fb5f5d944469180801d42a453d8019537797d1 100644
+--- a/dist/canvas/renderer/pipeline.js
++++ b/dist/canvas/renderer/pipeline.js
+@@ -1,9 +1,12 @@
+ import { drawPageGuides } from "../page-guides.js";
++import { drawComponentSetOutlines } from "../component-set-outlines.js";
+ import { renderSceneBacking, updateSceneBackingPreviewState } from "./retained-backing.js";
+ import { computeDescendantVisualBounds } from "@open-pencil/scene-graph/geometry";
+ //#region src/canvas/renderer/pipeline.ts
+ function renderSceneToCanvas(r, canvas, graph, pageId) {
+ 	const prevViewport = r.worldViewport;
++	const prevOutlinesOnOverlay = r.componentSetOutlinesOnOverlay;
++	r.componentSetOutlinesOnOverlay = false;
+ 	r.worldViewport = {
+ 		x: -1e9,
+ 		y: -1e9,
+@@ -13,6 +16,7 @@ function renderSceneToCanvas(r, canvas, graph, pageId) {
+ 	const pageNode = graph.getNode(pageId);
+ 	if (pageNode) for (const childId of pageNode.childIds) r.renderNode(canvas, graph, childId, {});
+ 	r.worldViewport = prevViewport;
++	r.componentSetOutlinesOnOverlay = prevOutlinesOnOverlay;
+ }
+ function renderFromEditorState(r, state, graph, textEditor, viewportWidth, viewportHeight, showRulers = true, dpr = 1, layer = "full") {
+ 	r.dpr = dpr;
+@@ -71,6 +75,8 @@ function measure(fn) {
+ }
+ function render(r, graph, selectedIds, overlays = {}, sceneVersion = -1, layer = "full") {
+ 	r.syncFontGeneration();
++	// Patched (uidx): the live canvas draws component-set borders as overlays.
++	r.componentSetOutlinesOnOverlay = true;
+ 	const p = r.profiler;
+ 	p.beginFrame();
+ 	p.setScenePictureDrawTime(0);
+@@ -117,6 +123,7 @@ function render(r, graph, selectedIds, overlays = {}, sceneVersion = -1, layer =
+ 		canvas.restore();
+ 		canvas.save();
+ 		canvas.scale(r.dpr, r.dpr);
++		drawComponentSetOutlines(r, canvas, graph, sceneVersion);
+ 		r.drawHoverHighlight(canvas, graph, overlays.hoveredNodeId === overlays.nodeEditState?.nodeId ? null : overlays.hoveredNodeId);
+ 		r.drawEnteredContainer(canvas, graph, overlays.enteredContainerId);
+ 		p.beginPhase("render:selection");
 diff --git a/dist/canvas/renderer/retained-backing.js b/dist/canvas/renderer/retained-backing.js
+index f3aa9dce7360483533ae6e3ee37ab35d0f6b1c65..cfa3ff5acce5568fda6ee4c1ebc47814267bde3d 100644
 --- a/dist/canvas/renderer/retained-backing.js
 +++ b/dist/canvas/renderer/retained-backing.js
 @@ -1,4 +1,11 @@
@@ -113,7 +215,7 @@ diff --git a/dist/canvas/renderer/retained-backing.js b/dist/canvas/renderer/ret
  import { TransformMatrix, getWorldMatrix } from "@open-pencil/scene-graph";
  import { computeDescendantVisualBounds, effectOverflow, strokeOverflow, unionVisualBounds } from "@open-pencil/scene-graph/geometry";
  //#region src/canvas/renderer/retained-backing.ts
-@@ -127,9 +134,52 @@
+@@ -127,9 +134,52 @@ function createSceneBackingSurface(r, width, height) {
  		return null;
  	}
  }
@@ -168,7 +270,7 @@ diff --git a/dist/canvas/renderer/retained-backing.js b/dist/canvas/renderer/ret
  	r.subtreePictureCachePageId = r.pageId;
  	r.subtreePictureCacheSceneVersion = sceneVersion;
  	r.subtreePictureCachePositionPreviewVersion = graph.positionPreviewVersion;
-@@ -184,15 +234,25 @@
+@@ -184,15 +234,25 @@ function computeRetainedSubtreeBounds(graph, childId) {
  	}
  	return unionVisualBounds(visualBounds, transformedBounds);
  }
@@ -197,7 +299,7 @@ diff --git a/dist/canvas/renderer/retained-backing.js b/dist/canvas/renderer/ret
  	const prevViewport = r.worldViewport;
  	r.worldViewport = {
  		x: bounds.minX,
-@@ -200,7 +260,8 @@
+@@ -200,7 +260,8 @@ function cachedSubtreePicture(r, graph, childId, sceneVersion) {
  		w: bounds.maxX - bounds.minX,
  		h: bounds.maxY - bounds.minY
  	};
@@ -207,7 +309,7 @@ diff --git a/dist/canvas/renderer/retained-backing.js b/dist/canvas/renderer/ret
  	r.worldViewport = prevViewport;
  	const picture = recorder.finishRecordingAsPicture();
  	recorder.delete();
-@@ -226,11 +287,70 @@
+@@ -226,12 +287,71 @@ function renderBackingChild(r, graph, surface, childId, backing, sceneVersion) {
  	canvas.scale(r.dpr, r.dpr);
  	canvas.translate(backing.panX, backing.panY);
  	canvas.scale(r.zoom, r.zoom);
@@ -219,7 +321,7 @@ diff --git a/dist/canvas/renderer/retained-backing.js b/dist/canvas/renderer/ret
 +	else drawChunk(r, canvas, graph, childId, sceneVersion, 0, 0);
  	canvas.restore();
  	r.worldViewport = prevViewport;
-+}
+ }
 +/** Patched (uidx): whether a page child is big and plain enough to draw as own content plus per-child pictures. */
 +function shouldSplitChunk(graph, node) {
 +	if (!node.visible || node.internalOnly) return false;
@@ -278,13 +380,43 @@ diff --git a/dist/canvas/renderer/retained-backing.js b/dist/canvas/renderer/ret
 +}
 +function nodeHasRadiusForClip(node) {
 +	return (node.cornerRadius ?? 0) > 0 || (node.topLeftRadius ?? 0) > 0 || (node.topRightRadius ?? 0) > 0 || (node.bottomLeftRadius ?? 0) > 0 || (node.bottomRightRadius ?? 0) > 0;
- }
++}
  function sceneBackingMetrics(backing) {
  	return {
+ 		panX: backing.panX,
+diff --git a/dist/canvas/renderer.js b/dist/canvas/renderer.js
+index f8ab380eff823a1ee86efcd9688e94ac89267a34..dcfd42cd6acc178bf39231aff9d9a597cd130467 100644
+--- a/dist/canvas/renderer.js
++++ b/dist/canvas/renderer.js
+@@ -54,6 +54,23 @@ var SkiaRenderer = class {
+ 	nodePictureCache = /* @__PURE__ */ new Map();
+ 	nodePictureCacheGenerations = /* @__PURE__ */ new Map();
+ 	subtreePictureCache = /* @__PURE__ */ new Map();
++	/**
++	* Patched (uidx): nodes the host reports as changed since the last frame.
++	* The subtree picture cache used to be keyed by `sceneVersion`, so any
++	* change re-recorded every page child; now a version bump re-records only
++	* the chunks these nodes sit in, and everything when nothing was reported.
++	*/
++	dirtyNodes = /* @__PURE__ */ new Map();
++	/**
++	* `moveOnly` says the node's own paint did not change, only where it sits.
++	* Its picture is recorded in its own local space, so it survives; the
++	* cached ancestors that bake its position in do not. A reflow moves every
++	* section after the edit, and this is what keeps those sections cached.
++	*/
++	markDirty(nodeId, moveOnly = false) {
++		const existing = this.dirtyNodes.get(nodeId);
++		this.dirtyNodes.set(nodeId, existing === false ? false : !!moveOnly);
++	}
+ 	subtreePictureCachePageId = null;
+ 	subtreePictureCacheSceneVersion = -1;
+ 	subtreePictureCachePositionPreviewVersion = -1;
 diff --git a/dist/canvas/scene.js b/dist/canvas/scene.js
+index 3dde731c3c5da72761f19eb8f4d0014a3e142a42..c9b81213626bf0b3c6ea23a915c50e1c9b4e10c3 100644
 --- a/dist/canvas/scene.js
 +++ b/dist/canvas/scene.js
-@@ -13,6 +13,7 @@
+@@ -13,6 +13,7 @@ import { configureStrokePaint, drawDashedRRectWithSolidCorners, drawStyledRRectS
  import { drawFigmaDerivedText } from "./text/derived.js";
  import { getAbsolutePositionFull } from "@open-pencil/scene-graph";
  import { computeDescendantVisualBounds } from "@open-pencil/scene-graph/geometry";
@@ -292,7 +424,18 @@ diff --git a/dist/canvas/scene.js b/dist/canvas/scene.js
  //#region src/canvas/scene.ts
  function drawVisibleFills(r, node, graph, draw) {
  	paintFills(r, node.fills, node, graph, draw);
-@@ -317,6 +318,11 @@
+@@ -175,6 +176,10 @@ function renderComponentSet(r, canvas, node, graph) {
+ 		});
+ 		return;
+ 	}
++	// Patched (uidx): the live canvas draws this border on its overlay layer
++	// (see component-set-outlines.js), because anything drawn here is replayed
++	// from cached pictures at later zooms. Exports and thumbnails still draw it.
++	if (r.componentSetOutlinesOnOverlay) return;
+ 	r.auxStroke.setStrokeWidth(r.COMPONENT_SET_BORDER_WIDTH / r.zoom);
+ 	r.auxStroke.setColor(r.compColor());
+ 	r.auxStroke.setPathEffect(r.ck.PathEffect.MakeDash([r.COMPONENT_SET_DASH / r.zoom, r.COMPONENT_SET_DASH_GAP / r.zoom], 0));
+@@ -317,6 +322,11 @@ function renderShapeUncached(r, canvas, node, graph) {
  	const vectorPaths = node.type === "VECTOR" ? r.getVectorPaths(node) : null;
  	const vectorStroke = node.type === "VECTOR" ? vectorStrokePaths(r, node) : null;
  	forVisibleStrokes(r, node, graph, (stroke, color) => {
@@ -304,7 +447,7 @@ diff --git a/dist/canvas/scene.js b/dist/canvas/scene.js
  		if (stroke.dashPattern && stroke.dashPattern.length > 0 && node.type === "VECTOR" && node.vectorNetwork) {
  			const centerline = vectorNetworkToCenterlinePath(r.ck, node.vectorNetwork);
  			drawVectorPathStrokes(r, canvas, [centerline], stroke, color, node.strokeMiterLimit);
-@@ -431,6 +437,6 @@
+@@ -431,6 +441,6 @@ function renderText(r, canvas, node, fill) {
  	canvas.restore();
  }
  //#endregion
@@ -313,10 +456,59 @@ diff --git a/dist/canvas/scene.js b/dist/canvas/scene.js
  
  //# sourceMappingURL=scene.js.map
 \ No newline at end of file
+diff --git a/dist/canvas/text/index.js b/dist/canvas/text/index.js
+index b29c3b72b0b479cef12e06d4ef7e3db6c08d3bbc..0f1709f92b64fc97cbb0c198f99efde68391e545 100644
+--- a/dist/canvas/text/index.js
++++ b/dist/canvas/text/index.js
+@@ -181,12 +181,12 @@ function resolveParagraphFontFamilies(primary, style, arabicFallbacks, cjkFallba
+ 	return resolved;
+ }
+ function getParagraphTextAlign(ck, node) {
+-	const direction = resolveNodeTextDirection(node);
++	// Patched (uidx): Left and Right are physical alignment, independent of text direction.
+ 	switch (node.textAlignHorizontal) {
+ 		case "CENTER": return ck.TextAlign.Center;
+-		case "RIGHT": return direction === "RTL" ? ck.TextAlign.Left : ck.TextAlign.Right;
++		case "RIGHT": return ck.TextAlign.Right;
+ 		case "JUSTIFIED": return ck.TextAlign.Justify;
+-		default: return direction === "RTL" ? ck.TextAlign.Right : ck.TextAlign.Left;
++		default: return ck.TextAlign.Left;
+ 	}
+ }
+ function textFontVariations(variations) {
+diff --git a/dist/canvaskit.js b/dist/canvaskit.js
+index e361cd132ff4213456194a125256ce2ac1b11bc4..a2358d4a19ded4a7cee0274bdebcf3989c3745a0 100644
+--- a/dist/canvaskit.js
++++ b/dist/canvaskit.js
+@@ -1,13 +1,22 @@
+ import { IS_BROWSER } from "./constants.js";
+ import CanvasKitInit from "canvaskit-wasm";
+ //#region src/canvaskit.ts
++// Patched (uidx): a file URL's pathname is not a filesystem path on Windows —
++// it reads "/D:/…" with forward slashes, and CanvasKit resolved that against
++// the current drive to "D:\D:\…" (ENOENT). Converted by hand rather than
++// through node:url, because this module is also bundled for the browser.
++function fileUrlToPath(url) {
++	let path = decodeURIComponent(url.pathname);
++	if (/^\/[A-Za-z]:\//.test(path)) path = path.slice(1).replace(/\//g, "\\");
++	return path;
++}
+ let instance = null;
+ async function getCanvasKit(options) {
+ 	if (instance) return instance;
+ 	const defaultLocate = (file) => {
+ 		if (!IS_BROWSER) {
+ 			const ckPath = import.meta.resolve("canvaskit-wasm");
+-			return decodeURIComponent(new URL(file, ckPath).pathname);
++			return fileUrlToPath(new URL(file, ckPath));
+ 		}
+ 		const base = "env" in import.meta ? import.meta.env.BASE_URL : "/";
+ 		return `${base === "/" ? "" : base.replace(/\/$/, "")}/${file}`;
 diff --git a/dist/io/formats/fig/export.js b/dist/io/formats/fig/export.js
+index 07559fbf1daf12a7d61b246d413e8602357318fe..f53c89cf100c5b1be3fb8a0512b6f246e1d6fb19 100644
 --- a/dist/io/formats/fig/export.js
 +++ b/dist/io/formats/fig/export.js
-@@ -327,7 +327,10 @@
+@@ -327,7 +327,10 @@ function canUseWorker() {
  }
  function compressViaWorker(schemaDeflated, kiwiData, thumbnailPNG, metaJSON, imageEntries, figKiwiVersion) {
  	return new Promise((resolve, reject) => {
@@ -329,9 +521,10 @@ diff --git a/dist/io/formats/fig/export.js b/dist/io/formats/fig/export.js
  			resolve(e.data);
  			worker.terminate();
 diff --git a/dist/io/formats/fig/read.js b/dist/io/formats/fig/read.js
+index 54648617055a1f428d98c4032d5c3a56da42b154..64c29f7526cdba703526d5ed312187a1ac23a762 100644
 --- a/dist/io/formats/fig/read.js
 +++ b/dist/io/formats/fig/read.js
-@@ -13,7 +13,10 @@
+@@ -13,7 +13,10 @@ function parseFigFileSync(buffer, options = {}) {
  }
  function parseViaWorker(buffer, options) {
  	return new Promise((resolve, reject) => {
@@ -343,7 +536,36 @@ diff --git a/dist/io/formats/fig/read.js b/dist/io/formats/fig/read.js
  		worker.onmessage = (e) => {
  			if (e.data.error || !e.data.graph) {
  				worker.terminate();
+diff --git a/dist/io/formats/raster/headless.js b/dist/io/formats/raster/headless.js
+index 8d4162ee17694f97461b0f0ebb0a64e713a018fc..6eb81d2515bc53e49ade16b653ca7ad093f9d01a 100644
+--- a/dist/io/formats/raster/headless.js
++++ b/dist/io/formats/raster/headless.js
+@@ -1,13 +1,22 @@
+ import { renderNodesToImage, renderThumbnail } from "./render.js";
+ import { SkiaRenderer } from "../../../canvas/renderer.js";
+ //#region src/io/formats/raster/headless.ts
++// Patched (uidx): a file URL's pathname is not a filesystem path on Windows —
++// it reads "/D:/…" with forward slashes, and CanvasKit resolved that against
++// the current drive to "D:\D:\…" (ENOENT). Converted by hand rather than
++// through node:url, because this module is also bundled for the browser.
++function fileUrlToPath(url) {
++	let path = decodeURIComponent(url.pathname);
++	if (/^\/[A-Za-z]:\//.test(path)) path = path.slice(1).replace(/\//g, "\\");
++	return path;
++}
+ let cachedCk = null;
+ let cachedRenderer = null;
+ async function initCanvasKit() {
+ 	if (cachedCk) return cachedCk;
+ 	const CanvasKitInit = (await import("canvaskit-wasm/full")).default;
+ 	const ckPath = import.meta.resolve("canvaskit-wasm/full");
+-	const binDir = new URL(".", ckPath).pathname;
++	const binDir = fileUrlToPath(new URL(".", ckPath));
+ 	cachedCk = await CanvasKitInit({ locateFile: (file) => binDir + file });
+ 	return cachedCk;
+ }
 diff --git a/dist/io/formats/raster/render.js b/dist/io/formats/raster/render.js
+index 60fab45c9a0b22d5f8ac986d63c14e364ed81a5d..e26a2cf96df45e438e9d9d0bed965342cc445258 100644
 --- a/dist/io/formats/raster/render.js
 +++ b/dist/io/formats/raster/render.js
 @@ -1,5 +1,6 @@
@@ -354,7 +576,7 @@ diff --git a/dist/io/formats/raster/render.js b/dist/io/formats/raster/render.js
  import { computeDescendantVisualBounds } from "@open-pencil/scene-graph/geometry";
  //#region src/io/formats/raster/render.ts
  function ensureSinglePageSelection(graph, pageId, nodeIds) {
-@@ -13,7 +14,33 @@
+@@ -13,7 +14,33 @@ function nodeNeedsSceneBackdrop(graph, nodeId) {
  	return node.childIds.some((childId) => nodeNeedsSceneBackdrop(graph, childId));
  }
  function computeContentBounds(graph, nodeIds) {
@@ -390,9 +612,10 @@ diff --git a/dist/io/formats/raster/render.js b/dist/io/formats/raster/render.js
  function ckImageFormat(ck, format) {
  	switch (format) {
 diff --git a/dist/io/formats/svg/export.js b/dist/io/formats/svg/export.js
+index 7c009925fa9dd4a72a44d18eb8a7913b475d375f..23e24da204e0fa273aa8d0a97c7d1cea3a1b6310 100644
 --- a/dist/io/formats/svg/export.js
 +++ b/dist/io/formats/svg/export.js
-@@ -3,8 +3,20 @@
+@@ -3,8 +3,20 @@ import { arcPath, geometryBlobToSVGPath, hasRadius, makePolygonPoints, round, ro
  import { computeContentBounds } from "../raster/render.js";
  import { renderSVGNode, svg } from "./node.js";
  import { SVG_BLEND_MODE, SVG_STROKE_CAP, SVG_STROKE_JOIN, createFilterDef, formatColor, nextDefId, resolveFill } from "./defs.js";
@@ -414,7 +637,7 @@ diff --git a/dist/io/formats/svg/export.js b/dist/io/formats/svg/export.js
  	const elements = [];
  	if (node.fillGeometry.length > 0) for (const geo of node.fillGeometry) {
  		const d = geometryBlobToSVGPath(geo.commandsBlob);
-@@ -39,10 +51,17 @@
+@@ -39,10 +51,17 @@ function vectorShapeElements(node, common, strokeAttrs, ctx, fallbackFills) {
  	}
  	else if (node.vectorNetwork) {
  		const paths = vectorNetworkToSVGPaths(node.vectorNetwork);
@@ -434,7 +657,7 @@ diff --git a/dist/io/formats/svg/export.js b/dist/io/formats/svg/export.js
  	}
  	if (node.strokeGeometry.length > 0 && strokeAttrs.stroke && strokeAttrs.stroke !== "none") for (const geo of node.strokeGeometry) {
  		const d = geometryBlobToSVGPath(geo.commandsBlob);
-@@ -134,9 +153,10 @@
+@@ -134,9 +153,10 @@ function textAnchorForNode(node, direction) {
  	if (node.textAlignHorizontal === "CENTER") return "middle";
  	if (isLogicalTextEnd(node, direction)) return "end";
  }
@@ -447,7 +670,7 @@ diff --git a/dist/io/formats/svg/export.js b/dist/io/formats/svg/export.js
  	return 0;
  }
  function renderTextNode(node, fillAttr, colorSpace) {
-@@ -156,7 +176,7 @@
+@@ -156,7 +176,7 @@ function renderTextNode(node, fillAttr, colorSpace) {
  		"text-decoration": textDecoration,
  		"letter-spacing": node.letterSpacing ? round(node.letterSpacing) : void 0
  	};
@@ -458,6 +681,7 @@ diff --git a/dist/io/formats/svg/export.js b/dist/io/formats/svg/export.js
  		const spans = [];
 diff --git a/dist/vector/endpoints.d.ts b/dist/vector/endpoints.d.ts
 new file mode 100644
+index 0000000000000000000000000000000000000000..59d783cba3f86ee27da621a5822f19cbc7f4d22e
 --- /dev/null
 +++ b/dist/vector/endpoints.d.ts
 @@ -0,0 +1,3 @@
@@ -466,6 +690,7 @@ new file mode 100644
 +export declare function vectorEndpointShapes(network: VectorNetwork | null | undefined, weight: number, fallbackCap?: string): Array<{ d: string; stroke: boolean; bounds: { minX: number; minY: number; maxX: number; maxY: number } }>;
 diff --git a/dist/vector/endpoints.js b/dist/vector/endpoints.js
 new file mode 100644
+index 0000000000000000000000000000000000000000..2efd30b4a1d0e1b4788098ce2b906f016ff49b08
 --- /dev/null
 +++ b/dist/vector/endpoints.js
 @@ -0,0 +1,63 @@
@@ -533,24 +758,22 @@ new file mode 100644
 +
 +export { vectorEndpoints, vectorEndpointShapes };
 diff --git a/dist/vector/index.d.ts b/dist/vector/index.d.ts
+index e43f75e2ae1e5a4d1fbd9294c9fd709681e3742a..a6b2b8756676358cd70c56276f9ac547de1c35a1 100644
 --- a/dist/vector/index.d.ts
 +++ b/dist/vector/index.d.ts
-@@ -14,4 +14,5 @@
- declare function geometryBlobToPath(ck: CanvasKit, blob: Uint8Array, windingRule: WindingRule): Path;
+@@ -15,3 +15,4 @@ declare function geometryBlobToPath(ck: CanvasKit, blob: Uint8Array, windingRule
  //#endregion
  export { type GetCanvasKit, type PreprocessForVectorizeResult, type SVGVectorizeResult, type VectorFramePlacement, type VectorizedPath, breakAtVertex, buildStyleOverrideTable, computeAccurateBounds, createVectorFrameChildren, decodeVectorNetworkBlob, deleteVertex, encodeVectorNetworkBlob, findAllHandles, findOppositeHandle, fitCircleArc, geometryBlobToPath, isClosedThinCrescent, mirrorHandle, nearestPointOnNetwork, preprocessForVectorize, regenerateFillGeometry, removeVertex, resolveVectorFramePlacement, splitSegmentAt, svgToVectorPaths, vectorNetworkToCenterlinePath, vectorNetworkToPath };
--//# sourceMappingURL=index.d.ts.map
-\ No newline at end of file
-+//# sourceMappingURL=index.d.ts.map
+ //# sourceMappingURL=index.d.ts.map
 +export { vectorEndpoints, vectorEndpointShapes } from "./endpoints.js";
 diff --git a/dist/vector/index.js b/dist/vector/index.js
+index 82adad69be0ace5afd27c4202d86be2ea270f8c1..02ea2495de627685332ddf89121ff444af83d8ea 100644
 --- a/dist/vector/index.js
 +++ b/dist/vector/index.js
-@@ -17,6 +17,14 @@
- 			for (const loop of region.loops) addLoopToPath(regionPath, loop, segments, vertices);
+@@ -18,6 +18,14 @@ function vectorNetworkToPath(ck, network) {
  			regionPath.setFillType(region.windingRule === "EVENODD" ? ck.FillType.EvenOdd : ck.FillType.Winding);
  			paths.push(regionPath);
-+		}
+ 		}
 +		// UIDX: a compound icon may also have open stroke details.
 +		const filled = new Set(regions.flatMap((region) => region.loops.flat()));
 +		const open = segments.filter((_, index) => !filled.has(index));
@@ -558,89 +781,12 @@ diff --git a/dist/vector/index.js b/dist/vector/index.js
 +			const openPath = new ck.Path();
 +			addOpenSegmentsToPath(openPath, open, vertices);
 +			paths.push(openPath);
- 		}
++		}
  		return paths;
  	}
-@@ -80,4 +88,5 @@
- //#endregion
+ 	const path = new ck.Path();
+@@ -81,3 +89,4 @@ function geometryBlobToPath(ck, blob, windingRule) {
  export { breakAtVertex, buildStyleOverrideTable, computeAccurateBounds, createVectorFrameChildren, decodeVectorNetworkBlob, deleteVertex, encodeVectorNetworkBlob, findAllHandles, findOppositeHandle, fitCircleArc, geometryBlobToPath, isClosedThinCrescent, mirrorHandle, nearestPointOnNetwork, preprocessForVectorize, regenerateFillGeometry, removeVertex, resolveVectorFramePlacement, splitSegmentAt, svgToVectorPaths, vectorNetworkToCenterlinePath, vectorNetworkToPath };
  
--//# sourceMappingURL=index.js.map
-\ No newline at end of file
-+//# sourceMappingURL=index.js.map
+ //# sourceMappingURL=index.js.map
 +export { vectorEndpoints, vectorEndpointShapes } from "./endpoints.js";
-diff --git a/dist/canvas/text/index.js b/dist/canvas/text/index.js
---- a/dist/canvas/text/index.js
-+++ b/dist/canvas/text/index.js
-@@ -181,12 +181,12 @@
- 	return resolved;
- }
- function getParagraphTextAlign(ck, node) {
--	const direction = resolveNodeTextDirection(node);
-+	// Patched (uidx): Left and Right are physical alignment, independent of text direction.
- 	switch (node.textAlignHorizontal) {
- 		case "CENTER": return ck.TextAlign.Center;
--		case "RIGHT": return direction === "RTL" ? ck.TextAlign.Left : ck.TextAlign.Right;
-+		case "RIGHT": return ck.TextAlign.Right;
- 		case "JUSTIFIED": return ck.TextAlign.Justify;
--		default: return direction === "RTL" ? ck.TextAlign.Right : ck.TextAlign.Left;
-+		default: return ck.TextAlign.Left;
- 	}
- }
- function textFontVariations(variations) {
-diff --git a/dist/canvaskit.js b/dist/canvaskit.js
-index e361cd132ff4213456194a125256ce2ac1b11bc4..a2358d4a19ded4a7cee0274bdebcf3989c3745a0 100644
---- a/dist/canvaskit.js
-+++ b/dist/canvaskit.js
-@@ -1,13 +1,22 @@
- import { IS_BROWSER } from "./constants.js";
- import CanvasKitInit from "canvaskit-wasm";
- //#region src/canvaskit.ts
-+// Patched (uidx): a file URL's pathname is not a filesystem path on Windows —
-+// it reads "/D:/…" with forward slashes, and CanvasKit resolved that against
-+// the current drive to "D:\D:\…" (ENOENT). Converted by hand rather than
-+// through node:url, because this module is also bundled for the browser.
-+function fileUrlToPath(url) {
-+	let path = decodeURIComponent(url.pathname);
-+	if (/^\/[A-Za-z]:\//.test(path)) path = path.slice(1).replace(/\//g, "\\");
-+	return path;
-+}
- let instance = null;
- async function getCanvasKit(options) {
- 	if (instance) return instance;
- 	const defaultLocate = (file) => {
- 		if (!IS_BROWSER) {
- 			const ckPath = import.meta.resolve("canvaskit-wasm");
--			return decodeURIComponent(new URL(file, ckPath).pathname);
-+			return fileUrlToPath(new URL(file, ckPath));
- 		}
- 		const base = "env" in import.meta ? import.meta.env.BASE_URL : "/";
- 		return `${base === "/" ? "" : base.replace(/\/$/, "")}/${file}`;
-diff --git a/dist/io/formats/raster/headless.js b/dist/io/formats/raster/headless.js
-index 8d4162ee17694f97461b0f0ebb0a64e713a018fc..6eb81d2515bc53e49ade16b653ca7ad093f9d01a 100644
---- a/dist/io/formats/raster/headless.js
-+++ b/dist/io/formats/raster/headless.js
-@@ -1,13 +1,22 @@
- import { renderNodesToImage, renderThumbnail } from "./render.js";
- import { SkiaRenderer } from "../../../canvas/renderer.js";
- //#region src/io/formats/raster/headless.ts
-+// Patched (uidx): a file URL's pathname is not a filesystem path on Windows —
-+// it reads "/D:/…" with forward slashes, and CanvasKit resolved that against
-+// the current drive to "D:\D:\…" (ENOENT). Converted by hand rather than
-+// through node:url, because this module is also bundled for the browser.
-+function fileUrlToPath(url) {
-+	let path = decodeURIComponent(url.pathname);
-+	if (/^\/[A-Za-z]:\//.test(path)) path = path.slice(1).replace(/\//g, "\\");
-+	return path;
-+}
- let cachedCk = null;
- let cachedRenderer = null;
- async function initCanvasKit() {
- 	if (cachedCk) return cachedCk;
- 	const CanvasKitInit = (await import("canvaskit-wasm/full")).default;
- 	const ckPath = import.meta.resolve("canvaskit-wasm/full");
--	const binDir = new URL(".", ckPath).pathname;
-+	const binDir = fileUrlToPath(new URL(".", ckPath));
- 	cachedCk = await CanvasKitInit({ locateFile: (file) => binDir + file });
- 	return cachedCk;
- }
