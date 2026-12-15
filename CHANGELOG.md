@@ -9,7 +9,7 @@ describe migrations when an existing document or integration is affected.
 - Dragging a layer on a large page no longer redraws the whole page on every
   frame. Only the layers the drag touches are drawn again; everything else is
   reused from a cached drawing. On an 8,000-layer page, reordering a card's
-  layer went from about 250ms of work per frame to about 15ms.
+  layer went from about 220ms of work per frame to about 17ms.
 
 ## 0.1.8 — 2026-12-15
 
