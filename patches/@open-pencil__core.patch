@@ -1,5 +1,90 @@
+diff --git a/dist/canvas/component-set-outlines.js b/dist/canvas/component-set-outlines.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..1202704a4bc3a44e1bab0e0e1c1a8614915ff2f4
+--- /dev/null
++++ b/dist/canvas/component-set-outlines.js
+@@ -0,0 +1,78 @@
++// Patched (uidx): the default dashed border of a COMPONENT_SET (a component's
++// variants) is drawn on the overlay layer, every frame, in screen units.
++//
++// It used to be drawn with the scene, at COMPONENT_SET_BORDER_WIDTH / zoom.
++// The scene is recorded into retained pictures (the scene picture, the
++// subtree pictures and the backing image) that are replayed at whatever zoom
++// the viewport has later, so the border kept the zoom it was recorded at:
++// recorded at 100% and viewed at 900%, it was nine times too thick, with
++// dashes to match. Overlays are drawn fresh each frame, so the border here is
++// always 1.5px wide with 6px dashes, whatever the zoom.
++//
++// The list of sets is walked once per scene version, not per frame.
++let cache = null;
++function hasVisibleStroke(node) {
++	return node.strokes.some((stroke) => stroke.visible);
++}
++function collect(graph, pageId) {
++	const out = [];
++	const walk = (parentId, ancestors) => {
++		const parent = graph.getNode(parentId);
++		if (!parent) return;
++		for (const childId of parent.childIds) {
++			const child = graph.getNode(childId);
++			if (!child || !child.visible || child.internalOnly) continue;
++			const chain = [...ancestors, child];
++			if (child.type === "COMPONENT_SET" && !hasVisibleStroke(child)) out.push(chain);
++			if (child.childIds.length > 0) walk(childId, chain);
++		}
++	};
++	walk(pageId ?? graph.rootId, []);
++	return out;
++}
++function componentSetChains(r, graph, sceneVersion) {
++	const key = `${r.pageId}|${sceneVersion}|${graph.positionPreviewVersion}`;
++	if (!cache || cache.graph !== graph || cache.key !== key || sceneVersion < 0) cache = { graph, key, chains: collect(graph, r.pageId) };
++	return cache.chains;
++}
++function applyTransform(canvas, node) {
++	canvas.translate(node.x, node.y);
++	if (node.flipX || node.flipY) {
++		canvas.translate(node.flipX ? node.width : 0, node.flipY ? node.height : 0);
++		canvas.scale(node.flipX ? -1 : 1, node.flipY ? -1 : 1);
++	}
++	if (node.rotation !== 0) canvas.rotate(node.rotation, node.width / 2, node.height / 2);
++}
++function drawComponentSetOutlines(r, canvas, graph, sceneVersion) {
++	const chains = componentSetChains(r, graph, sceneVersion);
++	if (chains.length === 0) return;
++	const vp = r.worldViewport;
++	const paint = r.auxStroke;
++	paint.setStrokeWidth(r.COMPONENT_SET_BORDER_WIDTH / r.zoom);
++	paint.setColor(r.compColor());
++	const dash = r.ck.PathEffect.MakeDash([r.COMPONENT_SET_DASH / r.zoom, r.COMPONENT_SET_DASH_GAP / r.zoom], 0);
++	paint.setPathEffect(dash);
++	canvas.save();
++	canvas.translate(r.panX, r.panY);
++	canvas.scale(r.zoom, r.zoom);
++	for (const chain of chains) {
++		const node = chain[chain.length - 1];
++		if (!chain.some((item) => item.rotation !== 0 || item.flipX || item.flipY)) {
++			let absX = 0;
++			let absY = 0;
++			for (const item of chain) {
++				absX += item.x;
++				absY += item.y;
++			}
++			if (absX > vp.x + vp.w || absY > vp.y + vp.h || absX + node.width < vp.x || absY + node.height < vp.y) continue;
++		}
++		canvas.save();
++		for (const item of chain) applyTransform(canvas, item);
++		canvas.drawRRect(r.ck.RRectXY(r.ck.LTRBRect(0, 0, node.width, node.height), 5, 5), paint);
++		canvas.restore();
++	}
++	canvas.restore();
++	paint.setPathEffect(null);
++	dash.delete();
++}
++export { drawComponentSetOutlines };
 diff --git a/dist/canvas/endpoint-strokes.js b/dist/canvas/endpoint-strokes.js
 new file mode 100644
+index 0000000000000000000000000000000000000000..57a3a91cfd7f92b759813ef24e260bce31d42f84
 --- /dev/null
 +++ b/dist/canvas/endpoint-strokes.js
 @@ -0,0 +1,36 @@
@@ -40,9 +125,10 @@ new file mode 100644
 +
 +export { drawVectorEndpointStroke };
 diff --git a/dist/canvas/labels/selection.js b/dist/canvas/labels/selection.js
+index 10d42408bb0f1beb718a19060b0f196ff3ac254e..35f2690ba7887dff6c85eb635e8e56d632f081ab 100644
 --- a/dist/canvas/labels/selection.js
 +++ b/dist/canvas/labels/selection.js
-@@ -82,13 +82,22 @@
+@@ -82,13 +82,22 @@ function drawSingleSelectionSize(r, canvas, graph, node, overlays, sizeFont) {
  	const pillColor = r.isComponentType(node.type) ? r.compColor() : r.selColor();
  	const overlayRotation = getOverlayRotation(node, overlays);
  	const abs = getAbsolutePosition(node, graph);
@@ -71,34 +157,50 @@ diff --git a/dist/canvas/labels/selection.js b/dist/canvas/labels/selection.js
  }
  function drawMultiSelectionSize(r, canvas, nodes, minX, minY, maxX, maxY, sizeFont) {
  	const sizeText = `${Math.round(maxX - minX)} × ${Math.round(maxY - minY)}`;
-diff --git a/dist/canvas/renderer.js b/dist/canvas/renderer.js
---- a/dist/canvas/renderer.js
-+++ b/dist/canvas/renderer.js
-@@ -54,6 +54,23 @@
- 	nodePictureCache = /* @__PURE__ */ new Map();
- 	nodePictureCacheGenerations = /* @__PURE__ */ new Map();
- 	subtreePictureCache = /* @__PURE__ */ new Map();
-+	/**
-+	* Patched (uidx): nodes the host reports as changed since the last frame.
-+	* The subtree picture cache used to be keyed by `sceneVersion`, so any
-+	* change re-recorded every page child; now a version bump re-records only
-+	* the chunks these nodes sit in, and everything when nothing was reported.
-+	*/
-+	dirtyNodes = /* @__PURE__ */ new Map();
-+	/**
-+	* `moveOnly` says the node's own paint did not change, only where it sits.
-+	* Its picture is recorded in its own local space, so it survives; the
-+	* cached ancestors that bake its position in do not. A reflow moves every
-+	* section after the edit, and this is what keeps those sections cached.
-+	*/
-+	markDirty(nodeId, moveOnly = false) {
-+		const existing = this.dirtyNodes.get(nodeId);
-+		this.dirtyNodes.set(nodeId, existing === false ? false : !!moveOnly);
-+	}
- 	subtreePictureCachePageId = null;
- 	subtreePictureCacheSceneVersion = -1;
- 	subtreePictureCachePositionPreviewVersion = -1;
+diff --git a/dist/canvas/renderer/pipeline.js b/dist/canvas/renderer/pipeline.js
+index 4f4527571976b996d7697a9557cc4c84e31370e3..79fb5f5d944469180801d42a453d8019537797d1 100644
+--- a/dist/canvas/renderer/pipeline.js
++++ b/dist/canvas/renderer/pipeline.js
+@@ -1,9 +1,12 @@
+ import { drawPageGuides } from "../page-guides.js";
++import { drawComponentSetOutlines } from "../component-set-outlines.js";
+ import { renderSceneBacking, updateSceneBackingPreviewState } from "./retained-backing.js";
+ import { computeDescendantVisualBounds } from "@open-pencil/scene-graph/geometry";
+ //#region src/canvas/renderer/pipeline.ts
+ function renderSceneToCanvas(r, canvas, graph, pageId) {
+ 	const prevViewport = r.worldViewport;
++	const prevOutlinesOnOverlay = r.componentSetOutlinesOnOverlay;
++	r.componentSetOutlinesOnOverlay = false;
+ 	r.worldViewport = {
+ 		x: -1e9,
+ 		y: -1e9,
+@@ -13,6 +16,7 @@ function renderSceneToCanvas(r, canvas, graph, pageId) {
+ 	const pageNode = graph.getNode(pageId);
+ 	if (pageNode) for (const childId of pageNode.childIds) r.renderNode(canvas, graph, childId, {});
+ 	r.worldViewport = prevViewport;
++	r.componentSetOutlinesOnOverlay = prevOutlinesOnOverlay;
+ }
+ function renderFromEditorState(r, state, graph, textEditor, viewportWidth, viewportHeight, showRulers = true, dpr = 1, layer = "full") {
+ 	r.dpr = dpr;
+@@ -71,6 +75,8 @@ function measure(fn) {
+ }
+ function render(r, graph, selectedIds, overlays = {}, sceneVersion = -1, layer = "full") {
+ 	r.syncFontGeneration();
++	// Patched (uidx): the live canvas draws component-set borders as overlays.
++	r.componentSetOutlinesOnOverlay = true;
+ 	const p = r.profiler;
+ 	p.beginFrame();
+ 	p.setScenePictureDrawTime(0);
+@@ -117,6 +123,7 @@ function render(r, graph, selectedIds, overlays = {}, sceneVersion = -1, layer =
+ 		canvas.restore();
+ 		canvas.save();
+ 		canvas.scale(r.dpr, r.dpr);
++		drawComponentSetOutlines(r, canvas, graph, sceneVersion);
+ 		r.drawHoverHighlight(canvas, graph, overlays.hoveredNodeId === overlays.nodeEditState?.nodeId ? null : overlays.hoveredNodeId);
+ 		r.drawEnteredContainer(canvas, graph, overlays.enteredContainerId);
+ 		p.beginPhase("render:selection");
 diff --git a/dist/canvas/renderer/retained-backing.js b/dist/canvas/renderer/retained-backing.js
+index f3aa9dce7360483533ae6e3ee37ab35d0f6b1c65..cfa3ff5acce5568fda6ee4c1ebc47814267bde3d 100644
 --- a/dist/canvas/renderer/retained-backing.js
 +++ b/dist/canvas/renderer/retained-backing.js
 @@ -1,4 +1,11 @@
@@ -113,7 +215,7 @@ diff --git a/dist/canvas/renderer/retained-backing.js b/dist/canvas/renderer/ret
  import { TransformMatrix, getWorldMatrix } from "@open-pencil/scene-graph";
  import { computeDescendantVisualBounds, effectOverflow, strokeOverflow, unionVisualBounds } from "@open-pencil/scene-graph/geometry";
  //#region src/canvas/renderer/retained-backing.ts
-@@ -127,9 +134,52 @@
+@@ -127,9 +134,52 @@ function createSceneBackingSurface(r, width, height) {
  		return null;
  	}
  }
@@ -168,7 +270,7 @@ diff --git a/dist/canvas/renderer/retained-backing.js b/dist/canvas/renderer/ret
  	r.subtreePictureCachePageId = r.pageId;
  	r.subtreePictureCacheSceneVersion = sceneVersion;
  	r.subtreePictureCachePositionPreviewVersion = graph.positionPreviewVersion;
-@@ -184,15 +234,25 @@
+@@ -184,15 +234,25 @@ function computeRetainedSubtreeBounds(graph, childId) {
  	}
  	return unionVisualBounds(visualBounds, transformedBounds);
  }
@@ -197,7 +299,7 @@ diff --git a/dist/canvas/renderer/retained-backing.js b/dist/canvas/renderer/ret
  	const prevViewport = r.worldViewport;
  	r.worldViewport = {
  		x: bounds.minX,
-@@ -200,7 +260,8 @@
+@@ -200,7 +260,8 @@ function cachedSubtreePicture(r, graph, childId, sceneVersion) {
  		w: bounds.maxX - bounds.minX,
  		h: bounds.maxY - bounds.minY
  	};
@@ -207,7 +309,7 @@ diff --git a/dist/canvas/renderer/retained-backing.js b/dist/canvas/renderer/ret
  	r.worldViewport = prevViewport;
  	const picture = recorder.finishRecordingAsPicture();
  	recorder.delete();
-@@ -226,11 +287,70 @@
+@@ -226,12 +287,71 @@ function renderBackingChild(r, graph, surface, childId, backing, sceneVersion) {
  	canvas.scale(r.dpr, r.dpr);
  	canvas.translate(backing.panX, backing.panY);
  	canvas.scale(r.zoom, r.zoom);
@@ -219,7 +321,7 @@ diff --git a/dist/canvas/renderer/retained-backing.js b/dist/canvas/renderer/ret
 +	else drawChunk(r, canvas, graph, childId, sceneVersion, 0, 0);
  	canvas.restore();
  	r.worldViewport = prevViewport;
-+}
+ }
 +/** Patched (uidx): whether a page child is big and plain enough to draw as own content plus per-child pictures. */
 +function shouldSplitChunk(graph, node) {
 +	if (!node.visible || node.internalOnly) return false;
@@ -278,13 +380,43 @@ diff --git a/dist/canvas/renderer/retained-backing.js b/dist/canvas/renderer/ret
 +}
 +function nodeHasRadiusForClip(node) {
 +	return (node.cornerRadius ?? 0) > 0 || (node.topLeftRadius ?? 0) > 0 || (node.topRightRadius ?? 0) > 0 || (node.bottomLeftRadius ?? 0) > 0 || (node.bottomRightRadius ?? 0) > 0;
- }
++}
  function sceneBackingMetrics(backing) {
  	return {
+ 		panX: backing.panX,
+diff --git a/dist/canvas/renderer.js b/dist/canvas/renderer.js
+index f8ab380eff823a1ee86efcd9688e94ac89267a34..dcfd42cd6acc178bf39231aff9d9a597cd130467 100644
+--- a/dist/canvas/renderer.js
++++ b/dist/canvas/renderer.js
+@@ -54,6 +54,23 @@ var SkiaRenderer = class {
+ 	nodePictureCache = /* @__PURE__ */ new Map();
+ 	nodePictureCacheGenerations = /* @__PURE__ */ new Map();
+ 	subtreePictureCache = /* @__PURE__ */ new Map();
++	/**
++	* Patched (uidx): nodes the host reports as changed since the last frame.
++	* The subtree picture cache used to be keyed by `sceneVersion`, so any
++	* change re-recorded every page child; now a version bump re-records only
++	* the chunks these nodes sit in, and everything when nothing was reported.
++	*/
++	dirtyNodes = /* @__PURE__ */ new Map();
++	/**
++	* `moveOnly` says the node's own paint did not change, only where it sits.
++	* Its picture is recorded in its own local space, so it survives; the
++	* cached ancestors that bake its position in do not. A reflow moves every
++	* section after the edit, and this is what keeps those sections cached.
++	*/
++	markDirty(nodeId, moveOnly = false) {
++		const existing = this.dirtyNodes.get(nodeId);
++		this.dirtyNodes.set(nodeId, existing === false ? false : !!moveOnly);
++	}
+ 	subtreePictureCachePageId = null;
+ 	subtreePictureCacheSceneVersion = -1;
+ 	subtreePictureCachePositionPreviewVersion = -1;
 diff --git a/dist/canvas/scene.js b/dist/canvas/scene.js
+index 3dde731c3c5da72761f19eb8f4d0014a3e142a42..c9b81213626bf0b3c6ea23a915c50e1c9b4e10c3 100644
 --- a/dist/canvas/scene.js
 +++ b/dist/canvas/scene.js
-@@ -13,6 +13,7 @@
+@@ -13,6 +13,7 @@ import { configureStrokePaint, drawDashedRRectWithSolidCorners, drawStyledRRectS
  import { drawFigmaDerivedText } from "./text/derived.js";
  import { getAbsolutePositionFull } from "@open-pencil/scene-graph";
  import { computeDescendantVisualBounds } from "@open-pencil/scene-graph/geometry";
@@ -292,7 +424,18 @@ diff --git a/dist/canvas/scene.js b/dist/canvas/scene.js
  //#region src/canvas/scene.ts
  function drawVisibleFills(r, node, graph, draw) {
  	paintFills(r, node.fills, node, graph, draw);
-@@ -317,6 +318,11 @@
+@@ -175,6 +176,10 @@ function renderComponentSet(r, canvas, node, graph) {
+ 		});
+ 		return;
+ 	}
++	// Patched (uidx): the live canvas draws this border on its overlay layer
++	// (see component-set-outlines.js), because anything drawn here is replayed
++	// from cached pictures at later zooms. Exports and thumbnails still draw it.
++	if (r.componentSetOutlinesOnOverlay) return;
+ 	r.auxStroke.setStrokeWidth(r.COMPONENT_SET_BORDER_WIDTH / r.zoom);
+ 	r.auxStroke.setColor(r.compColor());
+ 	r.auxStroke.setPathEffect(r.ck.PathEffect.MakeDash([r.COMPONENT_SET_DASH / r.zoom, r.COMPONENT_SET_DASH_GAP / r.zoom], 0));
+@@ -317,6 +322,11 @@ function renderShapeUncached(r, canvas, node, graph) {
  	const vectorPaths = node.type === "VECTOR" ? r.getVectorPaths(node) : null;
  	const vectorStroke = node.type === "VECTOR" ? vectorStrokePaths(r, node) : null;
  	forVisibleStrokes(r, node, graph, (stroke, color) => {
@@ -304,7 +447,7 @@ diff --git a/dist/canvas/scene.js b/dist/canvas/scene.js
  		if (stroke.dashPattern && stroke.dashPattern.length > 0 && node.type === "VECTOR" && node.vectorNetwork) {
  			const centerline = vectorNetworkToCenterlinePath(r.ck, node.vectorNetwork);
  			drawVectorPathStrokes(r, canvas, [centerline], stroke, color, node.strokeMiterLimit);
-@@ -431,6 +437,6 @@
+@@ -431,6 +441,6 @@ function renderText(r, canvas, node, fill) {
  	canvas.restore();
  }
  //#endregion
@@ -313,262 +456,6 @@ diff --git a/dist/canvas/scene.js b/dist/canvas/scene.js
  
  //# sourceMappingURL=scene.js.map
 \ No newline at end of file
-diff --git a/dist/io/formats/fig/export.js b/dist/io/formats/fig/export.js
---- a/dist/io/formats/fig/export.js
-+++ b/dist/io/formats/fig/export.js
-@@ -327,7 +327,10 @@
- }
- function compressViaWorker(schemaDeflated, kiwiData, thumbnailPNG, metaJSON, imageEntries, figKiwiVersion) {
- 	return new Promise((resolve, reject) => {
--		const worker = new Worker(new URL("./export-worker.ts", import.meta.url), { type: "module" });
-+		// Patched (uidx): the published dist ships export-worker.js but the emitted
-+		// worker URL still points at the .ts source, which breaks bundlers that
-+		// resolve worker entries eagerly (vite build).
-+		const worker = new Worker(new URL("./export-worker.js", import.meta.url), { type: "module" });
- 		worker.onmessage = (e) => {
- 			resolve(e.data);
- 			worker.terminate();
-diff --git a/dist/io/formats/fig/read.js b/dist/io/formats/fig/read.js
---- a/dist/io/formats/fig/read.js
-+++ b/dist/io/formats/fig/read.js
-@@ -13,7 +13,10 @@
- }
- function parseViaWorker(buffer, options) {
- 	return new Promise((resolve, reject) => {
--		const worker = new Worker(new URL("../../../kiwi/fig/parse/worker.ts", import.meta.url), { type: "module" });
-+		// Patched (uidx): the published dist ships worker.js but the emitted worker
-+		// URL still points at the .ts source, which breaks bundlers that resolve
-+		// worker entries eagerly (vite build).
-+		const worker = new Worker(new URL("../../../kiwi/fig/parse/worker.js", import.meta.url), { type: "module" });
- 		worker.onmessage = (e) => {
- 			if (e.data.error || !e.data.graph) {
- 				worker.terminate();
-diff --git a/dist/io/formats/raster/render.js b/dist/io/formats/raster/render.js
---- a/dist/io/formats/raster/render.js
-+++ b/dist/io/formats/raster/render.js
-@@ -1,5 +1,6 @@
- import { extractExportGraph, findPageId } from "../../subgraph.js";
--import { getWorldMatrix } from "@open-pencil/scene-graph";
-+import { getWorldMatrix, TransformMatrix } from "@open-pencil/scene-graph";
-+import { vectorEndpointShapes } from "../../../vector/endpoints.js";
- import { computeDescendantVisualBounds } from "@open-pencil/scene-graph/geometry";
- //#region src/io/formats/raster/render.ts
- function ensureSinglePageSelection(graph, pageId, nodeIds) {
-@@ -13,7 +14,33 @@
- 	return node.childIds.some((childId) => nodeNeedsSceneBackdrop(graph, childId));
- }
- function computeContentBounds(graph, nodeIds) {
--	return computeDescendantVisualBounds(nodeIds, (id) => graph.getNode(id), (id) => graph.getAbsolutePosition(id));
-+    let bounds = computeDescendantVisualBounds(nodeIds, (id) => graph.getNode(id), (id) => graph.getAbsolutePosition(id));
-+    const union = (box) => {
-+        if (box.maxX < box.minX || box.maxY < box.minY) return;
-+        bounds = bounds ? { minX: Math.min(bounds.minX, box.minX), minY: Math.min(bounds.minY, box.minY), maxX: Math.max(bounds.maxX, box.maxX), maxY: Math.max(bounds.maxY, box.maxY) } : box;
-+    };
-+    const clipped = (box, clip) => clip ? { minX: Math.max(box.minX, clip.minX), minY: Math.max(box.minY, clip.minY), maxX: Math.min(box.maxX, clip.maxX), maxY: Math.min(box.maxY, clip.maxY) } : box;
-+    const visit = (id, clip = null) => {
-+        const node = graph.getNode(id);
-+        if (!node?.visible) return;
-+        if (node.type === "VECTOR" && node.vectorNetwork) {
-+            const matrix = getWorldMatrix(node, graph);
-+            for (const stroke of node.strokes.filter((stroke) => stroke.visible)) {
-+                for (const tip of vectorEndpointShapes(node.vectorNetwork, stroke.weight, stroke.cap ?? node.strokeCap)) {
-+                    const b = tip.bounds;
-+                    const corners = [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]].map((p) => TransformMatrix.mapPoints(matrix, p));
-+                    union(clipped({ minX: Math.min(...corners.map((p) => p[0])), minY: Math.min(...corners.map((p) => p[1])), maxX: Math.max(...corners.map((p) => p[0])), maxY: Math.max(...corners.map((p) => p[1])) }, clip));
-+                }
-+            }
-+        }
-+        if (node.clipsContent && ["FRAME", "COMPONENT", "INSTANCE"].includes(node.type)) {
-+            const at = graph.getAbsolutePosition(id);
-+            clip = clipped({ minX: at.x, minY: at.y, maxX: at.x + node.width, maxY: at.y + node.height }, clip);
-+        }
-+        for (const child of node.childIds ?? []) visit(child, clip);
-+    };
-+    for (const id of nodeIds) visit(id);
-+    return bounds;
- }
- function ckImageFormat(ck, format) {
- 	switch (format) {
-diff --git a/dist/io/formats/svg/export.js b/dist/io/formats/svg/export.js
---- a/dist/io/formats/svg/export.js
-+++ b/dist/io/formats/svg/export.js
-@@ -3,8 +3,20 @@
- import { computeContentBounds } from "../raster/render.js";
- import { renderSVGNode, svg } from "./node.js";
- import { SVG_BLEND_MODE, SVG_STROKE_CAP, SVG_STROKE_JOIN, createFilterDef, formatColor, nextDefId, resolveFill } from "./defs.js";
-+import { vectorEndpointShapes } from "../../../vector/endpoints.js";
- //#region src/io/formats/svg/export.ts
--function vectorShapeElements(node, common, strokeAttrs, ctx, fallbackFills) {
-+function vectorShapeElements(node, common, strokeAttrs, ctx, fallbackFills, endpointPass = false) {
-+    const stroke = node.strokes.find((stroke) => stroke.visible);
-+    if (!endpointPass && stroke && common.stroke && common.stroke !== "none" && node.vectorNetwork && (node.vectorNetwork.vertices.some((vertex) => vertex.strokeCap !== undefined) || !["NONE", "ROUND", "SQUARE"].includes(stroke.cap ?? node.strokeCap))) {
-+        const fillElements = common.fill && common.fill !== "none" ? vectorShapeElements(node, { ...common, stroke: "none" }, {}, ctx, fallbackFills, true) : [];
-+        const body = vectorShapeElements(node, { ...common, fill: "none", "stroke-linecap": "butt", "stroke-opacity": 1 }, { ...strokeAttrs, "stroke-opacity": 1 }, ctx, [], true);
-+        const tips = vectorEndpointShapes(node.vectorNetwork, stroke.weight, stroke.cap ?? node.strokeCap).map((tip) => svg("path", {
-+            d: tip.d, fill: tip.stroke ? "none" : common.stroke,
-+            stroke: tip.stroke ? common.stroke : "none",
-+            "stroke-width": stroke.weight, "stroke-linejoin": "miter"
-+        }));
-+        return [...fillElements, svg("g", { opacity: strokeAttrs["stroke-opacity"] }, ...body, ...tips)];
-+    }
- 	const elements = [];
- 	if (node.fillGeometry.length > 0) for (const geo of node.fillGeometry) {
- 		const d = geometryBlobToSVGPath(geo.commandsBlob);
-@@ -39,10 +51,17 @@
- 	}
- 	else if (node.vectorNetwork) {
- 		const paths = vectorNetworkToSVGPaths(node.vectorNetwork);
--		for (const d of paths) elements.push(svg("path", {
-+		for (const [index, d] of paths.entries()) elements.push(svg("path", {
- 			d,
--			...common
-+			...common,
-+			"fill-rule": node.vectorNetwork.regions[index]?.windingRule === "EVENODD" ? "evenodd" : "nonzero"
- 		}));
-+		// UIDX: the SDK path serializer visits regions only when any exist.
-+		if (node.vectorNetwork.regions.length) {
-+			const filled = new Set(node.vectorNetwork.regions.flatMap((region) => region.loops.flat()));
-+			const segments = node.vectorNetwork.segments.filter((_, index) => !filled.has(index));
-+			if (segments.length) for (const d of vectorNetworkToSVGPaths({ vertices: node.vectorNetwork.vertices, segments, regions: [] })) elements.push(svg("path", { d, ...common, fill: "none" }));
-+		}
- 	}
- 	if (node.strokeGeometry.length > 0 && strokeAttrs.stroke && strokeAttrs.stroke !== "none") for (const geo of node.strokeGeometry) {
- 		const d = geometryBlobToSVGPath(geo.commandsBlob);
-@@ -134,9 +153,10 @@
- 	if (node.textAlignHorizontal === "CENTER") return "middle";
- 	if (isLogicalTextEnd(node, direction)) return "end";
- }
--function textXForNode(node, direction) {
-+function textXForNode(node) {
-+	// Patched (uidx): the anchor follows direction; its position follows physical alignment.
- 	if (node.textAlignHorizontal === "CENTER") return round(node.width / 2);
--	if (isLogicalTextEnd(node, direction)) return round(node.width);
-+	if (node.textAlignHorizontal === "RIGHT") return round(node.width);
- 	return 0;
- }
- function renderTextNode(node, fillAttr, colorSpace) {
-@@ -156,7 +176,7 @@
- 		"text-decoration": textDecoration,
- 		"letter-spacing": node.letterSpacing ? round(node.letterSpacing) : void 0
- 	};
--	const x = textXForNode(node, direction);
-+	const x = textXForNode(node);
- 	const y = node.fontSize || 14;
- 	if (node.styleRuns.length > 0) {
- 		const spans = [];
-diff --git a/dist/vector/endpoints.d.ts b/dist/vector/endpoints.d.ts
-new file mode 100644
---- /dev/null
-+++ b/dist/vector/endpoints.d.ts
-@@ -0,0 +1,3 @@
-+import type { VectorNetwork } from '@open-pencil/scene-graph';
-+export declare function vectorEndpoints(network: VectorNetwork | null | undefined): Array<{ vertex: number; start: boolean; x: number; y: number; dx: number; dy: number }>;
-+export declare function vectorEndpointShapes(network: VectorNetwork | null | undefined, weight: number, fallbackCap?: string): Array<{ d: string; stroke: boolean; bounds: { minX: number; minY: number; maxX: number; maxY: number } }>;
-diff --git a/dist/vector/endpoints.js b/dist/vector/endpoints.js
-new file mode 100644
---- /dev/null
-+++ b/dist/vector/endpoints.js
-@@ -0,0 +1,63 @@
-+// UIDX: endpoint geometry shared by canvas strokes, SVG export, and export bounds.
-+function vectorEndpoints(network) {
-+  if (!network) return [];
-+  const links = network.vertices.map(() => []);
-+  for (const segment of network.segments) {
-+    links[segment.start]?.push({ segment, start: true });
-+    links[segment.end]?.push({ segment, start: false });
-+  }
-+  return links.flatMap((edges, vertex) => {
-+    if (edges.length !== 1) return [];
-+    const { segment, start } = edges[0];
-+    const point = network.vertices[vertex];
-+    const other = network.vertices[start ? segment.end : segment.start];
-+    const tangent = start ? segment.tangentStart : segment.tangentEnd;
-+    let dx = -(tangent?.x ?? 0), dy = -(tangent?.y ?? 0);
-+    if (Math.hypot(dx, dy) < 1e-8) { dx = point.x - other.x; dy = point.y - other.y; }
-+    const length = Math.hypot(dx, dy);
-+    if (length < 1e-8) return [];
-+    return [{ vertex, start, x: point.x, y: point.y, dx: dx / length, dy: dy / length }];
-+  });
-+}
-+
-+function vectorEndpointShapes(network, weight, fallbackCap = "NONE") {
-+  if (!network || !(weight > 0)) return [];
-+  return vectorEndpoints(network).flatMap((end) => {
-+    const cap = network.vertices[end.vertex].strokeCap ?? fallbackCap;
-+    if (cap === "NONE") return [];
-+    const h = weight / 2, size = weight * 3;
-+    const xy = (x, y) => [end.x + x * end.dx - y * end.dy, end.y + x * end.dy + y * end.dx];
-+    const point = (x, y) => xy(x, y).map((n) => Math.round(n * 1e4) / 1e4).join(" ");
-+    const polygon = (points) => points.map(([x, y], i) => `${i ? "L" : "M"}${point(x, y)}`).join("") + "Z";
-+    let d, stroke = false, localBounds;
-+    if (cap === "ROUND") {
-+      d = `M${point(0, -h)}A${h} ${h} 0 0 1 ${point(0, h)}Z`;
-+      localBounds = [0, -h, h, h];
-+    } else if (cap === "SQUARE") {
-+      d = polygon([[0, -h], [h, -h], [h, h], [0, h]]);
-+      localBounds = [0, -h, h, h];
-+    } else if (cap === "ARROW_LINES") {
-+      d = `M${point(-size, -size / 2)}L${point(0, 0)}L${point(-size, size / 2)}`;
-+      stroke = true;
-+      localBounds = [-size - h, -size / 2 - h, weight * 2, size / 2 + h];
-+    } else if (cap === "ARROW_EQUILATERAL") {
-+      d = polygon([[0, 0], [-size, size / 2], [-size, -size / 2]]);
-+      localBounds = [-size, -size / 2, 0, size / 2];
-+    } else if (cap === "TRIANGLE_REVERSE") {
-+      d = polygon([[-size, 0], [0, -size / 2], [0, size / 2]]);
-+      localBounds = [-size, -size / 2, 0, size / 2];
-+    } else if (cap === "DIAMOND_FILLED") {
-+      d = polygon([[0, 0], [-size / 2, size / 2], [-size, 0], [-size / 2, -size / 2]]);
-+      localBounds = [-size, -size / 2, 0, size / 2];
-+    } else if (cap === "CIRCLE_FILLED") {
-+      const r = size / 2;
-+      d = `M${point(0, -r)}A${r} ${r} 0 1 1 ${point(0, r)}A${r} ${r} 0 1 1 ${point(0, -r)}Z`;
-+      localBounds = [-r, -r, r, r];
-+    } else return [];
-+    const [left, top, right, bottom] = localBounds;
-+    const corners = [[left, top], [right, top], [right, bottom], [left, bottom]].map(([x, y]) => xy(x, y));
-+    return [{ d, stroke, bounds: { minX: Math.min(...corners.map((p) => p[0])), minY: Math.min(...corners.map((p) => p[1])), maxX: Math.max(...corners.map((p) => p[0])), maxY: Math.max(...corners.map((p) => p[1])) } }];
-+  });
-+}
-+
-+export { vectorEndpoints, vectorEndpointShapes };
-diff --git a/dist/vector/index.d.ts b/dist/vector/index.d.ts
---- a/dist/vector/index.d.ts
-+++ b/dist/vector/index.d.ts
-@@ -14,4 +14,5 @@
- declare function geometryBlobToPath(ck: CanvasKit, blob: Uint8Array, windingRule: WindingRule): Path;
- //#endregion
- export { type GetCanvasKit, type PreprocessForVectorizeResult, type SVGVectorizeResult, type VectorFramePlacement, type VectorizedPath, breakAtVertex, buildStyleOverrideTable, computeAccurateBounds, createVectorFrameChildren, decodeVectorNetworkBlob, deleteVertex, encodeVectorNetworkBlob, findAllHandles, findOppositeHandle, fitCircleArc, geometryBlobToPath, isClosedThinCrescent, mirrorHandle, nearestPointOnNetwork, preprocessForVectorize, regenerateFillGeometry, removeVertex, resolveVectorFramePlacement, splitSegmentAt, svgToVectorPaths, vectorNetworkToCenterlinePath, vectorNetworkToPath };
--//# sourceMappingURL=index.d.ts.map
-\ No newline at end of file
-+//# sourceMappingURL=index.d.ts.map
-+export { vectorEndpoints, vectorEndpointShapes } from "./endpoints.js";
-diff --git a/dist/vector/index.js b/dist/vector/index.js
---- a/dist/vector/index.js
-+++ b/dist/vector/index.js
-@@ -17,6 +17,14 @@
- 			for (const loop of region.loops) addLoopToPath(regionPath, loop, segments, vertices);
- 			regionPath.setFillType(region.windingRule === "EVENODD" ? ck.FillType.EvenOdd : ck.FillType.Winding);
- 			paths.push(regionPath);
-+		}
-+		// UIDX: a compound icon may also have open stroke details.
-+		const filled = new Set(regions.flatMap((region) => region.loops.flat()));
-+		const open = segments.filter((_, index) => !filled.has(index));
-+		if (open.length) {
-+			const openPath = new ck.Path();
-+			addOpenSegmentsToPath(openPath, open, vertices);
-+			paths.push(openPath);
- 		}
- 		return paths;
- 	}
-@@ -80,4 +88,5 @@
- //#endregion
- export { breakAtVertex, buildStyleOverrideTable, computeAccurateBounds, createVectorFrameChildren, decodeVectorNetworkBlob, deleteVertex, encodeVectorNetworkBlob, findAllHandles, findOppositeHandle, fitCircleArc, geometryBlobToPath, isClosedThinCrescent, mirrorHandle, nearestPointOnNetwork, preprocessForVectorize, regenerateFillGeometry, removeVertex, resolveVectorFramePlacement, splitSegmentAt, svgToVectorPaths, vectorNetworkToCenterlinePath, vectorNetworkToPath };
- 
--//# sourceMappingURL=index.js.map
-\ No newline at end of file
-+//# sourceMappingURL=index.js.map
-+export { vectorEndpoints, vectorEndpointShapes } from "./endpoints.js";
 diff --git a/dist/canvas/text/index.js b/dist/canvas/text/index.js
 index b29c3b72b0b479cef12e06d4ef7e3db6c08d3bbc..7d129a8dd9dfbacebcb88b9f58f62fafb598e614 100644
 --- a/dist/canvas/text/index.js
@@ -709,6 +596,38 @@ index e361cd132ff4213456194a125256ce2ac1b11bc4..a2358d4a19ded4a7cee0274bdebcf398
  		}
  		const base = "env" in import.meta ? import.meta.env.BASE_URL : "/";
  		return `${base === "/" ? "" : base.replace(/\/$/, "")}/${file}`;
+diff --git a/dist/io/formats/fig/export.js b/dist/io/formats/fig/export.js
+index 07559fbf1daf12a7d61b246d413e8602357318fe..f53c89cf100c5b1be3fb8a0512b6f246e1d6fb19 100644
+--- a/dist/io/formats/fig/export.js
++++ b/dist/io/formats/fig/export.js
+@@ -327,7 +327,10 @@ function canUseWorker() {
+ }
+ function compressViaWorker(schemaDeflated, kiwiData, thumbnailPNG, metaJSON, imageEntries, figKiwiVersion) {
+ 	return new Promise((resolve, reject) => {
+-		const worker = new Worker(new URL("./export-worker.ts", import.meta.url), { type: "module" });
++		// Patched (uidx): the published dist ships export-worker.js but the emitted
++		// worker URL still points at the .ts source, which breaks bundlers that
++		// resolve worker entries eagerly (vite build).
++		const worker = new Worker(new URL("./export-worker.js", import.meta.url), { type: "module" });
+ 		worker.onmessage = (e) => {
+ 			resolve(e.data);
+ 			worker.terminate();
+diff --git a/dist/io/formats/fig/read.js b/dist/io/formats/fig/read.js
+index 54648617055a1f428d98c4032d5c3a56da42b154..64c29f7526cdba703526d5ed312187a1ac23a762 100644
+--- a/dist/io/formats/fig/read.js
++++ b/dist/io/formats/fig/read.js
+@@ -13,7 +13,10 @@ function parseFigFileSync(buffer, options = {}) {
+ }
+ function parseViaWorker(buffer, options) {
+ 	return new Promise((resolve, reject) => {
+-		const worker = new Worker(new URL("../../../kiwi/fig/parse/worker.ts", import.meta.url), { type: "module" });
++		// Patched (uidx): the published dist ships worker.js but the emitted worker
++		// URL still points at the .ts source, which breaks bundlers that resolve
++		// worker entries eagerly (vite build).
++		const worker = new Worker(new URL("../../../kiwi/fig/parse/worker.js", import.meta.url), { type: "module" });
+ 		worker.onmessage = (e) => {
+ 			if (e.data.error || !e.data.graph) {
+ 				worker.terminate();
 diff --git a/dist/io/formats/raster/headless.js b/dist/io/formats/raster/headless.js
 index 8d4162ee17694f97461b0f0ebb0a64e713a018fc..6eb81d2515bc53e49ade16b653ca7ad093f9d01a 100644
 --- a/dist/io/formats/raster/headless.js
@@ -737,3 +656,229 @@ index 8d4162ee17694f97461b0f0ebb0a64e713a018fc..6eb81d2515bc53e49ade16b653ca7ad0
  	cachedCk = await CanvasKitInit({ locateFile: (file) => binDir + file });
  	return cachedCk;
  }
+diff --git a/dist/io/formats/raster/render.js b/dist/io/formats/raster/render.js
+index 60fab45c9a0b22d5f8ac986d63c14e364ed81a5d..e26a2cf96df45e438e9d9d0bed965342cc445258 100644
+--- a/dist/io/formats/raster/render.js
++++ b/dist/io/formats/raster/render.js
+@@ -1,5 +1,6 @@
+ import { extractExportGraph, findPageId } from "../../subgraph.js";
+-import { getWorldMatrix } from "@open-pencil/scene-graph";
++import { getWorldMatrix, TransformMatrix } from "@open-pencil/scene-graph";
++import { vectorEndpointShapes } from "../../../vector/endpoints.js";
+ import { computeDescendantVisualBounds } from "@open-pencil/scene-graph/geometry";
+ //#region src/io/formats/raster/render.ts
+ function ensureSinglePageSelection(graph, pageId, nodeIds) {
+@@ -13,7 +14,33 @@ function nodeNeedsSceneBackdrop(graph, nodeId) {
+ 	return node.childIds.some((childId) => nodeNeedsSceneBackdrop(graph, childId));
+ }
+ function computeContentBounds(graph, nodeIds) {
+-	return computeDescendantVisualBounds(nodeIds, (id) => graph.getNode(id), (id) => graph.getAbsolutePosition(id));
++    let bounds = computeDescendantVisualBounds(nodeIds, (id) => graph.getNode(id), (id) => graph.getAbsolutePosition(id));
++    const union = (box) => {
++        if (box.maxX < box.minX || box.maxY < box.minY) return;
++        bounds = bounds ? { minX: Math.min(bounds.minX, box.minX), minY: Math.min(bounds.minY, box.minY), maxX: Math.max(bounds.maxX, box.maxX), maxY: Math.max(bounds.maxY, box.maxY) } : box;
++    };
++    const clipped = (box, clip) => clip ? { minX: Math.max(box.minX, clip.minX), minY: Math.max(box.minY, clip.minY), maxX: Math.min(box.maxX, clip.maxX), maxY: Math.min(box.maxY, clip.maxY) } : box;
++    const visit = (id, clip = null) => {
++        const node = graph.getNode(id);
++        if (!node?.visible) return;
++        if (node.type === "VECTOR" && node.vectorNetwork) {
++            const matrix = getWorldMatrix(node, graph);
++            for (const stroke of node.strokes.filter((stroke) => stroke.visible)) {
++                for (const tip of vectorEndpointShapes(node.vectorNetwork, stroke.weight, stroke.cap ?? node.strokeCap)) {
++                    const b = tip.bounds;
++                    const corners = [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]].map((p) => TransformMatrix.mapPoints(matrix, p));
++                    union(clipped({ minX: Math.min(...corners.map((p) => p[0])), minY: Math.min(...corners.map((p) => p[1])), maxX: Math.max(...corners.map((p) => p[0])), maxY: Math.max(...corners.map((p) => p[1])) }, clip));
++                }
++            }
++        }
++        if (node.clipsContent && ["FRAME", "COMPONENT", "INSTANCE"].includes(node.type)) {
++            const at = graph.getAbsolutePosition(id);
++            clip = clipped({ minX: at.x, minY: at.y, maxX: at.x + node.width, maxY: at.y + node.height }, clip);
++        }
++        for (const child of node.childIds ?? []) visit(child, clip);
++    };
++    for (const id of nodeIds) visit(id);
++    return bounds;
+ }
+ function ckImageFormat(ck, format) {
+ 	switch (format) {
+diff --git a/dist/io/formats/svg/export.js b/dist/io/formats/svg/export.js
+index 7c009925fa9dd4a72a44d18eb8a7913b475d375f..23e24da204e0fa273aa8d0a97c7d1cea3a1b6310 100644
+--- a/dist/io/formats/svg/export.js
++++ b/dist/io/formats/svg/export.js
+@@ -3,8 +3,20 @@ import { arcPath, geometryBlobToSVGPath, hasRadius, makePolygonPoints, round, ro
+ import { computeContentBounds } from "../raster/render.js";
+ import { renderSVGNode, svg } from "./node.js";
+ import { SVG_BLEND_MODE, SVG_STROKE_CAP, SVG_STROKE_JOIN, createFilterDef, formatColor, nextDefId, resolveFill } from "./defs.js";
++import { vectorEndpointShapes } from "../../../vector/endpoints.js";
+ //#region src/io/formats/svg/export.ts
+-function vectorShapeElements(node, common, strokeAttrs, ctx, fallbackFills) {
++function vectorShapeElements(node, common, strokeAttrs, ctx, fallbackFills, endpointPass = false) {
++    const stroke = node.strokes.find((stroke) => stroke.visible);
++    if (!endpointPass && stroke && common.stroke && common.stroke !== "none" && node.vectorNetwork && (node.vectorNetwork.vertices.some((vertex) => vertex.strokeCap !== undefined) || !["NONE", "ROUND", "SQUARE"].includes(stroke.cap ?? node.strokeCap))) {
++        const fillElements = common.fill && common.fill !== "none" ? vectorShapeElements(node, { ...common, stroke: "none" }, {}, ctx, fallbackFills, true) : [];
++        const body = vectorShapeElements(node, { ...common, fill: "none", "stroke-linecap": "butt", "stroke-opacity": 1 }, { ...strokeAttrs, "stroke-opacity": 1 }, ctx, [], true);
++        const tips = vectorEndpointShapes(node.vectorNetwork, stroke.weight, stroke.cap ?? node.strokeCap).map((tip) => svg("path", {
++            d: tip.d, fill: tip.stroke ? "none" : common.stroke,
++            stroke: tip.stroke ? common.stroke : "none",
++            "stroke-width": stroke.weight, "stroke-linejoin": "miter"
++        }));
++        return [...fillElements, svg("g", { opacity: strokeAttrs["stroke-opacity"] }, ...body, ...tips)];
++    }
+ 	const elements = [];
+ 	if (node.fillGeometry.length > 0) for (const geo of node.fillGeometry) {
+ 		const d = geometryBlobToSVGPath(geo.commandsBlob);
+@@ -39,10 +51,17 @@ function vectorShapeElements(node, common, strokeAttrs, ctx, fallbackFills) {
+ 	}
+ 	else if (node.vectorNetwork) {
+ 		const paths = vectorNetworkToSVGPaths(node.vectorNetwork);
+-		for (const d of paths) elements.push(svg("path", {
++		for (const [index, d] of paths.entries()) elements.push(svg("path", {
+ 			d,
+-			...common
++			...common,
++			"fill-rule": node.vectorNetwork.regions[index]?.windingRule === "EVENODD" ? "evenodd" : "nonzero"
+ 		}));
++		// UIDX: the SDK path serializer visits regions only when any exist.
++		if (node.vectorNetwork.regions.length) {
++			const filled = new Set(node.vectorNetwork.regions.flatMap((region) => region.loops.flat()));
++			const segments = node.vectorNetwork.segments.filter((_, index) => !filled.has(index));
++			if (segments.length) for (const d of vectorNetworkToSVGPaths({ vertices: node.vectorNetwork.vertices, segments, regions: [] })) elements.push(svg("path", { d, ...common, fill: "none" }));
++		}
+ 	}
+ 	if (node.strokeGeometry.length > 0 && strokeAttrs.stroke && strokeAttrs.stroke !== "none") for (const geo of node.strokeGeometry) {
+ 		const d = geometryBlobToSVGPath(geo.commandsBlob);
+@@ -134,9 +153,10 @@ function textAnchorForNode(node, direction) {
+ 	if (node.textAlignHorizontal === "CENTER") return "middle";
+ 	if (isLogicalTextEnd(node, direction)) return "end";
+ }
+-function textXForNode(node, direction) {
++function textXForNode(node) {
++	// Patched (uidx): the anchor follows direction; its position follows physical alignment.
+ 	if (node.textAlignHorizontal === "CENTER") return round(node.width / 2);
+-	if (isLogicalTextEnd(node, direction)) return round(node.width);
++	if (node.textAlignHorizontal === "RIGHT") return round(node.width);
+ 	return 0;
+ }
+ function renderTextNode(node, fillAttr, colorSpace) {
+@@ -156,7 +176,7 @@ function renderTextNode(node, fillAttr, colorSpace) {
+ 		"text-decoration": textDecoration,
+ 		"letter-spacing": node.letterSpacing ? round(node.letterSpacing) : void 0
+ 	};
+-	const x = textXForNode(node, direction);
++	const x = textXForNode(node);
+ 	const y = node.fontSize || 14;
+ 	if (node.styleRuns.length > 0) {
+ 		const spans = [];
+diff --git a/dist/vector/endpoints.d.ts b/dist/vector/endpoints.d.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..59d783cba3f86ee27da621a5822f19cbc7f4d22e
+--- /dev/null
++++ b/dist/vector/endpoints.d.ts
+@@ -0,0 +1,3 @@
++import type { VectorNetwork } from '@open-pencil/scene-graph';
++export declare function vectorEndpoints(network: VectorNetwork | null | undefined): Array<{ vertex: number; start: boolean; x: number; y: number; dx: number; dy: number }>;
++export declare function vectorEndpointShapes(network: VectorNetwork | null | undefined, weight: number, fallbackCap?: string): Array<{ d: string; stroke: boolean; bounds: { minX: number; minY: number; maxX: number; maxY: number } }>;
+diff --git a/dist/vector/endpoints.js b/dist/vector/endpoints.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..2efd30b4a1d0e1b4788098ce2b906f016ff49b08
+--- /dev/null
++++ b/dist/vector/endpoints.js
+@@ -0,0 +1,63 @@
++// UIDX: endpoint geometry shared by canvas strokes, SVG export, and export bounds.
++function vectorEndpoints(network) {
++  if (!network) return [];
++  const links = network.vertices.map(() => []);
++  for (const segment of network.segments) {
++    links[segment.start]?.push({ segment, start: true });
++    links[segment.end]?.push({ segment, start: false });
++  }
++  return links.flatMap((edges, vertex) => {
++    if (edges.length !== 1) return [];
++    const { segment, start } = edges[0];
++    const point = network.vertices[vertex];
++    const other = network.vertices[start ? segment.end : segment.start];
++    const tangent = start ? segment.tangentStart : segment.tangentEnd;
++    let dx = -(tangent?.x ?? 0), dy = -(tangent?.y ?? 0);
++    if (Math.hypot(dx, dy) < 1e-8) { dx = point.x - other.x; dy = point.y - other.y; }
++    const length = Math.hypot(dx, dy);
++    if (length < 1e-8) return [];
++    return [{ vertex, start, x: point.x, y: point.y, dx: dx / length, dy: dy / length }];
++  });
++}
++
++function vectorEndpointShapes(network, weight, fallbackCap = "NONE") {
++  if (!network || !(weight > 0)) return [];
++  return vectorEndpoints(network).flatMap((end) => {
++    const cap = network.vertices[end.vertex].strokeCap ?? fallbackCap;
++    if (cap === "NONE") return [];
++    const h = weight / 2, size = weight * 3;
++    const xy = (x, y) => [end.x + x * end.dx - y * end.dy, end.y + x * end.dy + y * end.dx];
++    const point = (x, y) => xy(x, y).map((n) => Math.round(n * 1e4) / 1e4).join(" ");
++    const polygon = (points) => points.map(([x, y], i) => `${i ? "L" : "M"}${point(x, y)}`).join("") + "Z";
++    let d, stroke = false, localBounds;
++    if (cap === "ROUND") {
++      d = `M${point(0, -h)}A${h} ${h} 0 0 1 ${point(0, h)}Z`;
++      localBounds = [0, -h, h, h];
++    } else if (cap === "SQUARE") {
++      d = polygon([[0, -h], [h, -h], [h, h], [0, h]]);
++      localBounds = [0, -h, h, h];
++    } else if (cap === "ARROW_LINES") {
++      d = `M${point(-size, -size / 2)}L${point(0, 0)}L${point(-size, size / 2)}`;
++      stroke = true;
++      localBounds = [-size - h, -size / 2 - h, weight * 2, size / 2 + h];
++    } else if (cap === "ARROW_EQUILATERAL") {
++      d = polygon([[0, 0], [-size, size / 2], [-size, -size / 2]]);
++      localBounds = [-size, -size / 2, 0, size / 2];
++    } else if (cap === "TRIANGLE_REVERSE") {
++      d = polygon([[-size, 0], [0, -size / 2], [0, size / 2]]);
++      localBounds = [-size, -size / 2, 0, size / 2];
++    } else if (cap === "DIAMOND_FILLED") {
++      d = polygon([[0, 0], [-size / 2, size / 2], [-size, 0], [-size / 2, -size / 2]]);
++      localBounds = [-size, -size / 2, 0, size / 2];
++    } else if (cap === "CIRCLE_FILLED") {
++      const r = size / 2;
++      d = `M${point(0, -r)}A${r} ${r} 0 1 1 ${point(0, r)}A${r} ${r} 0 1 1 ${point(0, -r)}Z`;
++      localBounds = [-r, -r, r, r];
++    } else return [];
++    const [left, top, right, bottom] = localBounds;
++    const corners = [[left, top], [right, top], [right, bottom], [left, bottom]].map(([x, y]) => xy(x, y));
++    return [{ d, stroke, bounds: { minX: Math.min(...corners.map((p) => p[0])), minY: Math.min(...corners.map((p) => p[1])), maxX: Math.max(...corners.map((p) => p[0])), maxY: Math.max(...corners.map((p) => p[1])) } }];
++  });
++}
++
++export { vectorEndpoints, vectorEndpointShapes };
+diff --git a/dist/vector/index.d.ts b/dist/vector/index.d.ts
+index e43f75e2ae1e5a4d1fbd9294c9fd709681e3742a..a6b2b8756676358cd70c56276f9ac547de1c35a1 100644
+--- a/dist/vector/index.d.ts
++++ b/dist/vector/index.d.ts
+@@ -15,3 +15,4 @@ declare function geometryBlobToPath(ck: CanvasKit, blob: Uint8Array, windingRule
+ //#endregion
+ export { type GetCanvasKit, type PreprocessForVectorizeResult, type SVGVectorizeResult, type VectorFramePlacement, type VectorizedPath, breakAtVertex, buildStyleOverrideTable, computeAccurateBounds, createVectorFrameChildren, decodeVectorNetworkBlob, deleteVertex, encodeVectorNetworkBlob, findAllHandles, findOppositeHandle, fitCircleArc, geometryBlobToPath, isClosedThinCrescent, mirrorHandle, nearestPointOnNetwork, preprocessForVectorize, regenerateFillGeometry, removeVertex, resolveVectorFramePlacement, splitSegmentAt, svgToVectorPaths, vectorNetworkToCenterlinePath, vectorNetworkToPath };
+ //# sourceMappingURL=index.d.ts.map
++export { vectorEndpoints, vectorEndpointShapes } from "./endpoints.js";
+diff --git a/dist/vector/index.js b/dist/vector/index.js
+index 82adad69be0ace5afd27c4202d86be2ea270f8c1..02ea2495de627685332ddf89121ff444af83d8ea 100644
+--- a/dist/vector/index.js
++++ b/dist/vector/index.js
+@@ -18,6 +18,14 @@ function vectorNetworkToPath(ck, network) {
+ 			regionPath.setFillType(region.windingRule === "EVENODD" ? ck.FillType.EvenOdd : ck.FillType.Winding);
+ 			paths.push(regionPath);
+ 		}
++		// UIDX: a compound icon may also have open stroke details.
++		const filled = new Set(regions.flatMap((region) => region.loops.flat()));
++		const open = segments.filter((_, index) => !filled.has(index));
++		if (open.length) {
++			const openPath = new ck.Path();
++			addOpenSegmentsToPath(openPath, open, vertices);
++			paths.push(openPath);
++		}
+ 		return paths;
+ 	}
+ 	const path = new ck.Path();
+@@ -81,3 +89,4 @@ function geometryBlobToPath(ck, blob, windingRule) {
+ export { breakAtVertex, buildStyleOverrideTable, computeAccurateBounds, createVectorFrameChildren, decodeVectorNetworkBlob, deleteVertex, encodeVectorNetworkBlob, findAllHandles, findOppositeHandle, fitCircleArc, geometryBlobToPath, isClosedThinCrescent, mirrorHandle, nearestPointOnNetwork, preprocessForVectorize, regenerateFillGeometry, removeVertex, resolveVectorFramePlacement, splitSegmentAt, svgToVectorPaths, vectorNetworkToCenterlinePath, vectorNetworkToPath };
+ 
+ //# sourceMappingURL=index.js.map
++export { vectorEndpoints, vectorEndpointShapes } from "./endpoints.js";
