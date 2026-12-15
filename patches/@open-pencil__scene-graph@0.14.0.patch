@@ -1,3 +1,245 @@
+diff --git a/dist/hit-test.js b/dist/hit-test.js
+index 2a0268e627707d944154572b95fd5cc5d8039460..3c7602e42288049d983aa60510165abd0a2d0b4b 100644
+--- a/dist/hit-test.js
++++ b/dist/hit-test.js
+@@ -1,4 +1,4 @@
+-import { Matrix, getWorldMatrix } from "./chunks/coordinate.js";
++import { Matrix, getNodeLocalMatrix, getWorldMatrix } from "./chunks/coordinate.js";
+ //#region src/hit-test.ts
+ const CONTAINER_TYPES = /* @__PURE__ */ new Set([
+ 	"CANVAS",
+@@ -13,62 +13,211 @@ const OPAQUE_CONTAINER_TYPES = /* @__PURE__ */ new Set(["COMPONENT", "INSTANCE"]
+ function hasVisibleFillOrStroke(node) {
+ 	return node.fills.some((f) => f.visible) || node.strokes.some((s) => s.visible);
+ }
+-function containsPoint(px, py, node, graph) {
+-	const m = getWorldMatrix(node, graph);
+-	const inv = Matrix.invert(m);
+-	if (!inv) return false;
+-	const [localX, localY] = Matrix.mapPoints(inv, [px, py]);
+-	return localX >= 0 && localX <= node.width && localY >= 0 && localY <= node.height;
++// Patched (uidx): hit-testing walks the tree once, carrying the point down in
++// each parent's local space. The original asked `getWorldMatrix` for every
++// node it visited — a fresh parent chain, a dozen 3x3 array multiplies and an
++// inverse per node — so one pointer move over an 8,000-node page cost 25ms
++// and hover could not hold 60fps. The answers are the same: a node's world
++// matrix is the product of its ancestors' local matrices, which is exactly
++// what descending one local transform at a time composes.
++let localX = 0;
++let localY = 0;
++/** Maps a point in a node's parent space into the node's own space (into localX/localY). */
++function toLocal(node, px, py) {
++	let x = px - node.x;
++	let y = py - node.y;
++	if (!node.rotation && !node.flipX && !node.flipY) {
++		localX = x;
++		localY = y;
++		return;
++	}
++	const cx = node.width / 2;
++	const cy = node.height / 2;
++	x -= cx;
++	y -= cy;
++	if (node.flipX) x = -x;
++	if (node.flipY) y = -y;
++	if (node.rotation) {
++		const rad = node.rotation * Math.PI / 180;
++		const c = Math.cos(rad);
++		const s = Math.sin(rad);
++		const rx = c * x + s * y;
++		y = -s * x + c * y;
++		x = rx;
++	}
++	localX = x + cx;
++	localY = y + cy;
++}
++function containsLocal(node, lx, ly) {
++	return lx >= 0 && lx <= node.width && ly >= 0 && ly <= node.height;
++}
++// Patched (uidx): each subtree's bounding box, in its parent's space, so a
++// hit-test can skip a subtree the point is nowhere near. On a 24,000-node page
++// that is the difference between visiting every node on each pointer move and
++// visiting the handful under the cursor. A box covers the node and every
++// descendant, hidden ones included, so it can only be too generous — never too
++// small, which would make a node unclickable.
++//
++// Every scene-graph mutation is an emitted event, and a node's box depends only
++// on itself and its descendants, so an event drops the box of the node it names
++// and of each ancestor. A parent's box is only ever cached after all of its
++// children's, so the walk up stops at the first ancestor with nothing cached.
++const BOUNDS_EPSILON = 1e-6;
++const boundsCaches = /* @__PURE__ */ new WeakMap();
++function boundsCacheFor(graph) {
++	let cache = boundsCaches.get(graph);
++	if (cache !== void 0) return cache;
++	const emitter = graph.emitter;
++	if (!emitter || typeof emitter.on !== "function") {
++		boundsCaches.set(graph, null);
++		return null;
++	}
++	const boxes = /* @__PURE__ */ new Map();
++	const dropFrom = (id) => {
++		while (id && boxes.delete(id)) id = graph.nodes.get(id)?.parentId;
++	};
++	const dropNode = (id) => {
++		dropFrom(id);
++		// Its parent may hold a box without this node's having been cached yet.
++		const parentId = graph.nodes.get(id)?.parentId;
++		if (parentId) dropFrom(parentId);
++	};
++	emitter.on("node:created", (node) => dropNode(node?.id));
++	emitter.on("node:updated", dropNode);
++	emitter.on("node:previewUpdated", dropNode);
++	emitter.on("node:reordered", dropNode);
++	emitter.on("node:reparented", (nodeId, oldParentId) => {
++		dropNode(nodeId);
++		dropFrom(oldParentId);
++	});
++	// The node is already gone, and with it the way up to its ancestors.
++	emitter.on("node:deleted", () => boxes.clear());
++	cache = boxes;
++	boundsCaches.set(graph, cache);
++	return cache;
++}
++/** [minX, minY, maxX, maxY] of the node and its subtree, in the node's parent space. */
++function subtreeBox(graph, boxes, node) {
++	const cached = boxes.get(node.id);
++	if (cached !== void 0 && cached.node === node && cached.x === node.x && cached.y === node.y && cached.width === node.width && cached.height === node.height && cached.rotation === node.rotation && cached.flipX === node.flipX && cached.flipY === node.flipY && cached.childIds === node.childIds && cached.childCount === node.childIds.length) return cached.box;
++	let minX = Math.min(0, node.width);
++	let minY = Math.min(0, node.height);
++	let maxX = Math.max(0, node.width);
++	let maxY = Math.max(0, node.height);
++	for (const childId of node.childIds) {
++		const child = graph.nodes.get(childId);
++		if (!child) continue;
++		const b = subtreeBox(graph, boxes, child);
++		if (b[0] < minX) minX = b[0];
++		if (b[1] < minY) minY = b[1];
++		if (b[2] > maxX) maxX = b[2];
++		if (b[3] > maxY) maxY = b[3];
++	}
++	let box;
++	if (!node.rotation && !node.flipX && !node.flipY) box = [minX + node.x, minY + node.y, maxX + node.x, maxY + node.y];
++	else {
++		const m = getNodeLocalMatrix(node);
++		const pts = Matrix.mapPoints(m, [minX, minY, maxX, minY, maxX, maxY, minX, maxY]);
++		box = [Math.min(pts[0], pts[2], pts[4], pts[6]), Math.min(pts[1], pts[3], pts[5], pts[7]), Math.max(pts[0], pts[2], pts[4], pts[6]), Math.max(pts[1], pts[3], pts[5], pts[7])];
++	}
++	const pad = BOUNDS_EPSILON * (1 + Math.abs(box[0]) + Math.abs(box[1]) + Math.abs(box[2]) + Math.abs(box[3]));
++	box[0] -= pad;
++	box[1] -= pad;
++	box[2] += pad;
++	box[3] += pad;
++	boxes.set(node.id, {
++		box,
++		node,
++		x: node.x,
++		y: node.y,
++		width: node.width,
++		height: node.height,
++		rotation: node.rotation,
++		flipX: node.flipX,
++		flipY: node.flipY,
++		childIds: node.childIds,
++		childCount: node.childIds.length
++	});
++	return box;
+ }
+-function hitTestOpaqueContainer(graph, px, py, child, childId, deep) {
+-	if (!containsPoint(px, py, child, graph)) return null;
+-	if (hitTestChildren(graph, px, py, childId, deep)) return child;
++/** Null while a search runs without a cache (a graph with no emitter). */
++let activeBoxes = null;
++let activeGraph = null;
++function hitTestOpaqueContainer(graph, lx, ly, child, childId, deep) {
++	if (!containsLocal(child, lx, ly)) return null;
++	if (hitTestChildren(graph, lx, ly, childId, deep)) return child;
+ 	if (hasVisibleFillOrStroke(child)) return child;
+ 	return null;
+ }
+-function hitTestTransparentContainer(graph, px, py, child, childId, deep) {
++function hitTestTransparentContainer(graph, lx, ly, child, childId, deep) {
+ 	if (child.type === "GROUP") {
+-		if (!containsPoint(px, py, child, graph)) return null;
+-		if (deep) return hitTestChildren(graph, px, py, childId, deep) ?? child;
++		if (!containsLocal(child, lx, ly)) return null;
++		if (deep) return hitTestChildren(graph, lx, ly, childId, deep) ?? child;
+ 		return child;
+ 	}
+-	const childHit = hitTestChildren(graph, px, py, childId, deep);
++	const childHit = hitTestChildren(graph, lx, ly, childId, deep);
+ 	if (childHit) {
+ 		if (child.locked) return child;
+ 		return childHit;
+ 	}
+-	if (containsPoint(px, py, child, graph) && hasVisibleFillOrStroke(child)) return child;
++	if (containsLocal(child, lx, ly) && hasVisibleFillOrStroke(child)) return child;
+ 	return null;
+ }
++/** (px, py) is in the parent's own space. */
+ function hitTestChildren(graph, px, py, parentId, deep = false) {
+ 	const parent = graph.nodes.get(parentId);
+ 	if (!parent) return null;
+ 	if (parent.clipsContent) {
+-		if (!containsPoint(px, py, parent, graph)) return null;
++		if (!containsLocal(parent, px, py)) return null;
+ 	}
+ 	for (let i = parent.childIds.length - 1; i >= 0; i--) {
+ 		const childId = parent.childIds[i];
+ 		const child = graph.nodes.get(childId);
+ 		if (!child || child.internalOnly || !child.visible) continue;
++		if (activeBoxes !== null && activeGraph === graph) {
++			const b = subtreeBox(graph, activeBoxes, child);
++			if (px < b[0] || px > b[2] || py < b[1] || py > b[3]) continue;
++		}
++		toLocal(child, px, py);
++		const lx = localX;
++		const ly = localY;
+ 		if (CONTAINER_TYPES.has(child.type)) {
+ 			if (OPAQUE_CONTAINER_TYPES.has(child.type) && !deep) {
+-				const hit = hitTestOpaqueContainer(graph, px, py, child, childId, deep);
++				const hit = hitTestOpaqueContainer(graph, lx, ly, child, childId, deep);
+ 				if (hit) return hit;
+ 				continue;
+ 			}
+-			const hit = hitTestTransparentContainer(graph, px, py, child, childId, deep);
++			const hit = hitTestTransparentContainer(graph, lx, ly, child, childId, deep);
+ 			if (hit) return hit;
+ 			continue;
+ 		}
+-		if (containsPoint(px, py, child, graph)) return child;
++		if (containsLocal(child, lx, ly)) return child;
+ 	}
+ 	return null;
+ }
++/** Where a world point sits in the scope node's own space. */
++function hitTestScope(graph, px, py, scopeId, deep) {
++	const scope = graph.nodes.get(scopeId);
++	if (!scope) return null;
++	const inv = Matrix.invert(getWorldMatrix(scope, graph));
++	if (!inv) return null;
++	const [lx, ly] = Matrix.mapPoints(inv, [px, py]);
++	const previousBoxes = activeBoxes;
++	const previousGraph = activeGraph;
++	activeBoxes = boundsCacheFor(graph);
++	activeGraph = graph;
++	try {
++		return hitTestChildren(graph, lx, ly, scopeId, deep);
++	} finally {
++		activeBoxes = previousBoxes;
++		activeGraph = previousGraph;
++	}
++}
+ function hitTest(graph, px, py, scopeId) {
+-	return hitTestChildren(graph, px, py, scopeId ?? graph.rootId, false);
++	return hitTestScope(graph, px, py, scopeId ?? graph.rootId, false);
+ }
+ function hitTestDeep(graph, px, py, scopeId) {
+-	return hitTestChildren(graph, px, py, scopeId ?? graph.rootId, true);
++	return hitTestScope(graph, px, py, scopeId ?? graph.rootId, true);
+ }
+ function hitTestFrameChildren(graph, px, py, parentId, offsetX, offsetY, excludeIds) {
+ 	const parent = graph.nodes.get(parentId);
 diff --git a/dist/types.js b/dist/types.js
 index 31a2c5a5e9ee63acd4dd331a087b88e0ea37d61b..dff5ab293d154b6737504f2b5a4419476bcb64b5 100644
 --- a/dist/types.js

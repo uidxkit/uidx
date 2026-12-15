@@ -77,8 +77,12 @@ export function seedFonts(): Promise<SeededFonts> {
 
     const styles: string[] = []
     const coverages: GlyphCoverage[] = []
-    for (const [file, style] of Object.entries(FACES)) {
-      const bytes = await fetchFace(file)
+    // Fetched together, registered in order: one round trip rather than four
+    // in a row, each of which used to wait behind whatever the page was doing.
+    const faces = await Promise.all(
+      Object.entries(FACES).map(async ([file, style]) => ({ style, bytes: await fetchFace(file) })),
+    )
+    for (const { style, bytes } of faces) {
       if (!bytes) continue
       // `markLoaded` takes ownership of the buffer as far as CanvasKit is
       // concerned, so coverage is read first.

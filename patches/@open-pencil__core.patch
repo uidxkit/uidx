@@ -457,10 +457,102 @@ index 3dde731c3c5da72761f19eb8f4d0014a3e142a42..c9b81213626bf0b3c6ea23a915c50e1c
  //# sourceMappingURL=scene.js.map
 \ No newline at end of file
 diff --git a/dist/canvas/text/index.js b/dist/canvas/text/index.js
-index b29c3b72b0b479cef12e06d4ef7e3db6c08d3bbc..0f1709f92b64fc97cbb0c198f99efde68391e545 100644
+index b29c3b72b0b479cef12e06d4ef7e3db6c08d3bbc..7d129a8dd9dfbacebcb88b9f58f62fafb598e614 100644
 --- a/dist/canvas/text/index.js
 +++ b/dist/canvas/text/index.js
-@@ -181,12 +181,12 @@ function resolveParagraphFontFamilies(primary, style, arabicFallbacks, cjkFallba
+@@ -64,11 +64,59 @@ function demandRemoteCoverage(r, node, characters) {
+ 	}
+ 	return false;
+ }
+-function observedGlyphReadiness(r, node) {
++// Patched (uidx): remembers which text nodes were already found to have every
++// glyph. Asking used to shape and lay out a whole paragraph each time, and it
++// is asked before every measure and every text picture, so each text node was
++// shaped twice per layout pass and twice per scene record. On an 8,000-node
++// page that was about a third of the time to open it. Only "ready" is kept:
++// the other answers are waiting on a font and must be asked again. The entry
++// is keyed by everything that picks a font for a character, and by the font
++// registration generation, so a new face or an edited run asks afresh.
++const glyphReadyMemo = /* @__PURE__ */ new WeakMap();
++function glyphReadyKey(node) {
++	return [
++		fontManager.generation(),
++		node.text,
++		node.fontFamily,
++		node.fontWeight,
++		node.italic,
++		node.textCase,
++		node.textLanguage,
++		node.textDirection
++	];
++}
++function sameGlyphReadyKey(memo, node) {
++	if (memo.generation !== fontManager.generation()) return false;
++	if (memo.styleRuns !== node.styleRuns || memo.fontVariations !== node.fontVariations || memo.fontFeatures !== node.fontFeatures) return false;
++	const key = glyphReadyKey(node);
++	for (let i = 1; i < key.length; i++) if (memo.key[i] !== key[i]) return false;
++	return true;
++}
++function observedGlyphReadiness(r, node, keep) {
++	const memo = glyphReadyMemo.get(node);
++	if (memo !== void 0 && sameGlyphReadyKey(memo, node)) return "ready";
++	const result = observedGlyphReadinessUncached(r, node, keep);
++	if (result === "ready") glyphReadyMemo.set(node, {
++		generation: fontManager.generation(),
++		key: glyphReadyKey(node),
++		styleRuns: node.styleRuns,
++		fontVariations: node.fontVariations,
++		fontFeatures: node.fontFeatures
++	});
++	else glyphReadyMemo.delete(node);
++	return result;
++}
++/**
++ * With `keep`, a paragraph that shaped with every glyph is handed back in
++ * `keep.paragraph` rather than deleted (uidx), so a measure that asked first
++ * does not shape the same text a second time. The caller deletes it.
++ */
++function observedGlyphReadinessUncached(r, node, keep) {
+ 	const paragraph = buildParagraph(r, node);
+ 	paragraph.layout(resolveParagraphLayoutWidth(node));
+ 	const missingCharacters = missingGlyphCharacters(node.text, paragraph.getShapedLines());
+-	paragraph.delete();
++	if (keep && missingCharacters.length === 0) keep.paragraph = paragraph;
++	else paragraph.delete();
+ 	if (missingCharacters.length === 0) return "ready";
+ 	const charactersByScript = /* @__PURE__ */ new Map();
+ 	for (const character of missingCharacters) {
+@@ -108,20 +156,24 @@ function observedGlyphReadiness(r, node) {
+ function canObserveGlyphCoverage(r) {
+ 	return r.ck !== void 0 && r.fontProvider != null && r.fontsLoaded !== void 0;
+ }
+-function nodeFontReadiness(r, node) {
++function nodeFontReadiness(r, node, keep) {
+ 	if (node.type !== "TEXT") return "ready";
+ 	const faces = requiredFacesReadiness(r, node);
+ 	if (faces !== "ready") return faces;
+ 	if (!node.text || !canObserveGlyphCoverage(r)) return "ready";
+-	return observedGlyphReadiness(r, node);
++	return observedGlyphReadiness(r, node, keep);
+ }
+ function isNodeFontLoaded(r, node) {
+ 	return nodeFontReadiness(r, node) === "ready";
+ }
+ function measureTextNode(r, node, maxWidth) {
+-	if (!r.fontsLoaded || !r.fontProvider || !isNodeFontLoaded(r, node)) return null;
+-	if (node.type !== "TEXT" || !node.text) return null;
+-	const paragraph = buildParagraph(r, node);
++	if (!r.fontsLoaded || !r.fontProvider) return null;
++	const keep = { paragraph: null };
++	if (nodeFontReadiness(r, node, keep) !== "ready" || node.type !== "TEXT" || !node.text) {
++		keep.paragraph?.delete();
++		return null;
++	}
++	const paragraph = keep.paragraph ?? buildParagraph(r, node);
+ 	paragraph.layout(resolveParagraphLayoutWidth(node, maxWidth));
+ 	const width = paragraph.getLongestLine();
+ 	const height = paragraph.getHeight();
+@@ -181,12 +233,12 @@ function resolveParagraphFontFamilies(primary, style, arabicFallbacks, cjkFallba
  	return resolved;
  }
  function getParagraphTextAlign(ck, node) {
