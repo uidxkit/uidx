@@ -4,6 +4,19 @@ User-visible changes are recorded here. Versions follow semantic versioning;
 pre-1.0 releases may change the design format or public APIs. Release notes must
 describe migrations when an existing document or integration is affected.
 
+## 0.1.8 — 2026-12-15
+
+- Large pages stay responsive. Hovering, clicking, dragging and box-selecting
+  no longer re-check every layer on each pointer move. On a 24,000-layer page,
+  hover went from about 8 to 40 frames a second in our tests.
+- Opening a large page is faster. The canvas now waits for its bundled fonts
+  before the first draw, instead of redrawing as each one arrived, and text is
+  shaped once instead of twice. On an 8,000-layer page, the time the app was
+  frozen after opening dropped from about 8 seconds to 2.5.
+- The layers panel no longer rebuilds its whole list on every selection.
+- A variant set's dashed outline stays the same thickness at every zoom level.
+  It no longer grows when you zoom in.
+
 ## 0.1.7 — 2026-12-14
 
 - Security: updated runtime dependencies to clear 30 high and critical
