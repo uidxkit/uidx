@@ -74,7 +74,7 @@ test('every page has one title, one main heading and a described picture', () =>
 
 test('the canvas ships with the files it loads', async () => {
   const canvas = await readdir(join(out, 'canvas'), { recursive: true })
-  for (const file of ['index.html', 'server.js', 'canvaskit.wasm', 'fonts/Inter-Regular.ttf']) {
+  for (const file of ['index.html', 'server.js', 'canvaskit.wasm', 'fonts/InterVariable.ttf']) {
     assert.ok(canvas.includes(file), `canvas/${file} is missing`)
   }
 })

@@ -59,6 +59,23 @@ const READ_BY_CHECKS = new Set([
   'centerY',
 ])
 
+/** Where a node is and how big: in the list above only because pins are checked against them. */
+const GEOMETRY = new Set(['x', 'y', 'width', 'height'])
+const PINS = ['constraints', 'right', 'bottom', 'centerX', 'centerY']
+
+/**
+ * A move or a resize, which is what most canvas edits are, and always two
+ * attributes of one node: re-lowering that as a batch re-parses the whole file
+ * between the two. The pin checks ask which offsets a node *has*, never what
+ * they are, so a new number in place of an old one cannot change their answer,
+ * and on a node with no pin neither can adding one or taking it away.
+ */
+function isPlainGeometry(node: UidxNode, patch: PlainAttributePatch): boolean {
+  if (!GEOMETRY.has(patch.prop)) return false
+  if (patch.op !== 'remove' && !Number.isFinite(patch.value)) return false
+  return patch.op === 'set' || !PINS.some((pin) => node.attrs[pin])
+}
+
 /**
  * Elements whose *own* attributes are not values at all: a `<Variant>`'s
  * attributes are its coordinates, so any of them renames it. Every other
@@ -128,10 +145,10 @@ type PlainAttributePatch = Extract<UidxPatch, { op: 'set' | 'add' | 'remove' }>
 
 function isPlainAttribute(doc: UidxDocument, patch: UidxPatch): patch is PlainAttributePatch {
   if (patch.op !== 'set' && patch.op !== 'add' && patch.op !== 'remove') return false
-  if (READ_BY_CHECKS.has(patch.prop)) return false
   if (patch.address === '') return false
   const node = resolve(doc.tree, patch.address)
   if (!node || node.synthetic) return false
+  if (READ_BY_CHECKS.has(patch.prop) && !isPlainGeometry(node, patch)) return false
   // Keep valid distance edits on the cheap path, but let the lowerer report
   // unsupported units exactly as a full parse would.
   if (patch.op !== 'remove') {

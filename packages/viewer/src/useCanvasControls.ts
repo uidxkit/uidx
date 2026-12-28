@@ -68,6 +68,9 @@ import {
  * against fakes, without a DOM or a component instance.
  */
 
+/** How long the view must hold still, after a wheel tick or a drag, to count as settled. */
+export const NAVIGATION_SETTLE_MS = 120
+
 /** Roughly matches the feel of trackpad zoom in other design tools. */
 export const ZOOM_SENSITIVITY = 0.0015
 export const MIN_ZOOM = 0.02
@@ -151,6 +154,14 @@ export interface ViewportEditor {
    * predate it; a controller falls back to a full render where it is absent.
    */
   requestRepaint?(): void
+  /**
+   * Whether the view is moving, and how.
+   *
+   * While it is, the renderer spends its frame on moving what it has already
+   * drawn and leaves redrawing it sharp for the pause. Nobody else can tell it:
+   * to the engine a pan is a repaint like any other.
+   */
+  setNavigationPhase?(phase: 'idle' | 'pan' | 'zoom' | 'settling'): void
 
   /**
    * Outlines the container a drop would land in (C10b).
@@ -451,6 +462,21 @@ export function createCanvasController(
     options.onChange?.()
   }
 
+  let settling: ReturnType<typeof setTimeout> | undefined
+  /** The view moved. It settles once nothing has moved it for a moment. */
+  const navigated = (phase: 'pan' | 'zoom'): void => {
+    if (!editor.setNavigationPhase) return
+    clearTimeout(settling)
+    editor.setNavigationPhase(phase)
+    settling = setTimeout(settleView, NAVIGATION_SETTLE_MS)
+  }
+  const settleView = (): void => {
+    clearTimeout(settling)
+    settling = undefined
+    editor.setNavigationPhase?.('idle')
+    repaint()
+  }
+
   let panning = false
   let lastX = 0
   let lastY = 0
@@ -482,8 +508,10 @@ export function createCanvasController(
         MIN_ZOOM,
         MAX_ZOOM,
       )
+      navigated('zoom')
       editor.setZoomAroundPoint(next, event.clientX - rect.left, event.clientY - rect.top)
     } else {
+      navigated('pan')
       editor.state.panX -= event.deltaX
       editor.state.panY -= event.deltaY
     }
@@ -612,6 +640,7 @@ export function createCanvasController(
 
   const onPointerMove = (event: PointerEvent): void => {
     if (panning) {
+      navigated('pan')
       editor.state.panX += event.clientX - lastX
       editor.state.panY += event.clientY - lastY
       lastX = event.clientX
@@ -1748,6 +1777,7 @@ export function createCanvasController(
       leaveVertexEdit()
     },
     destroy() {
+      clearTimeout(settling)
       for (const [type, handler] of listeners) canvas.removeEventListener(type, handler)
       keyTarget.removeEventListener('keydown', keyDown)
       keyTarget.removeEventListener('keyup', keyUp)

@@ -1,20 +1,54 @@
 import { rootFontSizeOf, preserveLengthUnit, isUnitLength } from '@uidx/format'
-import { type SceneGraph } from '@open-pencil/scene-graph'
-import { hitTestFrame } from '@open-pencil/scene-graph/hit-test'
+import type { NodeType, SceneGraph, SceneNode } from '@open-pencil/scene-graph'
+import { isPointInNode } from '@open-pencil/scene-graph/hit-test'
 import { addressOf, isWithin, resolve, type UidxDocument, type UidxPatch } from '@uidx/format'
 
 import { pinFrom, pinWrites } from '@uidx/schema'
 import { canContainChildren, canInsert, moveFor, parentOf } from './layer-moves'
 
+const CONTAINERS: ReadonlySet<NodeType> = new Set<NodeType>([
+  'FRAME',
+  'GROUP',
+  'SECTION',
+  'COMPONENT',
+  'COMPONENT_SET',
+  'INSTANCE',
+])
+
+/**
+ * The innermost container under a point, the topmost where two overlap.
+ *
+ * The SDK's `hitTestDropTarget` looks through groups and component sets, which
+ * is Figma's rule. Here whether one may take the drop is the document's to say
+ * (`canContainChildren`), so they have to be in the chain it is asked about.
+ */
+function containerUnder(
+  graph: SceneGraph,
+  parentId: string,
+  point: { x: number; y: number },
+  draggedId: string,
+): SceneNode | null {
+  const childIds = graph.getNode(parentId)?.childIds ?? []
+  for (let i = childIds.length - 1; i >= 0; i--) {
+    const id = childIds[i]!
+    if (id === draggedId) continue
+    const child = graph.getNode(id)
+    if (!child || child.internalOnly || !child.visible || !CONTAINERS.has(child.type)) continue
+    if (!isPointInNode(graph, id, point.x, point.y)) continue
+    return containerUnder(graph, id, point, draggedId) ?? child
+  }
+  return null
+}
+
 /**
  * The containers under a point, innermost first, ending at the page.
  *
  * The scene half of a drop: only the graph knows what the pointer is over.
- * `hitTestFrame` is the SDK's own answer for exactly this question — container
- * types only, and it skips the dragged subtree outright rather than finding it
- * and discarding it afterwards, which is what stops a drag from landing on
- * itself. It returns one node; the chain is that node and its ancestors, so a
- * drop the innermost frame refuses can be answered by the frame around it.
+ * `containerUnder` considers container types only, and skips the dragged subtree
+ * outright rather than finding it and discarding it afterwards, which is what
+ * stops a drag from landing on itself. It returns one node; the chain is that
+ * node and its ancestors, so a drop the innermost frame refuses can be answered
+ * by the frame around it.
  *
  * The root is always the last link. Its address is `''` (ADR 0003), so a drop
  * on empty canvas promotes a node to a page child — the one way back out of a
@@ -27,10 +61,7 @@ export function containerChainAt(
   draggedId: string,
 ): string[] {
   const chain: string[] = []
-  // Scoped to the page, not to `graph.rootId`: the SDK's own root is a
-  // zero-sized document FRAME above the CANVAS, and a scope of it bounds-checks
-  // against 0×0 and finds nothing at all.
-  let node = hitTestFrame(graph, point.x, point.y, new Set([draggedId]), rootId)
+  let node = containerUnder(graph, rootId, point, draggedId)
   while (node && node.id !== rootId) {
     chain.push(node.id)
     node = node.parentId ? (graph.getNode(node.parentId) ?? null) : null

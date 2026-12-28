@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyPatches, parseOrThrow } from '@uidx/format'
-import { resolveNodeTextDirection } from '@open-pencil/core/text'
+import { resolveNodeTextDirection } from '@open-pencil/scene-graph/text/direction'
 import { applyChanges, diffDocuments, fromSceneChange, toSceneGraph } from '../src/index.js'
 
 const source = `---

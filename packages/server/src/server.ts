@@ -576,7 +576,7 @@ async function listenOnFreePort(
       // its framework plugin, which the server has no business knowing about.
       // Inline options below still win over the discovered file.
       server: { port, strictPort: true, host: 'localhost', fs: { allow: [root, process.cwd()] } },
-      // @open-pencil/yoga-layout initialises its WASM with a top-level await,
+      // @open-pencil/taffy initialises its WASM with a top-level await,
       // which esbuild rejects under the default dep-optimizer target.
       esbuild: { target: 'esnext' },
       optimizeDeps: { esbuildOptions: { target: 'esnext' } },

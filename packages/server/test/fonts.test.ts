@@ -10,7 +10,7 @@ let bytes: Buffer
 let server: UidxServer | undefined
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'uidx-fonts-'))
-  bytes = await readFile(new URL('../../viewer/public/fonts/Inter-Regular.ttf', import.meta.url))
+  bytes = await readFile(new URL('../../viewer/public/fonts/Inter-SemiBold.ttf', import.meta.url))
 })
 afterEach(async () => {
   vi.unstubAllGlobals()
@@ -32,8 +32,8 @@ describe('project font storage', () => {
   it('reads family and style from the font tables', () => {
     expect(inspectFont(bytes)).toEqual({
       family: 'Inter',
-      style: 'Regular',
-      weight: 400,
+      style: 'Semi Bold',
+      weight: 600,
       italic: false,
     })
     expect(() => inspectFont(Buffer.from('<html>not a font</html>'))).toThrow(/valid static/)

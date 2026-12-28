@@ -7,34 +7,16 @@
  * in this package may contain a raw colour.
  *
  * Type is Inter, already vendored for canvas text by `scripts/setup-assets.mjs`
- * into `public/fonts/`. Declaring the faces here points the chrome at those same
- * local files — no font fetch, so G7's no-network rule stays true for the UI as
- * well as the canvas. Without these @font-face rules `font-family: Inter` would
+ * into `public/fonts/`. Declaring the face here points the chrome at that same
+ * local file — no font fetch, so G7's no-network rule stays true for the UI as
+ * well as the canvas. Without this @font-face rule `font-family: Inter` would
  * silently fall through to system-ui, because the canvas loads its copies
  * through CanvasKit's font manager, not through CSS.
  */
 @font-face {
   font-family: Inter;
-  src: url('/fonts/Inter-Regular.ttf') format('truetype');
-  font-weight: 400;
-  font-display: block;
-}
-@font-face {
-  font-family: Inter;
-  src: url('/fonts/Inter-Medium.ttf') format('truetype');
-  font-weight: 500;
-  font-display: block;
-}
-@font-face {
-  font-family: Inter;
-  src: url('/fonts/Inter-SemiBold.ttf') format('truetype');
-  font-weight: 600;
-  font-display: block;
-}
-@font-face {
-  font-family: Inter;
-  src: url('/fonts/Inter-Bold.ttf') format('truetype');
-  font-weight: 700;
+  src: url('/fonts/InterVariable.ttf') format('truetype');
+  font-weight: 100 900;
   font-display: block;
 }
 

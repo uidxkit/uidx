@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { applyPatches, parseOrThrow } from '@uidx/format'
 import { parseSVGPath } from '@open-pencil/scene-graph/parse-path'
-import { vectorEndpointShapes } from '@open-pencil/core/vector'
-import { computeContentBounds, renderNodesToSVG } from '@open-pencil/core/io'
+import { collectArrowEndpoints } from '@open-pencil/scene-graph/arrow-caps'
+import { computeContentBounds } from '@open-pencil/core/io/formats/raster'
+import { renderNodesToSVG } from '@open-pencil/core/io/formats/svg'
 import {
   fromSceneChange,
   toSceneGraph,
@@ -76,30 +77,50 @@ describe('independent stroke endpoints', () => {
       strokeStartCap: 'ARROW_EQUILATERAL',
       strokeEndCap: 'ARROW_EQUILATERAL',
     })
-    const tips = vectorEndpointShapes(network, 4)
+    const tips = collectArrowEndpoints(network, 'NONE')
     expect(tips).toHaveLength(2)
-    expect(tips[0]!.bounds.minY).toBeCloseTo(0)
-    expect(tips[0]!.bounds.maxY).toBeCloseTo(12)
-    expect(tips[1]!.bounds.maxY).toBeCloseTo(12)
+    // Both ends leave the curve straight up, whichever way it was drawn.
+    for (const tip of tips) expect(tip.angle).toBeCloseTo(-Math.PI / 2)
   })
 
-  it('exports every supported tip with finite geometry and includes it in export bounds', () => {
+  it('names the triangle as the file does, and draws it as the scene does', () => {
+    const doc = parseOrThrow(
+      source.replace('strokeEndCap="ARROW_EQUILATERAL"', 'strokeEndCap="TRIANGLE_REVERSE"'),
+    )
+    const scene = toSceneGraph(doc)
+    const { vectorNetwork } = scene.graph.getNode('line')!
+    expect(vectorNetwork!.vertices[1]!.strokeCap).toBe('TRIANGLE_FILLED')
+    const patches = fromSceneChange(
+      'line',
+      { vectorNetwork },
+      {
+        doc: parseOrThrow(source),
+        graph: scene.graph,
+        addresses: scene.addresses,
+        authored: new Set(['strokeEndCap']),
+        authoredFor: 'line',
+      },
+    )
+    expect(patches).toEqual([
+      { op: 'set', address: 'line', prop: 'strokeEndCap', value: 'TRIANGLE_REVERSE' },
+    ])
+  })
+
+  it('exports every supported tip and includes it in export bounds', () => {
+    // The line itself is 4 thick, and a plain cap no taller than that.
+    const plain = new Set<string>(['NONE', 'ROUND', 'SQUARE'])
     for (const cap of STROKE_ENDPOINT_CAPS) {
       const doc = parseOrThrow(
         source.replace('strokeEndCap="ARROW_EQUILATERAL"', `strokeEndCap="${cap}"`),
       )
       const scene = toSceneGraph(doc)
       const node = scene.graph.getNode('line')!
-      const tips = vectorEndpointShapes(node.vectorNetwork, 4, node.strokeCap)
       const bounds = computeContentBounds(scene.graph, ['line'])!
-      for (const tip of tips) {
-        expect(tip.d).not.toMatch(/NaN|Infinity/)
-        expect(bounds.minY).toBeLessThanOrEqual(tip.bounds.minY)
-        expect(bounds.maxY).toBeGreaterThanOrEqual(tip.bounds.maxY)
-      }
       const svg = renderNodesToSVG(scene.graph, scene.rootId, ['line'])!
-      expect(svg).toContain('stroke-linecap="butt"')
-      for (const tip of tips) expect(svg).toContain(tip.d)
+      expect(svg).not.toMatch(/NaN|Infinity/)
+      const heads = collectArrowEndpoints(node.vectorNetwork!, node.strokeCap)
+      expect(heads.map((head) => head.x)).toEqual(plain.has(cap) ? [] : [100])
+      if (!plain.has(cap)) expect(bounds.maxY - bounds.minY).toBeGreaterThan(8)
     }
   })
 })

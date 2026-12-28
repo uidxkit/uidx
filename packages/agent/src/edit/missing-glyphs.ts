@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 
-import { mergeCoverage, readGlyphCoverage, type GlyphCoverage } from '@uidx/schema'
+import { readGlyphCoverage, type GlyphCoverage } from '@uidx/schema'
 import type { UidxDocument, UidxNode } from '@uidx/format'
 
 /** How many nodes a notice names before it starts counting. */
@@ -16,7 +16,7 @@ export interface MissingGlyphs {
 }
 
 /**
- * The bundled Inter faces, read once and merged — the same four files
+ * What bundled Inter can draw, read once — from the same variable file
  * `render.ts` seeds the SDK's font manager with, resolved the same way.
  */
 let coverage: Promise<GlyphCoverage | null> | null = null
@@ -25,15 +25,10 @@ function bundledCoverage(): Promise<GlyphCoverage | null> {
     try {
       const require = createRequire(import.meta.url)
       const assets = join(dirname(require.resolve('@open-pencil/core/package.json')), 'assets')
-      const parts: GlyphCoverage[] = []
-      for (const face of ['Regular', 'Medium', 'SemiBold', 'Bold']) {
-        const bytes = await readFile(join(assets, `Inter-${face}.ttf`))
-        const read = readGlyphCoverage(
-          bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
-        )
-        if (read) parts.push(read)
-      }
-      return parts.length > 0 ? mergeCoverage(parts) : null
+      const bytes = await readFile(join(assets, 'InterVariable.ttf'))
+      return readGlyphCoverage(
+        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+      )
     } catch {
       // A coverage check is a diagnostic; failing to produce one must never
       // be louder than the problem it was looking for.

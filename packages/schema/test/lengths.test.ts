@@ -37,8 +37,8 @@ describe('relative lengths through the scene', () => {
     })
     expect(scene.graph.getNode('box#label')).toMatchObject({
       fontSize: 20,
-      lineHeight: 30,
-      letterSpacing: 0.5,
+      lineHeight: { value: 30, unit: 'PIXELS' },
+      letterSpacing: { value: 0.5, unit: 'PIXELS' },
     })
   })
 

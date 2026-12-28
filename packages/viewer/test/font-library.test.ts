@@ -6,7 +6,7 @@ const manager = vi.hoisted(() => ({
   setOnlineFontProviders: vi.fn(),
   setWebFontFetch: vi.fn(),
 }))
-vi.mock('@open-pencil/core', () => ({ fontManager: manager }))
+vi.mock('@open-pencil/core/text', () => ({ fontManager: manager }))
 const font = {
   id: 'test',
   family: 'Test Sans',

@@ -2,7 +2,10 @@
 import LengthFieldRoot from './LengthFieldRoot.vue'
 import LengthUnitSelect from './LengthUnitSelect.vue'
 import { computed, ref } from 'vue'
-import { SegmentedControlItem, SegmentedControlRoot } from '@open-pencil/vue'
+import {
+  SegmentedControlItem,
+  SegmentedControlRoot,
+} from '@open-pencil/vue/primitives/SegmentedControl'
 import { LENGTH_PROPS, type JsonValue } from '@uidx/format'
 import { optionLabelFor, propUiFor, SEGMENTED_MAX_OPTIONS } from '@uidx/schema'
 import type { EditableProp } from './editable'

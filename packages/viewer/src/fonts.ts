@@ -1,4 +1,4 @@
-import { fontManager } from '@open-pencil/core'
+import { fontManager } from '@open-pencil/core/text'
 
 import { EMPTY_COVERAGE, mergeCoverage, readGlyphCoverage, type GlyphCoverage } from '@uidx/schema'
 import { initializeFontLibrary, projectFontBytes, registerFontCoverage } from './font-library'
@@ -20,24 +20,29 @@ import { initializeFontLibrary, projectFontBytes, registerFontCoverage } from '.
  * SDK's `loadFonts()` on mount and that asks the manager for Inter Regular.
  */
 /**
- * Bundled file suffix to the style name the renderer asks for. The names are
- * `weightToStyle`'s, which is what a text's weight turns into when the renderer
- * checks whether its face is loaded. "Semi Bold" with a space never matched, so
- * every page with semibold text raised a font demand on open and was built a
- * second time when it settled.
+ * The style names the bundled faces are registered under, all drawn from Inter's
+ * one variable file. The names are `faceLoadKey`'s, which is what a text's weight
+ * turns into when the renderer checks whether its face is loaded: a name that does
+ * not match raises a font demand on open, and the page is built a second time when
+ * it settles.
  */
-const FACES: Record<string, string> = {
-  Regular: 'Regular',
-  Medium: 'Medium',
-  SemiBold: 'SemiBold',
-  Bold: 'Bold',
-}
+export const BUNDLED_STYLES: readonly string[] = [
+  'Regular',
+  'Medium',
+  'SemiBold',
+  'Bold',
+  'Thin',
+  'ExtraLight',
+  'Light',
+  'ExtraBold',
+  'Black',
+]
 
-/** The style names the bundled faces are registered under. */
-export const BUNDLED_STYLES: readonly string[] = Object.values(FACES)
+/** Where the engine's own font files are served (`scripts/setup-assets.mjs` puts them there). */
+const bundledFontUrl = (file: string): string => `/fonts/${file}`
 
-async function fetchFace(file: string): Promise<ArrayBuffer | null> {
-  const response = await fetch(`/fonts/Inter-${file}.ttf`)
+async function fetchInter(): Promise<ArrayBuffer | null> {
+  const response = await fetch(bundledFontUrl('InterVariable.ttf'))
   return response.ok ? await response.arrayBuffer() : null
 }
 
@@ -87,29 +92,21 @@ export function seedFonts(): Promise<SeededFonts> {
 
     const styles: string[] = []
     const coverages: GlyphCoverage[] = []
-    // Fetched together, registered in order: one round trip rather than four
-    // in a row, each of which used to wait behind whatever the page was doing.
-    const faces = await Promise.all(
-      Object.entries(FACES).map(async ([file, style]) => ({ style, bytes: await fetchFace(file) })),
-    )
-    for (const { style, bytes } of faces) {
-      if (!bytes) continue
+    // Italics, Arabic and emoji are fetched by the engine when a text needs them.
+    fontManager.setBundledFontLocator(bundledFontUrl)
+    fontManager.setHostFontLoader((family, style = 'Regular') => projectFontBytes(family, style))
+    const bytes = await fetchInter()
+    if (bytes) {
       // `markLoaded` takes ownership of the buffer as far as CanvasKit is
       // concerned, so coverage is read first.
       const coverage = readGlyphCoverage(bytes)
       if (coverage) coverages.push(coverage)
       registerFontCoverage('Inter', bytes)
-      fontManager.markLoaded('Inter', style, bytes)
-      styles.push(style)
-    }
-
-    fontManager.setHostFontLoader(async (family, style = 'Regular') => {
-      if (family === 'Inter') {
-        const file = Object.keys(FACES).find((key) => FACES[key] === style)
-        if (file) return fetchFace(file)
+      for (const style of BUNDLED_STYLES) {
+        await fontManager.markLoaded('Inter', style, bytes)
+        styles.push(style)
       }
-      return projectFontBytes(family, style)
-    })
+    }
 
     await initializeFontLibrary()
 

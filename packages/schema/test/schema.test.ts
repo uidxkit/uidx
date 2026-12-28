@@ -132,6 +132,7 @@ describe('strokes (ADR 0002 — Figma Paint shape in the file)', () => {
     const doc = parseOrThrow(withStroke('strokeWeight={2}\n    strokeAlign="OUTSIDE"'))
     const stroke = toSceneGraph(doc).graph.getNode('Button/Primary#container')!.strokes[0]!
     expect(stroke).toEqual({
+      type: 'SOLID',
       color: { r: 0, g: 0, b: 0, a: 1 },
       weight: 2,
       align: 'OUTSIDE',
@@ -147,10 +148,11 @@ describe('strokes (ADR 0002 — Figma Paint shape in the file)', () => {
     )
   })
 
-  it('drops the Figma-only `type` key, which Stroke has no field for', () => {
-    const doc = parseOrThrow(withStroke('strokeWeight={2}'))
-    const stroke = toSceneGraph(doc).graph.getNode('Button/Primary#container')!.strokes[0]!
-    expect(Object.hasOwn(stroke, 'type')).toBe(false)
+  it('reads the old TRUNCATE sizing as a fixed box that ends in an ellipsis', () => {
+    expect(mappingFor('textAutoResize')!.toScene('TRUNCATE')).toEqual({
+      textAutoResize: 'NONE',
+      textTruncation: 'ENDING',
+    })
   })
 
   it('follows a token alias on strokeWeight and strokeAlign', () => {
@@ -202,6 +204,10 @@ describe('PROP_TABLE round-trips', () => {
     fontWeight: ['THIN', 'REGULAR', 'BOLD', 'BLACK'],
     strokeWeight: [0, 1, 2.5],
     constraints: [{ horizontal: 'MIN', vertical: 'MAX' }],
+    lineHeight: [0, 24, 22.5],
+    letterSpacing: [0, -0.5, 1],
+    strokeCap: ['NONE', 'ROUND', 'TRIANGLE_REVERSE'],
+    textAutoResize: ['NONE', 'HEIGHT', 'WIDTH_AND_HEIGHT'],
   }
 
   for (const mapping of PROP_TABLE) {
@@ -672,6 +678,13 @@ id: buttons
   })
 })
 
+it('sets a heading in the same cut as body text, not the font’s display one', () => {
+  const doc = parseOrThrow(
+    '---\nid: t\n---\n\n## Visual Contract\n\n<Page>\n  <Text name="big" characters="Hi" fontSize={64} />\n</Page>\n',
+  )
+  expect(toSceneGraph(doc).graph.getNode('big')).toMatchObject({ opticalSizeFromFontSize: false })
+})
+
 describe('component metadata (ADR 0003 §3)', () => {
   it('never reaches the scene node, and never warns', () => {
     const doc = parseOrThrow(`---
@@ -689,7 +702,8 @@ id: meta
     const { graph, warnings } = toSceneGraph(doc)
     const node = graph.getNode('Boxed')! as unknown as Record<string, unknown>
 
-    expect(node.status).toBeUndefined()
+    // The scene has a `status` of its own, for review, and it is not this one.
+    expect(node.status).toBeNull()
     expect(node.version).toBeUndefined()
     // It is absent from KNOWN_PROPS by design, so the unknown-prop passthrough
     // must skip it rather than warn about it.

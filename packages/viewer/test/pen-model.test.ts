@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseSVGPath } from '@open-pencil/scene-graph/parse-path'
-import { vectorNetworkToSVGPaths } from '@open-pencil/core'
+import { vectorNetworkToSVGPaths } from '@open-pencil/scene-graph/vector-network'
 
 import { bounds, closesPath, overlay, pathData, vertexAt, type PenVertex } from '../src/pen-model'
 

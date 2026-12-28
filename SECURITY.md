@@ -60,5 +60,5 @@ and running malformed-input regression tests in a child process with a timeout.
 Installation tests repeat those checks against the published layout. The original
 version number is retained, so generic npm/pnpm audits still report these two
 findings; the exception is specific to uidx's verified bundle. Remove this backport
-when a reviewed upstream fix is available. `expr-eval` is replaced by the maintained
-`expr-eval-fork`, and xmldom is pinned to its reviewed fixed version.
+when a reviewed upstream fix is available. `@xmldom/xmldom` is pinned to its
+reviewed fixed version.

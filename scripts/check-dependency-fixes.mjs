@@ -44,12 +44,6 @@ export function verifyDependencyFixes(from = join(root, 'packages/schema')) {
   )
   assert.ifError(result.error)
   assert.equal(result.status, 0, result.stderr)
-  const require = createRequire(join(core, 'package.json'))
-  const expr = dependencyRoot(core, 'expr-eval')
-  const exprPkg = JSON.parse(readFileSync(join(expr, 'package.json'), 'utf8'))
-  assert.equal(exprPkg.name, 'expr-eval-fork')
-  assert.equal(exprPkg.version, '3.0.3')
-  assert.equal(new (require('expr-eval').Parser)().evaluate('2 + 3 * 4'), 14)
   const xml = dependencyRoot(core, '@xmldom/xmldom')
   assert.equal(JSON.parse(readFileSync(join(xml, 'package.json'), 'utf8')).version, '0.9.12')
   return imageSize

@@ -102,7 +102,7 @@ describe('S4 — .fig round-trip fidelity', () => {
 })
 
 describe('S5 — .fig component-set fidelity', () => {
-  it('round-trips a set: the type and variant names survive, the definitions do not', async () => {
+  it('round-trips a set: the type, the variant names and the definition survive', async () => {
     const graph = new SceneGraph()
     const page = graph.getPages()[0]!
     const set = graph.createNodeWithId('Button/Primary', 'COMPONENT_SET', page.id, {
@@ -148,14 +148,12 @@ describe('S5 — .fig component-set fidelity', () => {
         .sort(),
     ).toEqual(['state=default:COMPONENT', 'state=hover:COMPONENT'])
 
-    // The half that does not: the declarations ride nothing. The exporter also
-    // writes the set node as a plain FRAME (`mapToFigmaType('COMPONENT_SET')`),
-    // and neither STATE_GROUP nor isStateGroup occurs anywhere in the SDK — so
-    // what the Figma app reconstructs from the names alone is F2's first
-    // verification, and the fix for a "nothing" answer is upstream via
-    // `patches/`. If either assertion starts failing, the SDK learned to carry
-    // them: strike F2's caveat and update S5's findings.
-    expect(restored.componentPropertyDefinitions).toEqual([])
+    // The declaration comes back too, since SDK 0.19: before that it was empty,
+    // and a reader had only the names to rebuild the property from. Which value
+    // each variant answers to still rides on its name alone.
+    const [definition] = restored.componentPropertyDefinitions
+    expect(definition).toMatchObject({ name: 'state', type: 'VARIANT', defaultValue: 'default' })
+    expect(definition!.variantOptions).toEqual(['default', 'hover'])
     for (const child of back.getChildren(restored.id)) {
       expect(child.variantPropSpecs).toEqual([])
     }

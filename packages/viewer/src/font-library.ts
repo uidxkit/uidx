@@ -1,5 +1,5 @@
 import { ref, shallowRef, type ComputedRef, type InjectionKey } from 'vue'
-import { fontManager } from '@open-pencil/core'
+import { fontManager } from '@open-pencil/core/text'
 import { mergeCoverage, readGlyphCoverage, type GlyphCoverage } from '@uidx/schema'
 
 export interface ProjectFont {

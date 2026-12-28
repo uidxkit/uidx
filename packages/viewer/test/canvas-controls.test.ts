@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
+  NAVIGATION_SETTLE_MS,
   CLICK_SLOP,
   createCanvasController,
   MAX_ZOOM,
@@ -199,6 +200,23 @@ describe('viewport panning', () => {
     h.canvas.fire('pointerdown', { button: 0, clientX: 0, clientY: 0, pointerId: 1 })
     h.canvas.fire('pointermove', { clientX: 40, clientY: 40, pointerId: 1 })
     expect(h.editor.state).toMatchObject({ panX: 0, panY: 0 })
+  })
+
+  it('tells the engine the view is moving, and once more when it has settled', () => {
+    vi.useFakeTimers()
+    try {
+      const h = harness()
+      const phases: string[] = []
+      Object.assign(h.editor, { setNavigationPhase: (phase: string) => phases.push(phase) })
+      h.canvas.fire('wheel', { deltaX: 30, deltaY: 50 })
+      h.canvas.fire('wheel', { deltaY: -100, ctrlKey: true, clientX: 300, clientY: 250 })
+      vi.advanceTimersByTime(NAVIGATION_SETTLE_MS - 1)
+      expect(phases).toEqual(['pan', 'zoom'])
+      vi.advanceTimersByTime(1)
+      expect(phases).toEqual(['pan', 'zoom', 'idle'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('pans on a middle-button drag', () => {

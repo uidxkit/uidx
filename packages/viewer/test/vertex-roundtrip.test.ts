@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { applyPatches, parseOrThrow, resolve } from '@uidx/format'
 import { fromSceneChange, toSceneGraph } from '@uidx/schema'
-import {
-  getWorldMatrix,
-  transformVectorNetwork,
-  TransformMatrix,
-  type VectorNetwork,
-} from '@open-pencil/scene-graph'
+import { getWorldMatrix } from '@open-pencil/scene-graph/coordinate'
+import { transformVectorNetwork } from '@open-pencil/scene-graph/vector-network'
+import type { VectorNetwork } from '@open-pencil/scene-graph'
+import Matrix from '@open-pencil/scene-graph/matrix'
 import { moveVertex, networkOf, subpathsOf, type Subpath } from '../src/vertex-edit'
 
 /**
@@ -53,7 +51,7 @@ function edit(
   const sceneId = scene.addresses.sceneIdOf(ADDRESS)!
   const node = scene.graph.getNode(sceneId)!
   const world = getWorldMatrix(node, scene.graph)
-  const inverse = TransformMatrix.invert(world)!
+  const inverse = Matrix.invert(world)!
 
   // Out to canvas space, edited there — which is where the pointer is — and
   // back to the node's own space, which is what the file holds.

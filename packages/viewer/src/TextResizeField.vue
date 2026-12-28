@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { SegmentedControlItem, SegmentedControlRoot } from '@open-pencil/vue'
+import {
+  SegmentedControlItem,
+  SegmentedControlRoot,
+} from '@open-pencil/vue/primitives/SegmentedControl'
 import type { JsonValue } from '@uidx/format'
 import type { EditableProp } from './editable'
 import { FieldIcon } from './field-icons'

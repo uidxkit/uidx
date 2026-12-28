@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { LENGTH_PROPS, rootFontSizeOf } from '@uidx/format'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { createEditor } from '@open-pencil/core/editor'
+import { createEditor } from '@open-pencil/core'
 import {
   getAbsolutePosition,
   getWorldHandles,
   getWorldMatrix,
-  transformVectorNetwork,
-  TransformMatrix,
-  type VectorNetwork,
-} from '@open-pencil/scene-graph'
-import { vectorNetworkToSVGPaths } from '@open-pencil/core'
-import { computeContentBounds, renderNodesToImage, renderNodesToSVG } from '@open-pencil/core/io'
+} from '@open-pencil/scene-graph/coordinate'
+import { transformVectorNetwork } from '@open-pencil/scene-graph/vector-network'
+import type { VectorNetwork } from '@open-pencil/scene-graph'
+import Matrix from '@open-pencil/scene-graph/matrix'
+import { vectorNetworkToSVGPaths } from '@open-pencil/scene-graph/vector-network'
+import { computeContentBounds, renderNodesToImage } from '@open-pencil/core/io/formats/raster'
+import { renderNodesToSVG } from '@open-pencil/core/io/formats/svg'
 import { getCanvasKit } from '@open-pencil/core/canvaskit'
 import { addressOf, autoName, resolve } from '@uidx/format'
 import {
@@ -40,11 +41,13 @@ import { importSvg, type SvgProblem } from './svg-import'
 import { reorderFor } from './layer-moves'
 import { positioningWrites } from './position-writes'
 import { resolvePins, withStrokeEndpoints } from '@uidx/schema'
+import { containerAround, hitAt, type HitScope } from './canvas-hit'
 import { strokeEdit } from './stroke-edits'
 import { declaredComponents, definitionsMoved, instancedComponents } from './definitions-moved'
 import { authoredSizing, resizeWrites, sizingFlipFor } from './resize-writes'
 import type { PinFrame } from './pin-writes'
-import { provideEditor, useCanvas } from '@open-pencil/vue'
+import { provideEditor } from '@open-pencil/vue'
+import { useCanvas } from '@open-pencil/vue/canvas/surface'
 import {
   applyChanges,
   diffDocuments,
@@ -217,7 +220,24 @@ const isAddressable = (id: string): boolean => scene.value?.addresses.addressOf(
  * the answer more than a sum of offsets, which is why this asks the scene
  * graph rather than walking parents by hand.
  */
+const hitScope = (): HitScope => ({
+  graph: editor.graph,
+  currentPageId: editor.state.currentPageId,
+  enteredContainerId: editor.state.enteredContainerId,
+})
+
+const fitPage = editor.zoomToFit
+
 const editorWithPlacement = Object.assign(editor, {
+  /**
+   * The whole page in view, and never past its real size: the engine's own fit
+   * zooms a page holding one button in until the button fills the canvas.
+   * Setting the zoom level keeps what the fit centered in the center.
+   */
+  zoomToFit: () => {
+    fitPage()
+    if (editor.state.zoom > 1) editor.zoomTo100()
+  },
   absolutePositionOf: (id: string) => {
     const graph = editor.graph
     const node = graph?.getNode(id)
@@ -260,6 +280,26 @@ const editorWithPlacement = Object.assign(editor, {
     const graph = editor.graph
     const node = graph?.getNode(id)
     return node && graph ? getWorldHandles(node, graph) : undefined
+  },
+
+  /**
+   * The layer under a point, or the frame or component whose name is drawn there:
+   * the engine writes each top-level one's name above it, on the overlay layer,
+   * and a name is a way to pick the thing it names.
+   */
+  hitTestAtPoint: (x: number, y: number, deep = false) => {
+    if (!editor.graph) return null
+    const hit = hitAt(hitScope(), x, y, deep)
+    if (hit || editor.state.enteredContainerId) return hit
+    return overlayCanvas.hitTestComponentLabel(x, y) ?? overlayCanvas.hitTestFrameTitle(x, y)
+  },
+
+  /** One level out, with the container just left selected, as a double-click undone. */
+  exitContainer: () => {
+    const left = editor.state.enteredContainerId
+    if (!left) return
+    editor.state.enteredContainerId = containerAround(hitScope())
+    editor.select([left])
   },
 })
 
@@ -599,9 +639,7 @@ function commitPenPath(vertices: PenVertex[], closed: boolean, nameBase = 'Vecto
   if (!parentNode || parentSceneId === undefined) return
 
   const parentScene = built.graph.getNode(parentSceneId)
-  const inverse = parentScene
-    ? TransformMatrix.invert(getWorldMatrix(parentScene, built.graph))
-    : null
+  const inverse = parentScene ? Matrix.invert(getWorldMatrix(parentScene, built.graph)) : null
   if (!inverse) return
   const localNetwork = transformVectorNetwork(
     inverse,
@@ -715,7 +753,7 @@ function commitVertexPath(id: string, subpaths: Subpath[]): void {
   const node = editor.graph?.getNode(id)
   const world = worldMatrixOf(id)
   if (address === undefined || !node || !world) return
-  const inverse = TransformMatrix.invert(world)
+  const inverse = Matrix.invert(world)
   if (!inverse) return
 
   // `WindingRule` is a two-value union the pure module carries as a string,
@@ -1134,9 +1172,6 @@ function render(doc: UidxDocument | null, rebuild = false): void {
           resolveComponent,
           tokens: props.sceneTokens,
         })
-        // The renderer re-records only the chunks holding these (viewer-at-scale
-        // spec §4); an unexplained version bump re-records the whole page.
-        markDirty(applied.touched)
         // Something inserted may ask for a face nothing here used before.
         if (applied.unmeasuredText > 0) lastBuildEstimated = true
         current = doc
@@ -1344,34 +1379,6 @@ function flushBurst(): void {
 }
 
 /**
- * Tells every renderer which nodes moved, so a scene-version bump re-records
- * only their chunks (viewer-at-scale spec §4). The patched SDK exposes
- * `markDirty`; an unpatched build simply re-records the page as before.
- */
-function markDirty(ids: readonly string[], moveOnly = false): void {
-  if (!ids.length) return
-  const renderers = editor.canvasRenderers as unknown as {
-    markDirty?(id: string, moveOnly?: boolean): void
-  }[]
-  for (const renderer of renderers) {
-    if (!renderer.markDirty) continue
-    for (const id of ids) renderer.markDirty(id, moveOnly)
-  }
-}
-
-/**
- * A layout pass moves far more nodes than an edit changes: hiding one cell of
- * the states grid reflows every section below it. A node that only moved keeps
- * its own picture — the renderer records those in the node's own space — so
- * telling it apart from a real change is what stops a one-cell edit from
- * re-recording the page.
- */
-const isMoveOnly = (changes: Record<string, unknown>): boolean => {
-  const keys = Object.keys(changes)
-  return keys.length > 0 && keys.every((key) => key === 'x' || key === 'y')
-}
-
-/**
  * Explicit commits must include fields that already equal their preview. The
  * graph suppresses unchanged scalar events, but the file has not seen them.
  */
@@ -1394,8 +1401,6 @@ function recordSceneWrite(sceneId: string, changes: Record<string, unknown>): vo
 function watchGraph(next: SceneResult): void {
   unwatchGraph?.()
   const handler = (sceneId: string, changes: Record<string, unknown>): void => {
-    // Every committed mutation, remote or authored, dirties its chunk.
-    markDirty([sceneId], isMoveOnly(changes))
     recordSceneWrite(sceneId, changes)
   }
   // nanoevents hands back the unbind function rather than offering `off`.
@@ -1409,20 +1414,16 @@ function watchGraph(next: SceneResult): void {
   // the stored offsets and the filter emits nothing — the tested invariant.
   // The guard stops the resolve's own preview events from recursing.
   let resolvingPreview = false
-  const offPreview = next.graph.emitter.on(
-    'node:previewUpdated',
-    (sceneId: string, changes: Record<string, unknown> = {}) => {
-      markDirty([sceneId], isMoveOnly(changes))
-      previewRevision.value += 1
-      if (resolvingPreview) return
-      resolvingPreview = true
-      try {
-        resolvePins(next.graph, sceneId, next.pins)
-      } finally {
-        resolvingPreview = false
-      }
-    },
-  )
+  const offPreview = next.graph.emitter.on('node:previewUpdated', (sceneId: string) => {
+    previewRevision.value += 1
+    if (resolvingPreview) return
+    resolvingPreview = true
+    try {
+      resolvePins(next.graph, sceneId, next.pins)
+    } finally {
+      resolvingPreview = false
+    }
+  })
   unwatchGraph = () => {
     offUpdated()
     offPreview()
@@ -1445,7 +1446,7 @@ function watchGraph(next: SceneResult): void {
  * move. Inside that scope the graph downgrades every `updateNode` to
  * `updateNodePreview`, which repaints and emits `node:previewUpdated` instead
  * of `node:updated` — and the downgrade is transitive, so the reflow's own
- * writes (Yoga applies computed geometry through `updateNode` too) are
+ * writes (Taffy applies computed geometry through `updateNode` too) are
  * downgraded with it. `watchGraph` listens for `node:updated` alone, so the
  * whole scrub still emits nothing and release still emits exactly one patch.
  *
@@ -1453,7 +1454,7 @@ function watchGraph(next: SceneResult): void {
  * global: `runLayoutForNode` walks the edited node's subtree and then only
  * those ancestors that lay out their children, never the whole document. A
  * twelve-move scrub of `paddingLeft` on the example button measured 2-4ms on
- * the gesture's first frame — Yoga building its tree, the text measured — and
+ * the gesture's first frame — Taffy building its tree, the text measured — and
  * 0.4-0.9ms per frame after, well inside a frame's budget.
  */
 function vectorSizeFields(
@@ -1833,12 +1834,8 @@ async function exportNode(
   // The same memoised instance `useCanvas` built the renderer with — this
   // resolves immediately and allocates no second copy of CanvasKit.
   const ck = await getCanvasKit()
-  const release = await renderer.prepareForExport(graph, pageId, [id])
-  try {
-    return renderNodesToImage(ck, renderer, graph, pageId, [id], { scale, format: raster })
-  } finally {
-    release()
-  }
+  await renderer.prepareForExport(graph, pageId, [id])
+  return renderNodesToImage(ck, renderer, graph, pageId, [id], { scale, format: raster })
 }
 
 /**

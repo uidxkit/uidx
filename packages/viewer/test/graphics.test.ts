@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { vectorNetworkToPath } from '@open-pencil/core'
-import { renderNodesToSVG } from '@open-pencil/core/io'
+import { vectorNetworkToPath } from '@open-pencil/core/vector'
+import { renderNodesToSVG } from '@open-pencil/core/io/formats/svg'
 import { parseSVGPath } from '@open-pencil/scene-graph/parse-path'
 import { applyPatches, parseOrThrow, resolve } from '@uidx/format'
 import { fromSceneChange, scenePropFor, toSceneGraph } from '@uidx/schema'
@@ -176,7 +176,7 @@ id: compound
  vectorPaths={[{ windingRule: 'EVENODD', data: 'M0 0L10 0L10 10Z' }, { windingRule: 'NONZERO', data: 'M2 5L8 5' }]} /></Page>`)
 
   it('draws the open detail as well as the closed outline', () => {
-    class Path {
+    class PathBuilder {
       lines: number[][] = []
       moveTo() {}
       lineTo(x: number, y: number) {
@@ -184,12 +184,15 @@ id: compound
       }
       close() {}
       setFillType() {}
+      detachAndDelete() {
+        return this
+      }
     }
     const scene = toSceneGraph(doc)
     const paths = vectorNetworkToPath(
-      { Path, FillType: { EvenOdd: 0, Winding: 1 } } as never,
+      { PathBuilder, FillType: { EvenOdd: 0, Winding: 1 } } as never,
       scene.graph.getNode('icon')!.vectorNetwork!,
-    ) as unknown as Path[]
+    ) as unknown as PathBuilder[]
     expect(paths).toHaveLength(2)
     expect(paths[1]!.lines).toEqual([[8, 5]])
   })

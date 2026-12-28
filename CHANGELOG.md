@@ -6,6 +6,31 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+- The canvas engine is now OpenPencil 0.19.0 (from 0.14.0). It draws in tiles and
+  redraws only the ones an edit touches. On the same machine and pages as 0.1.9,
+  dragging a layer over 50 copies of a dashboard blocks the browser for about
+  0.2s in total instead of 3.9s, and over 150 copies for 2.4s instead of 8.3s.
+- Moving or resizing a layer no longer re-reads the whole file. On a page of 150
+  dashboards that took over two seconds, in the browser and again on the server,
+  and held up whatever was done next.
+- Opening a page takes slightly longer to finish drawing than in 0.1.9: about
+  0.3s on a normal page and up to a second on a very large one, measured without
+  a graphics card. The new engine is larger, and draws in steps.
+- Zooming keeps its frame rate on very large pages. The picture sharpens when
+  the zoom pauses.
+- A page's top-level frames show their name above them. Click a name to select
+  its frame.
+- Colors on the canvas now match the values in the file exactly; they were a
+  little muted before. Exported images are as they were.
+- Text weights without a bundled Inter file, such as Light or Extra Bold, are now
+  drawn in that weight instead of the nearest bundled one.
+- Arrowheads and other line ends are drawn at the size Figma draws them, which is
+  larger than before.
+- The dashed outline around a component's variants is no longer part of images
+  made with `uidx render` or of page thumbnails.
+- A locked layer can no longer be selected by clicking it on the canvas, as in
+  Figma. Select it in the layers list.
+
 ## 0.1.9 — 2026-12-28
 
 - Dragging a layer on a large page no longer redraws the whole page on every

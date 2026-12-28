@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyPatch, parseOrThrow, resolve } from '@uidx/format'
-import { getAbsolutePosition } from '@open-pencil/scene-graph'
+import { getAbsolutePosition } from '@open-pencil/scene-graph/coordinate'
 import { toSceneGraph } from '@uidx/schema'
 
 import { flowSlotAt, type FlowChild } from '../src/flow-reorder'

@@ -7,12 +7,13 @@ fonts, and data retain their respective licenses and copyrights.
 
 | Component | License | Source and local notice |
 | --- | --- | --- |
-| Open Pencil core, scene graph, and Vue integration 0.14.0 | MIT | [Source](https://github.com/open-pencil/open-pencil/tree/v0.14.0), [license](third-party/licenses/open-pencil-MIT.txt) |
-| Open Pencil's Yoga layout fork | MIT | [Yoga](https://github.com/facebook/yoga/tree/v3.2.1), [upstream license](third-party/licenses/yoga-MIT.txt); Open Pencil's notice also applies |
-| CanvasKit 0.40.0 | BSD-3-Clause | [Skia](https://skia.org/), [license](third-party/licenses/CanvasKit-BSD.txt) |
-| Libraries compiled into CanvasKit's `canvaskit.wasm` (FreeType, HarfBuzz, libjpeg-turbo, libpng, zlib, ICU, Wuffs) | FreeType License, Old MIT, BSD-style, PNG Reference Library License, zlib License, Unicode License, MIT | Statically linked by [Skia](https://github.com/google/skia/tree/main/third_party) at commit `5f262bd2cbb40f78659ec32547163fe83117a38d`, not separate npm dependencies; [collected upstream license texts](third-party/licenses/CanvasKit-embedded.txt) |
+| Open Pencil core, scene graph, and Vue integration 0.19.0 | MIT | [Source](https://github.com/open-pencil/open-pencil/tree/v0.19.0), [license](third-party/licenses/open-pencil-MIT.txt) |
+| Taffy 0.19.0, Open Pencil's build | MIT | [Taffy](https://github.com/DioxusLabs/taffy); its license is in the generated notices |
+| CanvasKit 0.41.1, Open Pencil's build | BSD-3-Clause | [Source](https://github.com/open-pencil/skia/tree/openpencil/canvaskit), [license](third-party/licenses/CanvasKit-BSD.txt) |
+| Libraries compiled into CanvasKit's `canvaskit.wasm` (Brotli, FreeType, HarfBuzz, ICU, libjpeg-turbo, libpng, libwebp, Wuffs, zlib, and the Emscripten, musl and LLVM runtimes) | FreeType License, Old MIT, BSD-style, IJG, PNG Reference Library License, zlib License, Unicode License, Apache-2.0, MIT | Statically linked, not separate npm dependencies; [license texts as Open Pencil publishes them](third-party/licenses/CanvasKit-embedded.txt) |
 | Inter font family | SIL OFL 1.1 | [Source](https://github.com/rsms/inter/tree/v4.1), [license](third-party/licenses/Inter-OFL.txt) |
 | Noto Naskh Arabic font | SIL OFL 1.1 | [Source](https://github.com/notofonts/arabic), [license](third-party/licenses/NotoNaskhArabic-OFL.txt) |
+| OpenPencil Emoji Metrics font | SIL OFL 1.1 | [Source](https://github.com/open-pencil/open-pencil/tree/v0.19.0), [license](third-party/licenses/OpenPencilEmojiMetrics-OFL.txt) |
 | AI SDK | Apache-2.0 | [Source](https://github.com/vercel/ai), [copyright notice](third-party/licenses/AI-SDK-Apache-notice.txt), [license](third-party/licenses/Apache-2.0.txt) |
 | StackBlur 2.7.0 | MIT | [Source](https://github.com/flozz/StackBlur/tree/v2.7.0), [notice from shipped source](third-party/licenses/StackBlur-MIT.txt) |
 | format 0.2.2 | MIT | [Source](https://github.com/samsonjs/format), [license and npm README copyright](third-party/licenses/format-MIT.txt) |
