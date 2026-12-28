@@ -1,0 +1,5 @@
+{
+  "id": "fern-shop",
+  "files": ["**/*.uidx"],
+  "assets": ["assets/**"]
+}

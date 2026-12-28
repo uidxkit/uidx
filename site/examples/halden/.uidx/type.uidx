@@ -1,0 +1,132 @@
+---
+id: type
+---
+
+## Core Intent
+
+The type sheet. One family, three sizes that matter.
+
+## Visual Contract
+
+<Page>
+  <Frame
+    name="sheet"
+    fills={[{ type: 'SOLID', color: '{color#ground}' }]}
+    x={0}
+    y={0}
+    width={900}
+    height={550}
+  >
+    <Text
+      name="big"
+      fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+      x={56}
+      y={40}
+      characters="Quiet"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={150}
+      fontWeight="MEDIUM"
+      letterSpacing={-8}
+    />
+    <Text
+      name="big-note"
+      fills={[{ type: 'SOLID', color: '{color#stone}' }]}
+      x={64}
+      y={232}
+      characters="Headline, 104, tracked in by 5"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={14}
+      fontWeight="REGULAR"
+    />
+    <Rectangle
+      name="rule-1"
+      fills={[{ type: 'SOLID', color: '{color#line}' }]}
+      x={64}
+      y={272}
+      width={772}
+      height={1}
+    />
+    <Text
+      name="mid"
+      fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+      x={64}
+      y={300}
+      characters="A house should be easy to leave open"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={34}
+      fontWeight="MEDIUM"
+      letterSpacing={-0.8}
+    />
+    <Text
+      name="mid-note"
+      fills={[{ type: 'SOLID', color: '{color#stone}' }]}
+      x={64}
+      y={352}
+      characters="List, 22 to 34"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={14}
+      fontWeight="REGULAR"
+    />
+    <Rectangle
+      name="rule-2"
+      fills={[{ type: 'SOLID', color: '{color#line}' }]}
+      x={64}
+      y={392}
+      width={772}
+      height={1}
+    />
+    <Text
+      name="small"
+      fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+      characters="We draw small, durable houses for sites that ask for restraint. Most are under 140 square metres."
+      textAutoResize="HEIGHT"
+      x={64}
+      y={420}
+      width={460}
+      fontSize={17}
+      lineHeight={26}
+    />
+    <Text
+      name="small-note"
+      fills={[{ type: 'SOLID', color: '{color#stone}' }]}
+      x={64}
+      y={490}
+      characters="Text, 17 on 26"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={14}
+      fontWeight="REGULAR"
+    />
+    <Rectangle
+      name="swatch-ink"
+      fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+      x={620}
+      y={424}
+      width={54}
+      height={54}
+    />
+    <Rectangle
+      name="swatch-stone"
+      fills={[{ type: 'SOLID', color: '{color#stone}' }]}
+      x={674}
+      y={424}
+      width={54}
+      height={54}
+    />
+    <Rectangle
+      name="swatch-line"
+      fills={[{ type: 'SOLID', color: '{color#line}' }]}
+      x={728}
+      y={424}
+      width={54}
+      height={54}
+    />
+    <Rectangle
+      name="swatch-signal"
+      fills={[{ type: 'SOLID', color: '{color#signal}' }]}
+      x={782}
+      y={424}
+      width={54}
+      height={54}
+    />
+  </Frame>
+</Page>

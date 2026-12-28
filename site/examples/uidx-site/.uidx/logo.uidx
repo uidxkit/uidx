@@ -1,0 +1,44 @@
+---
+id: logo
+---
+
+## Core Intent
+
+The wordmark, on its tile. The blue dot is the only color in it.
+
+## Visual Contract
+
+<Page>
+  <Component
+    name="Logo"
+    x={80}
+    y={80}
+    width={144}
+    height={80}
+    cornerRadius={20}
+    fills={[{ type: 'SOLID', color: '{palette#ink}' }]}
+  >
+    <Vector
+      name="letters"
+      x={30}
+      y={22}
+      width={82}
+      height={40}
+      fills={[]}
+      strokes={[{ type: 'SOLID', color: '{palette#white}' }]}
+      strokeWeight={4.6}
+      strokeAlign="CENTER"
+      strokeCap="ROUND"
+      strokeJoin="ROUND"
+      vectorPaths={[{ windingRule: 'NONE', data: 'M0 10V24A7 7 0 0 0 14 24V10M26 10V30M50 0V30H43A10 10 0 0 1 43 10H50M64 10L82 30M82 10L64 30' }]}
+    />
+    <Ellipse
+      name="dot"
+      x={53.4}
+      y={20.4}
+      width={5.2}
+      height={5.2}
+      fills={[{ type: 'SOLID', color: '{palette#blue-light}' }]}
+    />
+  </Component>
+</Page>

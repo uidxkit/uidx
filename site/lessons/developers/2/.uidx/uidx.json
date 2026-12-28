@@ -1,0 +1,9 @@
+{
+  "id": "acme-design",
+  "files": [
+    "**/*.uidx"
+  ],
+  "assets": [
+    "assets/**"
+  ]
+}

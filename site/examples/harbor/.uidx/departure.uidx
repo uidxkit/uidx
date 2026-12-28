@@ -1,0 +1,108 @@
+---
+id: departure
+---
+
+## Core Intent
+
+One sailing on the board. Time comes first because that is what people scan
+for. The status is a slot, so a row can hold any `Status`.
+
+## Visual Contract
+
+<Page>
+  <Component
+    name="Departure"
+    x={80}
+    y={80}
+    width={704}
+    layoutMode="HORIZONTAL"
+    counterAxisSizingMode="AUTO"
+    counterAxisAlignItems="CENTER"
+    paddingLeft="{space#lg}"
+    paddingRight="{space#lg}"
+    paddingTop={14}
+    paddingBottom={14}
+    fills={[{ type: 'SOLID', color: '{theme#surface}' }]}
+    strokes={[{ type: 'SOLID', color: '{theme#line}' }]}
+    strokeTopWeight={1}
+    strokeRightWeight={0}
+    strokeBottomWeight={0}
+    strokeLeftWeight={0}
+    props={{ time: { type: 'TEXT', default: '08:15' }, route: { type: 'TEXT', default: 'Northgate' }, vessel: { type: 'TEXT', default: 'MV Curlew' }, berth: { type: 'TEXT', default: '2' } }}
+  >
+    <Frame
+      name="time-column"
+      width={96}
+      layoutMode="HORIZONTAL"
+      counterAxisSizingMode="AUTO"
+      fills={[]}
+    >
+      <Text
+        name="time"
+        characters="{time}"
+        textAutoResize="WIDTH_AND_HEIGHT"
+        fontSize={18}
+        fontWeight="SEMI_BOLD"
+        fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+      />
+    </Frame>
+    <Frame
+      name="route-column"
+      width={200}
+      layoutMode="HORIZONTAL"
+      counterAxisSizingMode="AUTO"
+      fills={[]}
+    >
+      <Text
+        name="route"
+        characters="{route}"
+        textAutoResize="WIDTH_AND_HEIGHT"
+        fontSize={15}
+        fontWeight="MEDIUM"
+        fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+      />
+    </Frame>
+    <Frame
+      name="vessel-column"
+      width={168}
+      layoutMode="HORIZONTAL"
+      counterAxisSizingMode="AUTO"
+      fills={[]}
+    >
+      <Text
+        name="vessel"
+        characters="{vessel}"
+        textAutoResize="WIDTH_AND_HEIGHT"
+        fontSize={14}
+        fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+      />
+    </Frame>
+    <Frame
+      name="berth-column"
+      width={72}
+      layoutMode="HORIZONTAL"
+      counterAxisSizingMode="AUTO"
+      fills={[]}
+    >
+      <Text
+        name="berth"
+        characters="{berth}"
+        textAutoResize="WIDTH_AND_HEIGHT"
+        fontSize={14}
+        fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+      />
+    </Frame>
+    <Slot
+      name="status"
+      layoutMode="HORIZONTAL"
+      primaryAxisSizingMode="AUTO"
+      counterAxisSizingMode="AUTO"
+      fills={[]}
+    >
+      <Instance
+        name="default-status"
+        component="Status"
+      />
+    </Slot>
+  </Component>
+</Page>

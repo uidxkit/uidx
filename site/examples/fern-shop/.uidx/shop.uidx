@@ -1,0 +1,64 @@
+---
+id: "shop"
+---
+
+## Core Intent
+
+What visitors see first: this week's plants, with a price and a way to buy.
+A heading, a shelf, and nothing that competes with the plants.
+
+## Visual Contract
+
+<Page>
+  <Frame
+    name="screen"
+    x={-22.667}
+    y={16.667}
+    width={876}
+    height={431}
+    fills={[{ type: 'SOLID', color: '{palette#mist}' }]}
+    layoutMode="VERTICAL"
+    paddingLeft="{space#lg}"
+    paddingRight="{space#lg}"
+    paddingTop="{space#lg}"
+    paddingBottom="{space#lg}"
+    itemSpacing="{space#lg}"
+    counterAxisSizingMode="AUTO"
+    primaryAxisSizingMode="AUTO"
+  >
+    <Text
+      name="text-1"
+      characters="New this week"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={32}
+      fontWeight="BOLD"
+      fills={[{ opacity: 1, visible: true, type: 'SOLID', color: '{color#text}' }]}
+    />
+    <Frame
+      name="shelf"
+      width={828}
+      height={320}
+      fills={[]}
+      layoutMode="HORIZONTAL"
+      itemSpacing="{space#lg}"
+      primaryAxisSizingMode="AUTO"
+      counterAxisSizingMode="AUTO"
+    >
+      <Instance
+        name="productcard-1"
+        component="ProductCard"
+      />
+      <Instance
+        name="productcard-2"
+        component="ProductCard"
+        props={{ name: 'Little fern', price: '$18' }}
+      />
+      <Instance
+        name="productcard-3"
+        component="ProductCard"
+        props={{ name: 'Olive tree', price: '$42' }}
+      />
+    </Frame>
+  </Frame>
+
+</Page>

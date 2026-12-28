@@ -1,0 +1,71 @@
+---
+id: button
+---
+
+## Core Intent
+
+One primary button a page, for the step most readers should take next.
+Everything else is plain.
+
+## Visual Contract
+
+<Page>
+  <Component
+    name="Button"
+    x={80}
+    y={80}
+    props={{ label: { type: 'TEXT', default: 'Install uidx' } }}
+    variants={{ kind: ['primary', 'plain'] }}
+  >
+    <Variant kind="primary">
+      <Frame
+        name="container"
+        layoutMode="HORIZONTAL"
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        counterAxisAlignItems="CENTER"
+        paddingLeft={18}
+        paddingRight={18}
+        paddingTop={12}
+        paddingBottom={12}
+        cornerRadius="{radius#sm}"
+        fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+      >
+        <Text
+          name="label"
+          characters="{label}"
+          textAutoResize="WIDTH_AND_HEIGHT"
+          fontSize={16}
+          fontWeight="SEMI_BOLD"
+          fills={[{ type: 'SOLID', color: '{theme#background}' }]}
+        />
+      </Frame>
+    </Variant>
+    <Variant kind="plain">
+      <Frame
+        name="container"
+        layoutMode="HORIZONTAL"
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        counterAxisAlignItems="CENTER"
+        paddingLeft={18}
+        paddingRight={18}
+        paddingTop={12}
+        paddingBottom={12}
+        cornerRadius="{radius#sm}"
+        fills={[{ type: 'SOLID', color: '{theme#raised}' }]}
+        strokes={[{ type: 'SOLID', color: '{theme#line}' }]}
+        strokeWeight={1}
+      >
+        <Text
+          name="label"
+          characters="{label}"
+          textAutoResize="WIDTH_AND_HEIGHT"
+          fontSize={16}
+          fontWeight="SEMI_BOLD"
+          fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+        />
+      </Frame>
+    </Variant>
+  </Component>
+</Page>

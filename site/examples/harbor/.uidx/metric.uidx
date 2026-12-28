@@ -1,0 +1,55 @@
+---
+id: metric
+---
+
+## Core Intent
+
+A number the harbor office checks through the day, with one line that says
+whether to do anything about it.
+
+## Visual Contract
+
+<Page>
+  <Component
+    name="Metric"
+    x={80}
+    y={80}
+    width={272}
+    layoutMode="VERTICAL"
+    primaryAxisSizingMode="AUTO"
+    itemSpacing="{space#xs}"
+    paddingLeft="{space#lg}"
+    paddingRight="{space#lg}"
+    paddingTop="{space#md}"
+    paddingBottom="{space#md}"
+    cornerRadius="{radius#md}"
+    fills={[{ type: 'SOLID', color: '{theme#surface}' }]}
+    strokes={[{ type: 'SOLID', color: '{theme#line}' }]}
+    strokeWeight={1}
+    props={{ label: { type: 'TEXT', default: 'Left on time' }, value: { type: 'TEXT', default: '41 of 44' }, note: { type: 'TEXT', default: 'Three delayed by fog' } }}
+  >
+    <Text
+      name="label"
+      characters="{label}"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={13}
+      fontWeight="MEDIUM"
+      fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+    />
+    <Text
+      name="value"
+      characters="{value}"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={30}
+      fontWeight="BOLD"
+      fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+    />
+    <Text
+      name="note"
+      characters="{note}"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={13}
+      fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+    />
+  </Component>
+</Page>

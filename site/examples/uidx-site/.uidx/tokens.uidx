@@ -1,0 +1,365 @@
+---
+id: tokens
+---
+
+## Core Intent
+
+The tokens behind the uidx website. The site's build reads this file and writes
+its colors, spacing and corners as CSS, so this page is the only place they are
+set. Dark comes first. Color is saved for links and for the state of a change:
+everything else is black, white and gray, so the work on show stands out.
+
+## Visual Contract
+
+<Tokens>
+  <Collection
+    name="palette"
+    tier="primitive"
+  >
+    <Variable
+      name="black"
+      type="COLOR"
+      value={{ r: 0.039, g: 0.043, b: 0.051, a: 1 }}
+    />
+    <Variable
+      name="coal"
+      type="COLOR"
+      value={{ r: 0.071, g: 0.078, b: 0.09, a: 1 }}
+    />
+    <Variable
+      name="graphite"
+      type="COLOR"
+      value={{ r: 0.102, g: 0.114, b: 0.129, a: 1 }}
+    />
+    <Variable
+      name="iron"
+      type="COLOR"
+      value={{ r: 0.153, g: 0.169, b: 0.192, a: 1 }}
+    />
+    <Variable
+      name="ash"
+      type="COLOR"
+      value={{ r: 0.573, g: 0.6, b: 0.643, a: 1 }}
+    />
+    <Variable
+      name="white"
+      type="COLOR"
+      value={{ r: 0.957, g: 0.961, b: 0.969, a: 1 }}
+    />
+    <Variable
+      name="paper"
+      type="COLOR"
+      value={{ r: 1, g: 1, b: 1, a: 1 }}
+    />
+    <Variable
+      name="mist"
+      type="COLOR"
+      value={{ r: 0.961, g: 0.965, b: 0.969, a: 1 }}
+    />
+    <Variable
+      name="fog"
+      type="COLOR"
+      value={{ r: 0.875, g: 0.886, b: 0.906, a: 1 }}
+    />
+    <Variable
+      name="slate"
+      type="COLOR"
+      value={{ r: 0.349, g: 0.377, b: 0.42, a: 1 }}
+    />
+    <Variable
+      name="ink"
+      type="COLOR"
+      value={{ r: 0.067, g: 0.074, b: 0.09, a: 1 }}
+    />
+    <Variable
+      name="blue"
+      type="COLOR"
+      value={{ r: 0.043, g: 0.384, b: 0.839, a: 1 }}
+    />
+    <Variable
+      name="blue-light"
+      type="COLOR"
+      value={{ r: 0.416, g: 0.663, b: 1, a: 1 }}
+    />
+    <Variable
+      name="violet"
+      type="COLOR"
+      value={{ r: 0.455, g: 0.2, b: 0.812, a: 1 }}
+    />
+    <Variable
+      name="violet-light"
+      type="COLOR"
+      value={{ r: 0.718, g: 0.58, b: 0.965, a: 1 }}
+    />
+    <Variable
+      name="moss"
+      type="COLOR"
+      value={{ r: 0.122, g: 0.42, b: 0.271, a: 1 }}
+    />
+    <Variable
+      name="moss-light"
+      type="COLOR"
+      value={{ r: 0.435, g: 0.812, b: 0.608, a: 1 }}
+    />
+    <Variable
+      name="moss-pale"
+      type="COLOR"
+      value={{ r: 0.875, g: 0.953, b: 0.906, a: 1 }}
+    />
+    <Variable
+      name="moss-dark"
+      type="COLOR"
+      value={{ r: 0.078, g: 0.188, b: 0.122, a: 1 }}
+    />
+    <Variable
+      name="brick"
+      type="COLOR"
+      value={{ r: 0.678, g: 0.184, b: 0.2, a: 1 }}
+    />
+    <Variable
+      name="brick-light"
+      type="COLOR"
+      value={{ r: 0.941, g: 0.553, b: 0.545, a: 1 }}
+    />
+    <Variable
+      name="brick-pale"
+      type="COLOR"
+      value={{ r: 0.984, g: 0.898, b: 0.894, a: 1 }}
+    />
+    <Variable
+      name="brick-dark"
+      type="COLOR"
+      value={{ r: 0.228, g: 0.102, b: 0.106, a: 1 }}
+    />
+  </Collection>
+  <Collection
+    name="space"
+    tier="primitive"
+  >
+    <Variable
+      name="xs"
+      type="FLOAT"
+      value={4}
+    />
+    <Variable
+      name="sm"
+      type="FLOAT"
+      value={8}
+    />
+    <Variable
+      name="md"
+      type="FLOAT"
+      value={16}
+    />
+    <Variable
+      name="lg"
+      type="FLOAT"
+      value={24}
+    />
+    <Variable
+      name="xl"
+      type="FLOAT"
+      value={40}
+    />
+    <Variable
+      name="section"
+      type="FLOAT"
+      value={128}
+    />
+  </Collection>
+  <Collection
+    name="radius"
+    tier="primitive"
+  >
+    <Variable
+      name="sm"
+      type="FLOAT"
+      value={8}
+    />
+    <Variable
+      name="md"
+      type="FLOAT"
+      value={10}
+    />
+    <Variable
+      name="lg"
+      type="FLOAT"
+      value={14}
+    />
+  </Collection>
+  <Collection
+    name="theme"
+    tier="semantic"
+    modes={['dark', 'light']}
+  >
+    <Variable
+      name="background"
+      type="COLOR"
+    >
+      <Mode
+        name="dark"
+        value="{palette#black}"
+      />
+      <Mode
+        name="light"
+        value="{palette#paper}"
+      />
+    </Variable>
+    <Variable
+      name="canvas"
+      type="COLOR"
+    >
+      <Mode
+        name="dark"
+        value="{palette#coal}"
+      />
+      <Mode
+        name="light"
+        value="{palette#mist}"
+      />
+    </Variable>
+    <Variable
+      name="raised"
+      type="COLOR"
+    >
+      <Mode
+        name="dark"
+        value="{palette#graphite}"
+      />
+      <Mode
+        name="light"
+        value="{palette#paper}"
+      />
+    </Variable>
+    <Variable
+      name="line"
+      type="COLOR"
+    >
+      <Mode
+        name="dark"
+        value="{palette#iron}"
+      />
+      <Mode
+        name="light"
+        value="{palette#fog}"
+      />
+    </Variable>
+    <Variable
+      name="text"
+      type="COLOR"
+    >
+      <Mode
+        name="dark"
+        value="{palette#white}"
+      />
+      <Mode
+        name="light"
+        value="{palette#ink}"
+      />
+    </Variable>
+    <Variable
+      name="muted"
+      type="COLOR"
+    >
+      <Mode
+        name="dark"
+        value="{palette#ash}"
+      />
+      <Mode
+        name="light"
+        value="{palette#slate}"
+      />
+    </Variable>
+    <Variable
+      name="action"
+      type="COLOR"
+    >
+      <Mode
+        name="dark"
+        value="{palette#blue-light}"
+      />
+      <Mode
+        name="light"
+        value="{palette#blue}"
+      />
+    </Variable>
+    <Variable
+      name="on-action"
+      type="COLOR"
+    >
+      <Mode
+        name="dark"
+        value="{palette#black}"
+      />
+      <Mode
+        name="light"
+        value="{palette#paper}"
+      />
+    </Variable>
+    <Variable
+      name="component"
+      type="COLOR"
+    >
+      <Mode
+        name="dark"
+        value="{palette#violet-light}"
+      />
+      <Mode
+        name="light"
+        value="{palette#violet}"
+      />
+    </Variable>
+    <Variable
+      name="added"
+      type="COLOR"
+    >
+      <Mode
+        name="dark"
+        value="{palette#moss-light}"
+      />
+      <Mode
+        name="light"
+        value="{palette#moss}"
+      />
+    </Variable>
+    <Variable
+      name="added-soft"
+      type="COLOR"
+    >
+      <Mode
+        name="dark"
+        value="{palette#moss-dark}"
+      />
+      <Mode
+        name="light"
+        value="{palette#moss-pale}"
+      />
+    </Variable>
+    <Variable
+      name="removed"
+      type="COLOR"
+    >
+      <Mode
+        name="dark"
+        value="{palette#brick-light}"
+      />
+      <Mode
+        name="light"
+        value="{palette#brick}"
+      />
+    </Variable>
+    <Variable
+      name="removed-soft"
+      type="COLOR"
+    >
+      <Mode
+        name="dark"
+        value="{palette#brick-dark}"
+      />
+      <Mode
+        name="light"
+        value="{palette#brick-pale}"
+      />
+    </Variable>
+  </Collection>
+</Tokens>

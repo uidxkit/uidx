@@ -1,0 +1,9 @@
+{
+  "id": "halden",
+  "files": [
+    "**/*.uidx"
+  ],
+  "assets": [
+    "assets/**"
+  ]
+}

@@ -1,0 +1,93 @@
+---
+id: status
+---
+
+## Core Intent
+
+Says how a sailing is doing, in one word. The word carries the meaning; the
+color only repeats it, so nobody has to tell red from green to catch a ferry.
+
+## Visual Contract
+
+<Page>
+  <Component
+    name="Status"
+    x={80}
+    y={80}
+    props={{ label: { type: 'TEXT', default: 'On time' } }}
+    variants={{ tone: ['go', 'wait', 'stop'] }}
+  >
+    <Variant tone="go">
+      <Frame
+        name="pill"
+        layoutMode="HORIZONTAL"
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        counterAxisAlignItems="CENTER"
+        paddingLeft={10}
+        paddingRight={10}
+        paddingTop="{space#xs}"
+        paddingBottom="{space#xs}"
+        cornerRadius="{radius#full}"
+        fills={[{ type: 'SOLID', color: '{theme#go-soft}' }]}
+      >
+        <Text
+          name="label"
+          characters="{label}"
+          textAutoResize="WIDTH_AND_HEIGHT"
+          fontSize={13}
+          fontWeight="SEMI_BOLD"
+          fills={[{ type: 'SOLID', color: '{theme#go}' }]}
+        />
+      </Frame>
+    </Variant>
+    <Variant tone="wait">
+      <Frame
+        name="pill"
+        layoutMode="HORIZONTAL"
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        counterAxisAlignItems="CENTER"
+        paddingLeft={10}
+        paddingRight={10}
+        paddingTop="{space#xs}"
+        paddingBottom="{space#xs}"
+        cornerRadius="{radius#full}"
+        fills={[{ type: 'SOLID', color: '{theme#wait-soft}' }]}
+      >
+        <Text
+          name="label"
+          characters="{label}"
+          textAutoResize="WIDTH_AND_HEIGHT"
+          fontSize={13}
+          fontWeight="SEMI_BOLD"
+          fills={[{ type: 'SOLID', color: '{theme#wait}' }]}
+        />
+      </Frame>
+    </Variant>
+    <Variant tone="stop">
+      <Frame
+        name="pill"
+        layoutMode="HORIZONTAL"
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        counterAxisAlignItems="CENTER"
+        paddingLeft={10}
+        paddingRight={10}
+        paddingTop="{space#xs}"
+        paddingBottom="{space#xs}"
+        cornerRadius="{radius#full}"
+        fills={[{ type: 'SOLID', color: '{theme#stop-soft}' }]}
+      >
+        <Text
+          name="label"
+          characters="{label}"
+          textAutoResize="WIDTH_AND_HEIGHT"
+          fontSize={13}
+          fontWeight="SEMI_BOLD"
+          fills={[{ type: 'SOLID', color: '{theme#stop}' }]}
+        />
+      </Frame>
+    </Variant>
+  </Component>
+</Page>

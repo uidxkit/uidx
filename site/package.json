@@ -1,0 +1,26 @@
+{
+  "name": "@uidx/site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/preview.mjs",
+    "test": "node --test scripts/test-site.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@fontsource-variable/geist": "^6.0.1",
+    "@fontsource/commit-mono": "^6.0.0",
+    "@types/node": "^26.6.11",
+    "@uidx/format": "workspace:*",
+    "@uidx/server": "workspace:*",
+    "@uidx/viewer": "workspace:*",
+    "@uidxkit/uidx": "workspace:*",
+    "esbuild": "0.28.1",
+    "marked": "^18.4.4",
+    "shiki": "^4.8.2",
+    "typescript": "^5.7.2"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,354 @@
+---
+id: tokens
+---
+
+## Core Intent
+
+The names behind the departures board. Screens and components only ever use
+`theme`, `space` and `radius`. The raw colors in `palette` stay behind them, so
+light and dark are two readings of the same names.
+
+## Visual Contract
+
+<Tokens>
+  <Collection
+    name="palette"
+    tier="primitive"
+  >
+    <Variable
+      name="night"
+      type="COLOR"
+      value={{ r: 0.043, g: 0.106, b: 0.169, a: 1 }}
+    />
+    <Variable
+      name="deep"
+      type="COLOR"
+      value={{ r: 0.071, g: 0.157, b: 0.239, a: 1 }}
+    />
+    <Variable
+      name="tide"
+      type="COLOR"
+      value={{ r: 0.169, g: 0.298, b: 0.4, a: 1 }}
+    />
+    <Variable
+      name="slate"
+      type="COLOR"
+      value={{ r: 0.322, g: 0.416, b: 0.486, a: 1 }}
+    />
+    <Variable
+      name="mist"
+      type="COLOR"
+      value={{ r: 0.663, g: 0.737, b: 0.796, a: 1 }}
+    />
+    <Variable
+      name="spray"
+      type="COLOR"
+      value={{ r: 0.839, g: 0.882, b: 0.906, a: 1 }}
+    />
+    <Variable
+      name="foam"
+      type="COLOR"
+      value={{ r: 0.945, g: 0.961, b: 0.969, a: 1 }}
+    />
+    <Variable
+      name="white"
+      type="COLOR"
+      value={{ r: 1, g: 1, b: 1, a: 1 }}
+    />
+    <Variable
+      name="buoy"
+      type="COLOR"
+      value={{ r: 0.761, g: 0.255, b: 0.047, a: 1 }}
+    />
+    <Variable
+      name="buoy-light"
+      type="COLOR"
+      value={{ r: 1, g: 0.584, b: 0.376, a: 1 }}
+    />
+    <Variable
+      name="kelp"
+      type="COLOR"
+      value={{ r: 0.09, g: 0.412, b: 0.306, a: 1 }}
+    />
+    <Variable
+      name="kelp-light"
+      type="COLOR"
+      value={{ r: 0.557, g: 0.878, b: 0.753, a: 1 }}
+    />
+    <Variable
+      name="kelp-pale"
+      type="COLOR"
+      value={{ r: 0.859, g: 0.945, b: 0.91, a: 1 }}
+    />
+    <Variable
+      name="kelp-dark"
+      type="COLOR"
+      value={{ r: 0.078, g: 0.247, b: 0.22, a: 1 }}
+    />
+    <Variable
+      name="lamp"
+      type="COLOR"
+      value={{ r: 0.502, g: 0.325, b: 0, a: 1 }}
+    />
+    <Variable
+      name="lamp-light"
+      type="COLOR"
+      value={{ r: 0.961, g: 0.812, b: 0.451, a: 1 }}
+    />
+    <Variable
+      name="lamp-pale"
+      type="COLOR"
+      value={{ r: 0.984, g: 0.933, b: 0.796, a: 1 }}
+    />
+    <Variable
+      name="lamp-dark"
+      type="COLOR"
+      value={{ r: 0.271, g: 0.227, b: 0.11, a: 1 }}
+    />
+    <Variable
+      name="flare"
+      type="COLOR"
+      value={{ r: 0.659, g: 0.125, b: 0.102, a: 1 }}
+    />
+    <Variable
+      name="flare-light"
+      type="COLOR"
+      value={{ r: 1, g: 0.655, b: 0.62, a: 1 }}
+    />
+    <Variable
+      name="flare-pale"
+      type="COLOR"
+      value={{ r: 0.984, g: 0.882, b: 0.871, a: 1 }}
+    />
+    <Variable
+      name="flare-dark"
+      type="COLOR"
+      value={{ r: 0.302, g: 0.149, b: 0.188, a: 1 }}
+    />
+  </Collection>
+  <Collection
+    name="space"
+    tier="primitive"
+  >
+    <Variable
+      name="xs"
+      type="FLOAT"
+      value={4}
+    />
+    <Variable
+      name="sm"
+      type="FLOAT"
+      value={8}
+    />
+    <Variable
+      name="md"
+      type="FLOAT"
+      value={16}
+    />
+    <Variable
+      name="lg"
+      type="FLOAT"
+      value={24}
+    />
+    <Variable
+      name="xl"
+      type="FLOAT"
+      value={32}
+    />
+  </Collection>
+  <Collection
+    name="radius"
+    tier="primitive"
+  >
+    <Variable
+      name="sm"
+      type="FLOAT"
+      value={6}
+    />
+    <Variable
+      name="md"
+      type="FLOAT"
+      value={10}
+    />
+    <Variable
+      name="full"
+      type="FLOAT"
+      value={99}
+    />
+  </Collection>
+  <Collection
+    name="theme"
+    tier="semantic"
+    modes={['light', 'dark']}
+  >
+    <Variable
+      name="background"
+      type="COLOR"
+    >
+      <Mode
+        name="light"
+        value="{palette#foam}"
+      />
+      <Mode
+        name="dark"
+        value="{palette#night}"
+      />
+    </Variable>
+    <Variable
+      name="surface"
+      type="COLOR"
+    >
+      <Mode
+        name="light"
+        value="{palette#white}"
+      />
+      <Mode
+        name="dark"
+        value="{palette#deep}"
+      />
+    </Variable>
+    <Variable
+      name="line"
+      type="COLOR"
+    >
+      <Mode
+        name="light"
+        value="{palette#spray}"
+      />
+      <Mode
+        name="dark"
+        value="{palette#tide}"
+      />
+    </Variable>
+    <Variable
+      name="text"
+      type="COLOR"
+    >
+      <Mode
+        name="light"
+        value="{palette#night}"
+      />
+      <Mode
+        name="dark"
+        value="{palette#foam}"
+      />
+    </Variable>
+    <Variable
+      name="muted"
+      type="COLOR"
+    >
+      <Mode
+        name="light"
+        value="{palette#slate}"
+      />
+      <Mode
+        name="dark"
+        value="{palette#mist}"
+      />
+    </Variable>
+    <Variable
+      name="accent"
+      type="COLOR"
+    >
+      <Mode
+        name="light"
+        value="{palette#buoy}"
+      />
+      <Mode
+        name="dark"
+        value="{palette#buoy-light}"
+      />
+    </Variable>
+    <Variable
+      name="on-accent"
+      type="COLOR"
+    >
+      <Mode
+        name="light"
+        value="{palette#white}"
+      />
+      <Mode
+        name="dark"
+        value="{palette#night}"
+      />
+    </Variable>
+    <Variable
+      name="go"
+      type="COLOR"
+    >
+      <Mode
+        name="light"
+        value="{palette#kelp}"
+      />
+      <Mode
+        name="dark"
+        value="{palette#kelp-light}"
+      />
+    </Variable>
+    <Variable
+      name="go-soft"
+      type="COLOR"
+    >
+      <Mode
+        name="light"
+        value="{palette#kelp-pale}"
+      />
+      <Mode
+        name="dark"
+        value="{palette#kelp-dark}"
+      />
+    </Variable>
+    <Variable
+      name="wait"
+      type="COLOR"
+    >
+      <Mode
+        name="light"
+        value="{palette#lamp}"
+      />
+      <Mode
+        name="dark"
+        value="{palette#lamp-light}"
+      />
+    </Variable>
+    <Variable
+      name="wait-soft"
+      type="COLOR"
+    >
+      <Mode
+        name="light"
+        value="{palette#lamp-pale}"
+      />
+      <Mode
+        name="dark"
+        value="{palette#lamp-dark}"
+      />
+    </Variable>
+    <Variable
+      name="stop"
+      type="COLOR"
+    >
+      <Mode
+        name="light"
+        value="{palette#flare}"
+      />
+      <Mode
+        name="dark"
+        value="{palette#flare-light}"
+      />
+    </Variable>
+    <Variable
+      name="stop-soft"
+      type="COLOR"
+    >
+      <Mode
+        name="light"
+        value="{palette#flare-pale}"
+      />
+      <Mode
+        name="dark"
+        value="{palette#flare-dark}"
+      />
+    </Variable>
+  </Collection>
+</Tokens>

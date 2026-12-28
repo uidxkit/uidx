@@ -1,0 +1,16 @@
+{
+  "title": "Halden Studio",
+  "summary": "A website for a small architecture practice, with a floor plan drawn by hand.",
+  "about": [
+    "The practice draws quiet houses, so the site is mostly type and space. The plan is the only picture, and it's made of rectangles and pen paths.",
+    "Look here for large type, careful alignment, and vector drawing."
+  ],
+  "try": "Open the plan page, double-click the arc of a door and drag one of its points.",
+  "cover": "website.uidx",
+  "pages": {
+    "website.uidx": "The front page: one sentence, one plan, then the work.",
+    "plan.uidx": "The ground floor of Cove House. Red marks measurements and nothing else.",
+    "type.uidx": "One family in three sizes.",
+    "tokens.uidx": "Two papers, one ink, two grays and a signal red."
+  }
+}

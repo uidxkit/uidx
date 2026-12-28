@@ -1,0 +1,101 @@
+---
+id: button
+---
+
+## Core Intent
+
+The shop's main button.
+
+## Visual Contract
+
+<Page>
+  <Component
+    name="Button"
+    x={200}
+    y={160}
+    props={{ label: { type: 'TEXT', default: 'Add to cart' } }}
+    variants={{ state: ['default', 'hover', 'sold-out'] }}
+  >
+    <Variant state="default">
+      <Frame
+        name="container"
+        width={124}
+        height={40}
+        fills={[{ type: 'SOLID', color: '{color#brand}' }]}
+        layoutMode="HORIZONTAL"
+        primaryAxisAlignItems="CENTER"
+        counterAxisAlignItems="CENTER"
+        paddingLeft={20}
+        paddingRight={20}
+        paddingTop={12}
+        paddingBottom={12}
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        cornerRadius={12}
+      >
+        <Text
+          name="label"
+          characters="{label}"
+          textAutoResize="WIDTH_AND_HEIGHT"
+          fontSize={14}
+          fontWeight="SEMI_BOLD"
+          fills={[{ type: 'SOLID', color: { r: 1.0, g: 1.0, b: 1.0, a: 1 } }]}
+        />
+      </Frame>
+    </Variant>
+    <Variant state="hover">
+      <Frame
+        name="container"
+        width={124}
+        height={40}
+        fills={[{ type: 'SOLID', color: '{color#brand-hover}' }]}
+        layoutMode="HORIZONTAL"
+        primaryAxisAlignItems="CENTER"
+        counterAxisAlignItems="CENTER"
+        paddingLeft={20}
+        paddingRight={20}
+        paddingTop={12}
+        paddingBottom={12}
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        cornerRadius={12}
+      >
+        <Text
+          name="label"
+          characters="{label}"
+          textAutoResize="WIDTH_AND_HEIGHT"
+          fontSize={14}
+          fontWeight="SEMI_BOLD"
+          fills={[{ type: 'SOLID', color: { r: 1, g: 1, b: 1, a: 1 } }]}
+        />
+      </Frame>
+    </Variant>
+    <Variant state="sold-out">
+      <Frame
+        name="container"
+        width={124}
+        height={40}
+        fills={[{ type: 'SOLID', color: '{color#unavailable}' }]}
+        layoutMode="HORIZONTAL"
+        primaryAxisAlignItems="CENTER"
+        counterAxisAlignItems="CENTER"
+        paddingLeft={20}
+        paddingRight={20}
+        paddingTop={12}
+        paddingBottom={12}
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        cornerRadius={12}
+      >
+        <Text
+          name="label"
+          characters="{label}"
+          textAutoResize="WIDTH_AND_HEIGHT"
+          fontSize={14}
+          fontWeight="SEMI_BOLD"
+          fills={[{ type: 'SOLID', color: { r: 1, g: 1, b: 1, a: 1 } }]}
+        />
+      </Frame>
+    </Variant>
+  </Component>
+</Page>

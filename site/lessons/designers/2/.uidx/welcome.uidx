@@ -1,0 +1,32 @@
+---
+id: welcome
+---
+
+## Core Intent
+
+A finished sample to look around in.
+
+## Visual Contract
+
+<Page>
+  <Frame name="shelf" x={80} y={60} width={620} height={320} fills={[{ type: 'SOLID', color: { r: 0.933, g: 0.949, b: 0.918, a: 1 } }]} cornerRadius={20}>
+    <Text name="title" x={32} y={28} characters="New this week" fontSize={24} fontWeight="BOLD" fills={[{ type: 'SOLID', color: { r: 0.122, g: 0.161, b: 0.137, a: 1 } }]} />
+    <Frame name="card-left" x={32} y={80} width={260} height={208} fills={[{ type: 'SOLID', color: { r: 1.0, g: 1.0, b: 1.0, a: 1 } }]} cornerRadius={16}>
+      <Frame name="photo" x={16} y={16} width={228} height={120} fills={[{ type: 'SOLID', color: { r: 0.843, g: 0.89, b: 0.812, a: 1 } }]} cornerRadius={10}>
+        <Ellipse name="leaf-left" x={74} y={34} width={46} height={26} fills={[{ type: 'SOLID', color: { r: 0.369, g: 0.549, b: 0.38, a: 1 } }]} />
+        <Ellipse name="leaf-right" x={108} y={24} width={46} height={30} fills={[{ type: 'SOLID', color: { r: 0.247, g: 0.42, b: 0.29, a: 1 } }]} />
+        <Rectangle name="pot" x={90} y={62} width={48} height={42} fills={[{ type: 'SOLID', color: { r: 0.784, g: 0.455, b: 0.31, a: 1 } }]} cornerRadius={8} />
+      </Frame>
+      <Text name="name" x={16} y={148} characters="Rubber plant" fontSize={16} fontWeight="SEMI_BOLD" fills={[{ type: 'SOLID', color: { r: 0.122, g: 0.161, b: 0.137, a: 1 } }]} />
+      <Text name="price" x={16} y={174} characters="$24" fontSize={14} fills={[{ type: 'SOLID', color: { r: 0.357, g: 0.42, b: 0.376, a: 1 } }]} />
+    </Frame>
+    <Frame name="card-right" x={328} y={80} width={260} height={208} fills={[{ type: 'SOLID', color: { r: 1.0, g: 1.0, b: 1.0, a: 1 } }]} cornerRadius={16}>
+      <Frame name="photo" x={16} y={16} width={228} height={120} fills={[{ type: 'SOLID', color: { r: 0.953, g: 0.886, b: 0.827, a: 1 } }]} cornerRadius={10}>
+        <Ellipse name="leaf" x={92} y={18} width={44} height={50} fills={[{ type: 'SOLID', color: { r: 0.482, g: 0.627, b: 0.357, a: 1 } }]} />
+        <Rectangle name="pot" x={90} y={62} width={48} height={42} fills={[{ type: 'SOLID', color: { r: 0.541, g: 0.353, b: 0.267, a: 1 } }]} cornerRadius={8} />
+      </Frame>
+      <Text name="name" x={16} y={148} characters="Little cactus" fontSize={16} fontWeight="SEMI_BOLD" fills={[{ type: 'SOLID', color: { r: 0.122, g: 0.161, b: 0.137, a: 1 } }]} />
+      <Text name="price" x={16} y={174} characters="$12" fontSize={14} fills={[{ type: 'SOLID', color: { r: 0.357, g: 0.42, b: 0.376, a: 1 } }]} />
+    </Frame>
+  </Frame>
+</Page>

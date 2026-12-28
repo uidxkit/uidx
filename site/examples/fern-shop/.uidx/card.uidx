@@ -1,0 +1,78 @@
+---
+id: "card"
+---
+
+## Core Intent
+
+One plant for sale. The picture comes first, then the name, then the price.
+The name and price are properties, so every copy can have its own.
+
+## Visual Contract
+
+<Page>
+  <Component
+    name="ProductCard"
+    x={280}
+    y={110}
+    width={260}
+    height={247}
+    fills={[{ type: 'SOLID', color: '{color#surface}' }]}
+    layoutMode="VERTICAL"
+    paddingLeft="{space#md}"
+    paddingRight="{space#md}"
+    paddingTop="{space#md}"
+    paddingBottom="{space#md}"
+    itemSpacing="{space#md}"
+    cornerRadius="{radius#soft}"
+    effects={[{ type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.25 }, offset: { x: 0, y: 4 }, radius: 4, spread: 0, visible: true }]}
+    primaryAxisSizingMode="AUTO"
+    props={{ name: { type: 'TEXT', default: 'Rubber plant' }, price: { type: 'TEXT', default: '$24' } }}
+  >
+    <Frame
+      name="photo"
+      x={16}
+      y={16}
+      width={228}
+      height={160}
+      fills={[{ type: 'SOLID', color: '{palette#mist}' }]}
+      cornerRadius="{radius#soft}"
+      layoutMode="HORIZONTAL"
+      primaryAxisAlignItems="CENTER"
+      counterAxisAlignItems="CENTER"
+    >
+      <Instance
+        name="plant-1"
+        component="Plant"
+      />
+    </Frame>
+    <Text
+      name="text-1"
+      x={20}
+      y={210}
+      characters="{name}"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={18}
+      fontWeight="SEMI_BOLD"
+      fills={[{ opacity: 1, visible: true, type: 'SOLID', color: '{color#text}' }]}
+    />
+    <Text
+      name="text-2"
+      x={20}
+      y={260}
+      characters="{price}"
+      textAutoResize="WIDTH_AND_HEIGHT"
+    />
+    <Instance
+      name="button-1"
+      component="Button"
+    />
+  </Component>
+  <Instance
+    name="productcard-1"
+    component="ProductCard"
+    x={560}
+    y={109.5}
+    props={{ name: 'Little fern', price: '$18' }}
+  />
+
+</Page>
