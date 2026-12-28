@@ -239,75 +239,13 @@ export function toSceneGraph(doc: UidxDocument, options: SceneOptions = {}): Sce
   const rootId = page.id
   addresses.link('', rootId)
 
-  /**
-   * `scope` is the options a subtree resolves values with. It differs from the
-   * document's only inside a `<Component>`, where `{label}` means that
-   * component's property rather than a token — so the scope is narrowed on the
-   * way in and every node below inherits it.
-   */
-  /**
-   * The token resolver for one mode tuple, or the flat one when there is no
-   * index. Recomputed only where a node actually selects a mode, so the common
-   * node costs one property read (story G8).
-   */
-  const aliasFor = (tuple: ModeTuple | null): AliasResolver | undefined =>
-    options.tokens && tuple
-      ? withModes(options.resolveAlias, options.tokens.resolver.resolve(tuple))
-      : options.resolveAlias
-
-  const build = (
-    node: UidxNode,
-    parentId: string,
-    scope: SceneOptions,
-    tuple: ModeTuple | null,
-  ): void => {
-    addresses.link(node.address, node.address)
-
-    // Figma's explicitVariableModes layered over resolvedVariableModes: the
-    // attribute is what this node sets, the tuple is what it ends up with.
-    // Merging on the way *down* is what makes this O(1) per node — nothing in
-    // this design ever walks up.
-    const declaredModes = node.attrs.modes?.value
-    const next =
-      options.tokens &&
-      tuple &&
-      declaredModes !== null &&
-      typeof declaredModes === 'object' &&
-      !Array.isArray(declaredModes)
-        ? mergeModes(tuple, declaredModes as Record<string, string>, options.tokens.index)
-        : tuple
-
-    let inner: SceneOptions = next === tuple ? scope : { ...scope, resolveAlias: aliasFor(next) }
-
-    // A component's properties shadow an enclosing component's completely, so
-    // this rebuilds from the token layer rather than from `inner` — but from
-    // the *mode-aware* token layer, so a component under a dark frame is dark.
-    if (node.element === 'Component') {
-      inner = { ...inner, resolveAlias: withProperties(aliasFor(next), declaredDefaults(node)) }
-    }
-
-    pins.link(node.address, pinFrom(node.attrs, inner.rootFontSize, inner.resolveAlias))
-    graph.createNodeWithId(
-      node.address,
-      nodeTypeFor(node),
-      parentId,
-      instanceProps(node, warnings, inner),
-    )
-
-    if (node.element === 'Instance') {
-      expandInstance(graph, addresses, pins, node, warnings, inner)
-      return
-    }
-
-    for (const child of node.children) {
-      build(child, node.address, inner, next)
-    }
-  }
-
   const rootTuple = options.tokens ? defaultTuple(options.tokens.index) : null
   const rootScope: SceneOptions =
-    rootTuple === null ? options : { ...options, resolveAlias: aliasFor(rootTuple) }
-  for (const entity of doc.tree.children) build(entity, rootId, rootScope, rootTuple)
+    rootTuple === null ? options : { ...options, resolveAlias: aliasFor(options, rootTuple) }
+  const target = { graph, addresses, pins, warnings }
+  for (const entity of doc.tree.children) {
+    buildSubtree(target, entity, rootId, options, rootScope, rootTuple)
+  }
 
   // Construction alone does not lay anything out: `createNodeWithId` writes the
   // layout properties but never runs the layout engine, so every auto-layout
@@ -332,6 +270,84 @@ export function toSceneGraph(doc: UidxDocument, options: SceneOptions = {}): Sce
 }
 
 /**
+ * The token resolver for one mode tuple, or the flat one when there is no
+ * index. Recomputed only where a node actually selects a mode, so the common
+ * node costs one property read (story G8).
+ */
+function aliasFor(options: SceneOptions, tuple: ModeTuple | null): AliasResolver | undefined {
+  return options.tokens && tuple
+    ? withModes(options.resolveAlias, options.tokens.resolver.resolve(tuple))
+    : options.resolveAlias
+}
+
+/**
+ * Creates the scene nodes for one authored node and everything under it.
+ *
+ * One function for the full build and for a node inserted later, so the two
+ * cannot disagree about modes, component properties or instances.
+ *
+ * `scope` is the options the subtree resolves values with. It differs from the
+ * document's own `options` only below a `modes` attribute and inside a
+ * `<Component>`, where `{label}` means that component's property rather than a
+ * token — so it is narrowed on the way in and every node below inherits it.
+ */
+export function buildSubtree(
+  target: Pick<SceneResult, 'graph' | 'addresses' | 'pins' | 'warnings'>,
+  node: UidxNode,
+  parentId: string,
+  options: SceneOptions,
+  scope: SceneOptions,
+  tuple: ModeTuple | null,
+): void {
+  const { graph, addresses, pins, warnings } = target
+  addresses.link(node.address, node.address)
+
+  // Figma's explicitVariableModes layered over resolvedVariableModes: the
+  // attribute is what this node sets, the tuple is what it ends up with.
+  // Merging on the way *down* is what makes this O(1) per node — nothing in
+  // this design ever walks up.
+  const declaredModes = node.attrs.modes?.value
+  const next =
+    options.tokens &&
+    tuple &&
+    declaredModes !== null &&
+    typeof declaredModes === 'object' &&
+    !Array.isArray(declaredModes)
+      ? mergeModes(tuple, declaredModes as Record<string, string>, options.tokens.index)
+      : tuple
+
+  let inner: SceneOptions =
+    next === tuple ? scope : { ...scope, resolveAlias: aliasFor(options, next) }
+
+  // A component's properties shadow an enclosing component's completely, so
+  // this rebuilds from the token layer rather than from `inner` — but from
+  // the *mode-aware* token layer, so a component under a dark frame is dark.
+  if (node.element === 'Component') {
+    inner = {
+      ...inner,
+      resolveAlias: withProperties(aliasFor(options, next), declaredDefaults(node)),
+    }
+  }
+
+  pins.link(node.address, pinFrom(node.attrs, inner.rootFontSize, inner.resolveAlias))
+  graph.createNodeWithId(
+    node.address,
+    nodeTypeFor(node),
+    parentId,
+    instanceProps(node, warnings, inner),
+  )
+
+  if (node.element === 'Instance') {
+    expandInstance(graph, addresses, pins, node, warnings, inner)
+    return
+  }
+
+  for (const child of node.children) {
+    buildSubtree(target, child, node.address, options, inner, next)
+  }
+}
+
+/**
  * Everything that has to happen to one top-level entity before it can be drawn.
  *
  * One function because the build path and the update path must never disagree
@@ -346,16 +362,29 @@ export function toSceneGraph(doc: UidxDocument, options: SceneOptions = {}): Sce
  * a measured pass rather than an auto-layout.
  */
 export function layOutEntity(graph: SceneGraph, entityId: string, pins: PinMap): number {
+  return withMeasuring((unmeasured) => {
+    measureFreeText(graph, entityId, unmeasured)
+    if (!layOutSets(graph, entityId)) computeAllLayouts(graph, entityId)
+    // Pins read the sizes layout just resolved, so they run last.
+    resolvePins(graph, entityId, pins)
+  })
+}
+
+/**
+ * Runs one layout pass, answering how many texts it could only estimate.
+ *
+ * Yoga measures flow text itself. Observe its actual requests, including
+ * wrapping constraints, so those estimates count without measuring twice.
+ *
+ * Yoga also asks about the same text with the same constraint many times in one
+ * pass, about eight times per text on the site's Meridian dashboard, and every
+ * answer shapes a paragraph. Nothing a text's metrics depend on changes during
+ * one pass except its box, so answers are kept for the pass, keyed by the
+ * constraint and the box.
+ */
+function withMeasuring(pass: (unmeasured: Set<string>) => void): number {
   const unmeasured = new Set<string>()
   const measure = getTextMeasurer()
-  // Yoga measures flow text itself. Observe its actual requests, including
-  // wrapping constraints, so those estimates count without measuring twice.
-  //
-  // Yoga also asks about the same text with the same constraint many times in
-  // one pass, about eight times per text on the site's Meridian dashboard, and
-  // every answer shapes a paragraph. Nothing a text's metrics depend on changes
-  // during one pass except its box, so answers are kept for the pass, keyed by
-  // the constraint and the box.
   if (measure) {
     const answers = new Map<string, { width: number; height: number } | null>()
     setTextMeasurer((node, maxWidth) => {
@@ -370,10 +399,7 @@ export function layOutEntity(graph: SceneGraph, entityId: string, pins: PinMap):
     })
   }
   try {
-    measureFreeText(graph, entityId, unmeasured)
-    if (!layOutSets(graph, entityId)) computeAllLayouts(graph, entityId)
-    // Pins read the sizes layout just resolved, so they run last.
-    resolvePins(graph, entityId, pins)
+    pass(unmeasured)
     return unmeasured.size
   } finally {
     if (measure) setTextMeasurer(measure)
@@ -388,15 +414,26 @@ export function layOutEntity(graph: SceneGraph, entityId: string, pins: PinMap):
  * and finally the entity's variant arrangement and pins, which read sizes the
  * passes above may have changed. `layOutEntity` over every top-level entity
  * was measured at 0.6–0.9 s on the atlas page for a one-attribute change; this
- * is the part of that work the change could actually have invalidated.
+ * is the part of that work the change could actually have invalidated. Answers
+ * how many texts could only be estimated, as `layOutEntity` does.
  */
-export function layOutAround(graph: SceneGraph, id: string, rootId: string, pins: PinMap): void {
+export function layOutAround(graph: SceneGraph, id: string, rootId: string, pins: PinMap): number {
+  return withMeasuring((unmeasured) => layOutPath(graph, id, rootId, pins, unmeasured))
+}
+
+function layOutPath(
+  graph: SceneGraph,
+  id: string,
+  rootId: string,
+  pins: PinMap,
+  unmeasured: Set<string>,
+): void {
   const node = graph.getNode(id)
   if (!node) return
   // A hidden node draws nothing and takes no space, so laying its subtree out
   // is work nobody can see — and on this page that subtree is 960 nodes.
   if (node.visible !== false) {
-    measureFreeText(graph, id)
+    measureFreeText(graph, id, unmeasured)
     computeAllLayouts(graph, id)
   }
 

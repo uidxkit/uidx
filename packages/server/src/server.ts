@@ -258,7 +258,7 @@ async function attach(
     send(socket, await target.patch(message), log)
   }
 
-  wss.on('connection', (socket) => {
+  wss.on('connection', (socket, request) => {
     socket.on('error', (error) => log?.(`ws error: ${error.message}`))
     sockets.add(socket)
     log?.(`ws connect (${sockets.size} client${sockets.size === 1 ? '' : 's'})`)
@@ -266,7 +266,10 @@ async function attach(
     // keeps no per-connection state (spec §11).
     // A new or reconnecting client gets every page, not just the entry one:
     // resolving an alias needs whatever page declares the token.
-    for (const message of workspace && entry ? workspace.snapshot(entry) : [session.snapshot()]) {
+    // The page in the client's address bar leads, with what it is drawn from.
+    const open = new URL(request.url ?? '/', 'http://localhost').searchParams.get('page')
+    const snapshot = workspace && entry ? workspace.snapshot(entry, open) : [session.snapshot()]
+    for (const message of snapshot) {
       send(socket, message, log)
     }
     socket.on('message', (raw) => {

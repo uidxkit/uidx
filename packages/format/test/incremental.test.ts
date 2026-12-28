@@ -7,6 +7,7 @@ import {
   parseOrThrow,
   PatchError,
   type UidxNode,
+  type UidxNodeSpec,
   type UidxPatch,
 } from '../src/index.js'
 
@@ -196,6 +197,90 @@ describe('the attribute fast path (no parse at all)', () => {
     agrees(MULTI, [{ op: 'add', address: 'doc#section/cover', prop: 'opacity', value: 0.5 }])
     agrees(MULTI, [{ op: 'remove', address: 'doc#section/cover', prop: 'visible' }])
     agrees(MULTI, [{ op: 'set', address: 'doc#section/cover', prop: 'visible', value: false }])
+  })
+})
+
+describe('a node added, removed or moved parses that node alone', () => {
+  const added = (name: string): UidxNodeSpec => ({
+    element: 'Frame',
+    attrs: { name, width: 3, height: 4 },
+    children: [{ element: 'Text', attrs: { name: 'label', characters: 'New' } }],
+  })
+  const cases: [string, UidxPatch[]][] = [
+    ['insert first', [{ op: 'insert-node', parent: '', index: 0, node: added('new') }]],
+    ['insert between', [{ op: 'insert-node', parent: '', index: 1, node: added('new') }]],
+    ['insert last', [{ op: 'insert-node', parent: '', index: 9, node: added('new') }]],
+    [
+      'insert without a name',
+      [{ op: 'insert-node', parent: '', index: 9, node: { element: 'Rectangle', attrs: {} } }],
+    ],
+    ['remove first', [{ op: 'remove-node', address: 'Chip' }]],
+    ['remove last', [{ op: 'remove-node', address: 'doc' }]],
+    ['reorder', [{ op: 'move-node', address: 'doc', newParent: '', index: 0 }]],
+    ['move in', [{ op: 'move-node', address: 'doc#section/rule', newParent: 'doc', index: 2 }]],
+    ['move out', [{ op: 'move-node', address: 'doc#section', newParent: '', index: 0 }]],
+    [
+      'move into a component',
+      [{ op: 'move-node', address: 'doc#section', newParent: 'Chip#tone=quiet/root', index: 1 }],
+    ],
+    [
+      'move out of a component',
+      [
+        {
+          op: 'move-node',
+          address: 'Chip#tone=quiet/root/icon',
+          newParent: 'Chip#tone=loud/root',
+          index: 0,
+        },
+      ],
+    ],
+    [
+      'add, move in, and empty the parent',
+      [
+        {
+          op: 'insert-node',
+          parent: '',
+          index: 1,
+          node: { element: 'Frame', attrs: { name: 'n' } },
+        },
+        { op: 'move-node', address: 'doc#section/rule', newParent: 'n', index: 0 },
+        { op: 'move-node', address: 'doc#section/cover', newParent: 'n', index: 0 },
+        { op: 'move-node', address: 'n#rule', newParent: 'doc#section', index: 0 },
+        { op: 'remove-node', address: 'n' },
+      ],
+    ],
+  ]
+  it.each(cases)('%s', (_, patches) => {
+    agrees(PAGE, patches)
+    agrees(PAGE.replace(/\n/g, '\r\n'), patches)
+  })
+
+  it('leaves the nodes before it alone', () => {
+    const doc = parseOrThrow(PAGE)
+    const { doc: next } = applyPatchesIncremental(doc, [
+      { op: 'insert-node', parent: '', index: 9, node: added('new') },
+    ])
+    expect(next.tree.children[1]).toBe(doc.tree.children[1])
+  })
+
+  it('agrees when comments share the lines around the edit', () => {
+    const source = PAGE.replace(
+      '  <Frame name="doc"',
+      '  {/* above */}\n  <Frame name="doc"',
+    ).replace('  </Component>\n', '  </Component>\n\n')
+    agrees(source, [{ op: 'remove-node', address: 'doc' }])
+    agrees(source, [{ op: 'remove-node', address: 'Chip' }])
+    agrees(source, [{ op: 'insert-node', parent: '', index: 1, node: added('new') }])
+  })
+
+  it('refuses what a full parse refuses', () => {
+    const doc = parseOrThrow(PAGE)
+    const refused = (patch: UidxPatch) =>
+      expect(() => applyPatchesIncremental(doc, [patch])).toThrow(PatchError)
+    refused({ op: 'insert-node', parent: '', index: 0, node: added('doc') })
+    refused({ op: 'insert-node', parent: '', index: 0, node: added('a#b') })
+    refused({ op: 'remove-node', address: 'Chip#tone=quiet' })
+    refused({ op: 'remove-node', address: 'gone' })
   })
 })
 

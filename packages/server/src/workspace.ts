@@ -1,6 +1,6 @@
 import { relative, resolve, sep } from 'node:path'
 import chokidar, { type FSWatcher } from 'chokidar'
-import { assetRefs, type UidxDocument } from '@uidx/format'
+import { assetRefs, type UidxDocument, type UidxNode } from '@uidx/format'
 
 import { AssetWatcher } from './asset-watch.js'
 import { documentMembers, findManifest, type FoundManifest } from './document.js'
@@ -395,17 +395,56 @@ export class Workspace {
    * than by making the viewer wait for the whole document: the dependency is a
    * fact about the document, the server is what knows the whole of it, and a
    * client that waits would be slower for every document to fix a race in a few.
+   *
+   * The pages declaring the components it instances come between the two, for
+   * the same reason: an instance is a copy of its definition, so without them
+   * the page is drawn with holes and then built again.
+   *
+   * `open` is the page the client has in its address bar, which is the one its
+   * author is waiting for; `entry` is only what to open when it names none.
    */
-  snapshot(entry: string): ServerMessage[] {
+  snapshot(entry: string, open: string | null = null): ServerMessage[] {
     // Remembered so a later re-announcement — a page created or deleted while
     // the server is up — names the same entry rather than inventing one.
     this.lastEntry = entry
+    const first = open !== null && this.sessions.has(open) ? open : entry
+    const definitions = this.definitionPages(first)
     const rank = (session: FileSession): number => {
       if (this.declaresTokens(session)) return 0
-      return session.page === entry ? 1 : 2
+      if (session.page === first) return 2
+      return definitions.has(session.page) ? 1 : 3
     }
     const sessions = [...this.sessions.values()].sort((a, b) => rank(a) - rank(b))
     return [this.announcement(entry), ...sessions.map((session) => session.snapshot())]
+  }
+
+  /** The other pages holding a component this page instances, however indirectly. */
+  private definitionPages(page: string): Set<string> {
+    const declaredOn = new Map<string, { page: string; node: UidxNode }>()
+    for (const session of this.sessions.values()) {
+      if (session.current.kind !== 'ok') continue
+      for (const node of session.current.doc.tree.children) {
+        if (node.element === 'Component') declaredOn.set(node.name, { page: session.page, node })
+      }
+    }
+    const found = new Set<string>()
+    const seen = new Set<string>()
+    const walk = (node: UidxNode): void => {
+      const name = node.element === 'Instance' ? node.attrs.component?.value : undefined
+      if (typeof name === 'string' && !seen.has(name)) {
+        seen.add(name)
+        const definition = declaredOn.get(name)
+        if (definition) {
+          found.add(definition.page)
+          walk(definition.node)
+        }
+      }
+      node.children.forEach(walk)
+    }
+    const state = this.sessions.get(page)?.current
+    if (state?.kind === 'ok') walk(state.doc.tree)
+    found.delete(page)
+    return found
   }
 
   /**

@@ -1137,6 +1137,8 @@ function render(doc: UidxDocument | null, rebuild = false): void {
         // The renderer re-records only the chunks holding these (viewer-at-scale
         // spec §4); an unexplained version bump re-records the whole page.
         markDirty(applied.touched)
+        // Something inserted may ask for a face nothing here used before.
+        if (applied.unmeasuredText > 0) lastBuildEstimated = true
         current = doc
         // This render accounted for the index as it stands — including any
         // same-page definition the diff just pushed into its copies — so the

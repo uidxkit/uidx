@@ -4,26 +4,23 @@ import {
   addressDepth,
   addressOf,
   ENTITY_SEP,
-  isWithin,
   type SceneElement,
   type UidxDocument,
   type UidxNode,
 } from '@uidx/format'
 
 import { pinFrom, type Pin } from './pins.js'
-import type { MutablePinMap } from './pin-index.js'
 import { defaultTuple, mergeModes, type ModeTuple } from './resolve-modes.js'
 import {
+  buildSubtree,
   generatedChildProps,
   instanceRootProps,
   layOutAround,
-  nodeTypeFor,
   NODE_TYPE,
   scenePropsFor,
   variantFor,
   withModes,
   type AliasResolver,
-  type MutableAddressMap,
   type SceneOptions,
   type SceneResult,
 } from './to-scene.js'
@@ -176,9 +173,10 @@ export function diffDocuments(
   // are accounted for.
   const removed = [...before.keys()].filter((address) => !after.has(address))
   for (const address of removed.sort((a, b) => depth(b) - depth(a))) {
-    // Skip nodes whose ancestor is also being removed; deleting the ancestor
+    // Skip nodes whose parent is also being removed; deleting the topmost one
     // takes the subtree with it.
-    if (removed.some((other) => other !== address && isWithin(other, address))) continue
+    const parent = before.get(address)!.parent
+    if (parent !== null && !after.has(parent)) continue
     changes.push({ kind: 'remove', address })
   }
 
@@ -187,7 +185,7 @@ export function diffDocuments(
   for (const address of added.sort((a, b) => depth(a) - depth(b))) {
     const entry = after.get(address)!
     if (entry.parent === null) return null // the root itself is new: rebuild
-    if (added.includes(entry.parent)) continue // arrives with its parent's subtree
+    if (!before.has(entry.parent)) continue // arrives with its parent's subtree
     const tuple = tuples.get(entry.parent)
     changes.push({
       kind: 'insert',
@@ -316,9 +314,10 @@ function entityOf(address: string): string {
  * page (story F3, spec §3).
  *
  * Returns null — rebuild — when something the incremental path cannot express
- * has moved: an instance appearing, disappearing or changing its own
- * attributes (`component`, `overrides`, anything); any structural change
- * inside a component; an attribute change on a `<Component>` or `<Variant>`
+ * has moved: an instance changing what it expands (`component`, `props`,
+ * `overrides`); an instance appearing or disappearing inside another one's
+ * fill; a component appearing or disappearing, or any structural change inside
+ * one; an attribute change on a `<Component>` or `<Variant>`
  * itself, whose props flow into every instance's root; or a component that is
  * instanced from *inside* another component, whose copies nest under ids this
  * pass does not enumerate.
@@ -337,8 +336,26 @@ function compositionChanges(before: NodeIndex, after: NodeIndex): SceneChange[] 
     return index.get(entityOf(address))?.node.element === 'Component'
   }
 
+  /**
+   * Whether a node arriving or leaving at this address changes nothing but
+   * itself: not a definition other nodes copy, and not content an instance's
+   * expansion placed. An instance on the page or in an ordinary frame is such a
+   * node — `buildSubtree` expands it, and deleting it takes its copies along.
+   */
+  const placedFreely = (index: NodeIndex, address: string): boolean => {
+    let at = index.get(address)
+    if (at?.node.element === 'Component') return false
+    while (at && at.parent !== null) {
+      at = index.get(at.parent)
+      if (at?.node.element === 'Component' || at?.node.element === 'Instance') return false
+    }
+    return true
+  }
+
   for (const address of before.keys()) {
-    if (!after.has(address) && composed(before, address)) return null
+    if (!after.has(address) && composed(before, address) && !placedFreely(before, address)) {
+      return null
+    }
   }
 
   const instances: { node: UidxNode; previous: UidxNode; address: string }[] = []
@@ -354,7 +371,7 @@ function compositionChanges(before: NodeIndex, after: NodeIndex): SceneChange[] 
   for (const [address, entry] of after) {
     const previous = before.get(address)
     if (!previous) {
-      if (composed(after, address)) return null
+      if (composed(after, address) && !placedFreely(after, address)) return null
       continue
     }
     if (entry.node.element === 'Instance') {
@@ -381,7 +398,10 @@ function compositionChanges(before: NodeIndex, after: NodeIndex): SceneChange[] 
       continue
     }
     if (!composed(after, address)) continue
-    if (previous.parent !== entry.parent || previous.index !== entry.index) return null
+    // A component is placed on the page like anything else; the order of what is
+    // inside it is what its copies repeat.
+    if (previous.parent !== entry.parent) return null
+    if (previous.index !== entry.index && address !== entityOf(address)) return null
     if (deepEqual(attrValues(previous.node), attrValues(entry.node))) continue
     if (entry.node.element === 'Component' || entry.node.element === 'Variant') {
       // A root's look flows into every instance root; its shape — variants,
@@ -511,6 +531,8 @@ export interface ApplyResult {
   applied: number
   /** Scene ids whose subtree or ancestors were laid out again — what a renderer should re-record. */
   touched: string[]
+  /** Texts laid out here that could only be estimated — see `SceneResult.unmeasuredText`. */
+  unmeasuredText: number
 }
 
 /**
@@ -534,6 +556,13 @@ export function applyChanges(
   const { graph, rootId, addresses, pins } = scene
   /** Nodes whose subtree or ancestors may need laying out again, in order. */
   const touched: string[] = []
+  /**
+   * Parents that lost, gained or reordered a child. Only one that lays its
+   * children out has anything to recompute: in a frame without auto-layout, and
+   * on the page itself, no other child moves. Deleting one rectangle used to lay
+   * out every frame on the page here, 3.3 s on a 24k-layer page.
+   */
+  const reordered = new Set<string>()
   for (const change of changes) {
     switch (change.kind) {
       case 'remove': {
@@ -543,23 +572,17 @@ export function applyChanges(
         // Deleting a node takes its subtree with it, and so do both maps.
         addresses.unlink(change.address)
         pins.unlink(change.address)
-        if (parent) touched.push(parent)
+        if (parent) reordered.add(parent)
         break
       }
       case 'insert':
         insertSubtree(
-          graph,
+          scene,
           change.node,
           sceneIdOf(change.parent, rootId),
           change.index,
-          addresses,
-          pins,
-          change.tuple && options.tokens
-            ? {
-                ...options,
-                resolveAlias: resolverFor(options.resolveAlias, options.tokens, change.tuple),
-              }
-            : options,
+          options,
+          change.tuple,
         )
         touched.push(change.node.address)
         break
@@ -631,9 +654,13 @@ export function applyChanges(
       case 'move': {
         const id = sceneIdOf(change.address, rootId)
         const from = graph.getNode(id)?.parentId
-        graph.reorderChild(id, sceneIdOf(change.parent, rootId), change.index)
-        touched.push(id)
-        if (from) touched.push(from)
+        const to = sceneIdOf(change.parent, rootId)
+        // A sibling arriving or leaving shifts the index of every node after
+        // it, and the graph has already done that shift.
+        if (from === to && graph.getNode(to)?.childIds[change.index] === id) break
+        graph.reorderChild(id, to, change.index)
+        if (from !== to) touched.push(id)
+        if (from) reordered.add(from)
         break
       }
     }
@@ -643,9 +670,21 @@ export function applyChanges(
   // page has no layout of its own and its entities are independent, so a
   // change inside one never reaches another — laying out every entity here
   // cost 0.6–0.9 s per edit on a 7k-node page.
+  for (const id of reordered) {
+    const parent = graph.getNode(id)
+    if (parent && (parent.layoutMode !== 'NONE' || parent.type === 'COMPONENT_SET')) {
+      touched.push(id)
+    }
+  }
   const unique = [...new Set(touched)]
-  for (const id of unique) layOutAround(graph, id, rootId, pins)
-  return { applied: changes.length, touched: unique }
+  let unmeasuredText = 0
+  for (const id of unique) unmeasuredText += layOutAround(graph, id, rootId, pins)
+  // Laid out or not, a parent whose children changed has to be drawn again.
+  return {
+    applied: changes.length,
+    touched: [...new Set([...unique, ...reordered])],
+    unmeasuredText,
+  }
 }
 
 /** Addresses are scene ids, except the root `<Page>`, which is the graph's page. */
@@ -654,44 +693,23 @@ function sceneIdOf(address: string, rootId: string): string {
 }
 
 /**
- * An inserted node and everything under it.
- *
- * `options` rather than a bare `resolveAlias`: an inserted node can carry an
- * image fill, and passing only the alias resolver left `resolveAsset` behind —
- * so a `<Rectangle>` inserted incrementally against an image the store had
- * *already* fetched got no `imageHash` and drew nothing until the next
- * rebuild. Narrow (a first reference forces a rebuild anyway, because the bytes
- * arriving is itself a change the diff cannot see) but real, and found while
- * threading the component resolver through the same call.
- *
- * An `<Instance>` never reaches here: `diffDocuments` returns null — rebuild —
- * for every change that touches composition, so an instance is only ever built
- * by `toSceneGraph`, which is the one place that holds the component resolver.
+ * An inserted node and everything under it, built exactly as a full build would
+ * and then put in its place among its siblings.
  */
 function insertSubtree(
-  graph: SceneGraph,
+  scene: SceneResult,
   node: UidxNode,
   parentId: string,
   index: number,
-  addresses: MutableAddressMap,
-  pins: MutablePinMap,
   options: SceneOptions,
+  tuple: ModeTuple | null = null,
 ): void {
-  graph.createNodeWithId(
-    node.address,
-    // `nodeTypeFor`, not the bare table: a `<Component>` that declares variants
-    // becomes a `COMPONENT_SET`, and an insert has to build the same node the
-    // full build would (ADR 0005 §1).
-    nodeTypeFor(node),
-    parentId,
-    scenePropsFor(node, [], options.resolveAlias, options.resolveAsset, options.rootFontSize),
-  )
-  addresses.link(node.address, node.address)
-  pins.link(node.address, pinFrom(node.attrs, options.rootFontSize, options.resolveAlias))
-  graph.reorderChild(node.address, parentId, index)
-  node.children.forEach((child, i) =>
-    insertSubtree(graph, child, node.address, i, addresses, pins, options),
-  )
+  const scope =
+    tuple && options.tokens
+      ? { ...options, resolveAlias: resolverFor(options.resolveAlias, options.tokens, tuple) }
+      : options
+  buildSubtree(scene, node, parentId, options, scope, tuple)
+  scene.graph.reorderChild(node.address, parentId, index)
 }
 
 function deepEqual(a: unknown, b: unknown): boolean {
