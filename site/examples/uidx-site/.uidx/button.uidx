@@ -29,7 +29,7 @@ Everything else is plain.
         paddingTop={12}
         paddingBottom={12}
         cornerRadius="{radius#sm}"
-        fills={[{ type: 'SOLID', color: '{theme#action}' }]}
+        fills={[{ type: 'SOLID', color: '{theme#text}' }]}
       >
         <Text
           name="label"
@@ -37,7 +37,7 @@ Everything else is plain.
           textAutoResize="WIDTH_AND_HEIGHT"
           fontSize={16}
           fontWeight="SEMI_BOLD"
-          fills={[{ type: 'SOLID', color: '{theme#on-action}' }]}
+          fills={[{ type: 'SOLID', color: '{theme#background}' }]}
         />
       </Frame>
     </Variant>

@@ -6,8 +6,8 @@ id: tokens
 
 The tokens behind the uidx website. The site's build reads this file and writes
 its colors, spacing and corners as CSS, so this page is the only place they are
-set. `ink` and the blue come from the logo. `component` is the purple the
-canvas uses for components.
+set. Dark comes first. Color is saved for links and for the state of a change:
+everything else is black, white and gray, so the work on show stands out.
 
 ## Visual Contract
 
@@ -17,44 +17,34 @@ canvas uses for components.
     tier="primitive"
   >
     <Variable
-      name="ink"
+      name="black"
       type="COLOR"
-      value={{ r: 0.09, g: 0.11, b: 0.153, a: 1 }}
+      value={{ r: 0.039, g: 0.043, b: 0.051, a: 1 }}
     />
     <Variable
-      name="ink-deep"
+      name="coal"
       type="COLOR"
-      value={{ r: 0.063, g: 0.078, b: 0.11, a: 1 }}
+      value={{ r: 0.071, g: 0.078, b: 0.09, a: 1 }}
     />
     <Variable
-      name="ink-raised"
+      name="graphite"
       type="COLOR"
-      value={{ r: 0.125, g: 0.153, b: 0.208, a: 1 }}
+      value={{ r: 0.102, g: 0.114, b: 0.129, a: 1 }}
     />
     <Variable
-      name="ink-line"
+      name="iron"
       type="COLOR"
-      value={{ r: 0.212, g: 0.251, b: 0.322, a: 1 }}
+      value={{ r: 0.153, g: 0.169, b: 0.192, a: 1 }}
     />
     <Variable
-      name="slate"
+      name="ash"
       type="COLOR"
-      value={{ r: 0.337, g: 0.376, b: 0.455, a: 1 }}
+      value={{ r: 0.573, g: 0.6, b: 0.643, a: 1 }}
     />
     <Variable
-      name="slate-light"
+      name="white"
       type="COLOR"
-      value={{ r: 0.655, g: 0.698, b: 0.776, a: 1 }}
-    />
-    <Variable
-      name="cloud"
-      type="COLOR"
-      value={{ r: 0.863, g: 0.882, b: 0.918, a: 1 }}
-    />
-    <Variable
-      name="canvas"
-      type="COLOR"
-      value={{ r: 0.933, g: 0.941, b: 0.957, a: 1 }}
+      value={{ r: 0.957, g: 0.961, b: 0.969, a: 1 }}
     />
     <Variable
       name="paper"
@@ -62,19 +52,34 @@ canvas uses for components.
       value={{ r: 1, g: 1, b: 1, a: 1 }}
     />
     <Variable
-      name="snow"
+      name="mist"
       type="COLOR"
-      value={{ r: 0.953, g: 0.965, b: 0.988, a: 1 }}
+      value={{ r: 0.961, g: 0.965, b: 0.969, a: 1 }}
     />
     <Variable
-      name="signal"
+      name="fog"
       type="COLOR"
-      value={{ r: 0.11, g: 0.357, b: 0.816, a: 1 }}
+      value={{ r: 0.875, g: 0.886, b: 0.906, a: 1 }}
     />
     <Variable
-      name="signal-light"
+      name="slate"
       type="COLOR"
-      value={{ r: 0.553, g: 0.729, b: 1, a: 1 }}
+      value={{ r: 0.349, g: 0.377, b: 0.42, a: 1 }}
+    />
+    <Variable
+      name="ink"
+      type="COLOR"
+      value={{ r: 0.067, g: 0.074, b: 0.09, a: 1 }}
+    />
+    <Variable
+      name="blue"
+      type="COLOR"
+      value={{ r: 0.043, g: 0.384, b: 0.839, a: 1 }}
+    />
+    <Variable
+      name="blue-light"
+      type="COLOR"
+      value={{ r: 0.416, g: 0.663, b: 1, a: 1 }}
     />
     <Variable
       name="violet"
@@ -84,47 +89,47 @@ canvas uses for components.
     <Variable
       name="violet-light"
       type="COLOR"
-      value={{ r: 0.776, g: 0.639, b: 1, a: 1 }}
+      value={{ r: 0.718, g: 0.58, b: 0.965, a: 1 }}
     />
     <Variable
       name="moss"
       type="COLOR"
-      value={{ r: 0.102, g: 0.42, b: 0.271, a: 1 }}
+      value={{ r: 0.122, g: 0.42, b: 0.271, a: 1 }}
     />
     <Variable
       name="moss-light"
       type="COLOR"
-      value={{ r: 0.514, g: 0.863, b: 0.682, a: 1 }}
+      value={{ r: 0.435, g: 0.812, b: 0.608, a: 1 }}
     />
     <Variable
       name="moss-pale"
       type="COLOR"
-      value={{ r: 0.878, g: 0.953, b: 0.91, a: 1 }}
+      value={{ r: 0.875, g: 0.953, b: 0.906, a: 1 }}
     />
     <Variable
       name="moss-dark"
       type="COLOR"
-      value={{ r: 0.09, g: 0.227, b: 0.173, a: 1 }}
+      value={{ r: 0.078, g: 0.188, b: 0.122, a: 1 }}
     />
     <Variable
       name="brick"
       type="COLOR"
-      value={{ r: 0.663, g: 0.18, b: 0.145, a: 1 }}
+      value={{ r: 0.678, g: 0.184, b: 0.2, a: 1 }}
     />
     <Variable
       name="brick-light"
       type="COLOR"
-      value={{ r: 1, g: 0.667, b: 0.631, a: 1 }}
+      value={{ r: 0.941, g: 0.553, b: 0.545, a: 1 }}
     />
     <Variable
       name="brick-pale"
       type="COLOR"
-      value={{ r: 0.984, g: 0.898, b: 0.886, a: 1 }}
+      value={{ r: 0.984, g: 0.898, b: 0.894, a: 1 }}
     />
     <Variable
       name="brick-dark"
       type="COLOR"
-      value={{ r: 0.278, g: 0.153, b: 0.161, a: 1 }}
+      value={{ r: 0.228, g: 0.102, b: 0.106, a: 1 }}
     />
   </Collection>
   <Collection
@@ -159,7 +164,7 @@ canvas uses for components.
     <Variable
       name="section"
       type="FLOAT"
-      value={112}
+      value={128}
     />
   </Collection>
   <Collection
@@ -169,7 +174,7 @@ canvas uses for components.
     <Variable
       name="sm"
       type="FLOAT"
-      value={6}
+      value={8}
     />
     <Variable
       name="md"
@@ -179,25 +184,25 @@ canvas uses for components.
     <Variable
       name="lg"
       type="FLOAT"
-      value={16}
+      value={14}
     />
   </Collection>
   <Collection
     name="theme"
     tier="semantic"
-    modes={['light', 'dark']}
+    modes={['dark', 'light']}
   >
     <Variable
       name="background"
       type="COLOR"
     >
       <Mode
-        name="light"
-        value="{palette#paper}"
+        name="dark"
+        value="{palette#black}"
       />
       <Mode
-        name="dark"
-        value="{palette#ink-deep}"
+        name="light"
+        value="{palette#paper}"
       />
     </Variable>
     <Variable
@@ -205,12 +210,12 @@ canvas uses for components.
       type="COLOR"
     >
       <Mode
-        name="light"
-        value="{palette#canvas}"
+        name="dark"
+        value="{palette#coal}"
       />
       <Mode
-        name="dark"
-        value="{palette#ink}"
+        name="light"
+        value="{palette#mist}"
       />
     </Variable>
     <Variable
@@ -218,12 +223,12 @@ canvas uses for components.
       type="COLOR"
     >
       <Mode
-        name="light"
-        value="{palette#paper}"
+        name="dark"
+        value="{palette#graphite}"
       />
       <Mode
-        name="dark"
-        value="{palette#ink-raised}"
+        name="light"
+        value="{palette#paper}"
       />
     </Variable>
     <Variable
@@ -231,12 +236,12 @@ canvas uses for components.
       type="COLOR"
     >
       <Mode
-        name="light"
-        value="{palette#cloud}"
+        name="dark"
+        value="{palette#iron}"
       />
       <Mode
-        name="dark"
-        value="{palette#ink-line}"
+        name="light"
+        value="{palette#fog}"
       />
     </Variable>
     <Variable
@@ -244,12 +249,12 @@ canvas uses for components.
       type="COLOR"
     >
       <Mode
-        name="light"
-        value="{palette#ink}"
+        name="dark"
+        value="{palette#white}"
       />
       <Mode
-        name="dark"
-        value="{palette#snow}"
+        name="light"
+        value="{palette#ink}"
       />
     </Variable>
     <Variable
@@ -257,12 +262,12 @@ canvas uses for components.
       type="COLOR"
     >
       <Mode
-        name="light"
-        value="{palette#slate}"
+        name="dark"
+        value="{palette#ash}"
       />
       <Mode
-        name="dark"
-        value="{palette#slate-light}"
+        name="light"
+        value="{palette#slate}"
       />
     </Variable>
     <Variable
@@ -270,12 +275,12 @@ canvas uses for components.
       type="COLOR"
     >
       <Mode
-        name="light"
-        value="{palette#signal}"
+        name="dark"
+        value="{palette#blue-light}"
       />
       <Mode
-        name="dark"
-        value="{palette#signal-light}"
+        name="light"
+        value="{palette#blue}"
       />
     </Variable>
     <Variable
@@ -283,12 +288,12 @@ canvas uses for components.
       type="COLOR"
     >
       <Mode
-        name="light"
-        value="{palette#paper}"
+        name="dark"
+        value="{palette#black}"
       />
       <Mode
-        name="dark"
-        value="{palette#ink-deep}"
+        name="light"
+        value="{palette#paper}"
       />
     </Variable>
     <Variable
@@ -296,12 +301,12 @@ canvas uses for components.
       type="COLOR"
     >
       <Mode
-        name="light"
-        value="{palette#violet}"
-      />
-      <Mode
         name="dark"
         value="{palette#violet-light}"
+      />
+      <Mode
+        name="light"
+        value="{palette#violet}"
       />
     </Variable>
     <Variable
@@ -309,12 +314,12 @@ canvas uses for components.
       type="COLOR"
     >
       <Mode
-        name="light"
-        value="{palette#moss}"
-      />
-      <Mode
         name="dark"
         value="{palette#moss-light}"
+      />
+      <Mode
+        name="light"
+        value="{palette#moss}"
       />
     </Variable>
     <Variable
@@ -322,12 +327,12 @@ canvas uses for components.
       type="COLOR"
     >
       <Mode
-        name="light"
-        value="{palette#moss-pale}"
-      />
-      <Mode
         name="dark"
         value="{palette#moss-dark}"
+      />
+      <Mode
+        name="light"
+        value="{palette#moss-pale}"
       />
     </Variable>
     <Variable
@@ -335,12 +340,12 @@ canvas uses for components.
       type="COLOR"
     >
       <Mode
-        name="light"
-        value="{palette#brick}"
-      />
-      <Mode
         name="dark"
         value="{palette#brick-light}"
+      />
+      <Mode
+        name="light"
+        value="{palette#brick}"
       />
     </Variable>
     <Variable
@@ -348,12 +353,12 @@ canvas uses for components.
       type="COLOR"
     >
       <Mode
-        name="light"
-        value="{palette#brick-pale}"
-      />
-      <Mode
         name="dark"
         value="{palette#brick-dark}"
+      />
+      <Mode
+        name="light"
+        value="{palette#brick-pale}"
       />
     </Variable>
   </Collection>

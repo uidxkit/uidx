@@ -7,7 +7,9 @@ import { parse } from '@uidx/format'
 
 import { projectFiles, zip } from '../src/zip.ts'
 import { buildCanvas } from './canvas.mjs'
-import { homePage } from './home.mjs'
+import { cover } from './covers.mjs'
+import { developersPage } from './developers.mjs'
+import { BRANDS, gallery, homePage, lessonCards } from './home.mjs'
 import { createMarkdown, escape, splitFrontmatter } from './markdown.mjs'
 import { renderPages } from './render.mjs'
 import { createTemplates, logo } from './templates.mjs'
@@ -16,23 +18,19 @@ import { tokensCss } from './tokens.mjs'
 const site = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(import.meta.url)
 
-const EXAMPLES = ['harbor', 'fern-shop', 'uidx-site']
+const EXAMPLES = ['meridian', 'halden', 'harbor', 'fern-shop', 'uidx-site']
 const TRACKS = [
   {
     id: 'designers',
     title: 'For designers',
     summary:
       'Draw a plant, name its colors, and finish with a shop page. Everything happens on the canvas.',
-    cover: 'designers/7/01.webp',
-    alt: 'The finished plant shop page',
   },
   {
     id: 'developers',
     title: 'For developers',
     summary:
       'Go from an empty folder to tokens, a card and a button with states, using the canvas and the files.',
-    cover: 'developers/6/04.webp',
-    alt: 'The finished button in three states, on the canvas',
   },
 ]
 
@@ -45,6 +43,14 @@ const readPages = async (folder) => {
     if (errors.length > 0) throw new Error(`${folder}/${name}: ${errors[0].message}`)
   }
   return pages
+}
+
+/** The text of a tokens page with one of its colors changed. */
+const recolor = (source, name, hex) => {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
+  const variable = new RegExp(`(name="${name}"\\s+type="COLOR"\\s+value=)\\{\\{[^}]*\\}\\}`)
+  if (!variable.test(source)) throw new Error(`There is no color called ${name}.`)
+  return source.replace(variable, `$1{{ r: ${r}, g: ${g}, b: ${b}, a: 1 }}`)
 }
 
 /** Width and height, from the first bytes of a PNG. */
@@ -73,12 +79,12 @@ export async function build({
   ].join('\n')
   await write('assets/site.css', css)
   for (const [from, to] of [
-    ['@fontsource-variable/onest/files/onest-latin-wght-normal.woff2', 'onest.woff2'],
+    ['@fontsource-variable/geist/files/geist-latin-wght-normal.woff2', 'geist.woff2'],
     ['@fontsource/commit-mono/files/commit-mono-latin-400-normal.woff2', 'commit-mono.woff2'],
   ]) {
     await cp(require.resolve(from), join(out, 'assets', to))
   }
-  const licenses = ['@fontsource-variable/onest/LICENSE', '@fontsource/commit-mono/LICENSE'].map(
+  const licenses = ['@fontsource-variable/geist/LICENSE', '@fontsource/commit-mono/LICENSE'].map(
     (file) => readFile(require.resolve(file), 'utf8'),
   )
   await write('assets/fonts.txt', (await Promise.all(licenses)).join('\n\n'))
@@ -99,14 +105,14 @@ export async function build({
       .replace('fill="none"', 'fill="none" stroke="#f3f6fc"')
       .replace('<circle ', '<circle fill="#70a9ff" '),
   )
-  await cp(join(site, 'assets/tutorials'), join(out, 'assets/tutorials'), { recursive: true })
+  await cp(join(site, 'assets'), join(out, 'assets'), { recursive: true })
   await write('.nojekyll', '')
 
   const md = await createMarkdown({ base })
   const t = createTemplates({
     base,
     origin,
-    assets: { css: 'assets/site.css', js: 'assets/site.js', font: 'assets/onest.woff2' },
+    assets: { css: 'assets/site.css', js: 'assets/site.js', font: 'assets/geist.woff2' },
   })
   const paths = []
   const page = async (options) => {
@@ -147,6 +153,7 @@ export async function build({
         number,
         body,
         path: `tutorials/${track.id}/${basename(name, '.md')}/`,
+        art: cover(`${track.id}/${number}`),
         label: data.title,
       })
       const checkpoint = join(site, 'lessons', track.id, String(number))
@@ -183,6 +190,24 @@ export async function build({
         4460 + index * 10,
       ),
     ),
+    ...BRANDS.map((brand, index) =>
+      renderPages(
+        site,
+        join(site, 'examples/meridian'),
+        ['dark', 'light'].map((mode) => ({
+          file: 'day.uidx',
+          address: mode,
+          to: `modes/${brand.id}-${mode}.png`,
+        })),
+        join(out, 'pictures'),
+        4460 + (examples.length + index) * 10,
+        {
+          file: 'tokens.uidx',
+          change: (source) =>
+            recolor(recolor(source, 'brand', brand.dark), 'brand-deep', brand.light),
+        },
+      ),
+    ),
   ])
   const picture = async (id, file, alt, extra = '') => {
     const path = `pictures/${id}/${basename(file, '.uidx')}.png`
@@ -193,16 +218,24 @@ export async function build({
   // Front page.
   await page({
     path: '',
-    title: 'Design in your repo',
+    title: 'Design where your product lives',
     description:
-      'uidx is a design canvas that saves to text files next to your code. Install it, follow a tutorial, or try real projects in your browser.',
+      'uidx is a free, open source design canvas that keeps your work next to your product. Try it in your browser or follow the lessons for designers.',
     className: 'front',
     body: await homePage({ t, md, tracks, examples, picture }),
+  })
+  await page({
+    path: 'developers/',
+    title: 'For developers',
+    description:
+      'uidx saves designs as readable text in your repository, so you can review them, change them and point a coding agent at them.',
+    className: 'developers',
+    body: developersPage({ t, md }),
   })
 
   // Install and reference.
   for (const [section, title, order] of [
-    ['install', 'Install', ['index', 'agents', 'team', 'troubleshooting']],
+    ['install', 'Install', ['index', 'first-time', 'agents', 'team', 'troubleshooting']],
     ['reference', 'Reference', ['index', 'commands', 'shortcuts']],
   ]) {
     const entries = []
@@ -236,19 +269,16 @@ export async function build({
   const groups = tracks.map((track) => ({ label: track.title, items: track.lessons }))
   await page({
     path: 'tutorials/',
-    title: 'Tutorials',
-    description: 'Two step-by-step courses with pictures: one for designers, one for developers.',
-    body: `<div class="wide"><header class="page-head"><h1>Tutorials</h1><p class="lede">Each lesson takes five to ten minutes, with a picture for every step that needs one. You can follow the designer lessons right here in your browser, without installing anything.</p></header><div class="tracks">${tracks
+    title: 'Learn uidx',
+    description: 'Two illustrated courses: one for designers, one for developers.',
+    body: `<div class="wide"><header class="page-head"><h1>Learn uidx</h1><p class="lede">Short lessons with a picture for every step that needs one. The lessons for designers open right here in your browser, so you can start now and install it later.</p></header>${tracks
       .map(
         (track) =>
-          `<section class="track"><h2 id="${track.id}">${track.title}</h2><p>${track.summary}</p><a class="shot" href="${t.url(track.lessons[0].path)}"><img src="${t.url(`assets/tutorials/${track.cover}`)}" alt="${track.alt}" width="1456" height="726"></a><ol class="lessons">${track.lessons
-            .map(
-              (lesson) =>
-                `<li><a href="${t.url(lesson.path)}"><strong>${escape(lesson.title)}</strong><span>${escape(lesson.summary)}</span></a></li>`,
-            )
-            .join('')}</ol></section>`,
+          `<section class="track" id="${track.id}"><header><h2>${track.title}</h2><p>${track.summary}</p></header>${lessonCards(t, track)}</section>`,
       )
-      .join('')}</div></div>`,
+      .join(
+        '',
+      )}<section class="also"><h2>Keep these open while you work</h2><p class="actions"><a href="${t.url('reference/shortcuts/')}">Keyboard shortcuts</a><a href="${t.url('examples/')}">Finished designs to take apart</a></p></section></div>`,
   })
   for (const track of tracks) {
     for (const [index, lesson] of track.lessons.entries()) {
@@ -283,7 +313,8 @@ export async function build({
           groups,
           path: lesson.path,
           label: `${track.title}: lesson ${lesson.number} of ${track.lessons.length}`,
-          article: `<p class="where">${track.title}, lesson ${lesson.number} of ${track.lessons.length}. About ${lesson.minutes} minutes.</p><h1>${escape(lesson.title)}</h1><p class="lede">${escape(lesson.summary)}</p><p class="actions">${actions}</p>${video}${md.render(lesson.body)}${practice}${t.pager(track.lessons[index - 1], track.lessons[index + 1])}`,
+          head: `<header class="lesson-head"><div><div><p>${track.title}, lesson ${lesson.number} of ${track.lessons.length}. About ${lesson.minutes} minutes.</p><h1>${escape(lesson.title)}</h1><p class="lede">${escape(lesson.summary)}</p><p class="actions">${actions}</p></div>${lesson.art}</div></header>`,
+          article: `${video}${md.render(lesson.body)}${practice}${t.pager(track.lessons[index - 1], track.lessons[index + 1])}`,
         }),
       })
     }
@@ -293,15 +324,8 @@ export async function build({
   await page({
     path: 'examples/',
     title: 'Examples',
-    description: 'Real uidx projects you can open in your browser, take apart and download.',
-    body: `<div class="wide"><header class="page-head"><h1>Examples</h1><p class="lede">Real projects, drawn by uidx from the files you can read on each page. Open one in the canvas and change something. It runs in your browser, and nothing you do is saved.</p></header><div class="example-list">${(
-      await Promise.all(
-        examples.map(
-          async (example) =>
-            `<section><a class="picture" href="${t.url(`examples/${example.id}/`)}">${await picture(example.id, example.cover, `${example.title}, drawn by uidx`)}</a><div><h2>${escape(example.title)}</h2><p>${escape(example.summary)}</p><p class="actions"><a class="button primary" href="${t.play(example.id, example.cover)}">Open in the canvas</a><a href="${t.url(`examples/${example.id}/`)}">See how it's made</a></p></div></section>`,
-        ),
-      )
-    ).join('')}</div></div>`,
+    description: 'Finished uidx designs you can open in your browser, take apart and download.',
+    body: `<div class="wide"><header class="page-head"><h1>Take these apart</h1><p class="lede">Finished designs, drawn in uidx. Open one, move things around and change its colors. It runs in your browser, and nothing you do is saved.</p></header>${await gallery({ t, examples, picture })}</div>`,
   })
   for (const example of examples) {
     const [first, ...rest] = Object.entries(example.pages)
@@ -326,14 +350,14 @@ export async function build({
     path: 'play/',
     title: 'Try it in your browser',
     description: 'Open a real uidx project in the canvas, without installing anything.',
-    className: 'play',
+    className: 'play no-file',
     bare: true,
     scripts: ['assets/play.js'],
     body: `<div class="play-bar"><a class="home" href="${base}">${logo}</a><label><span>Project</span><select data-project>${projects
       .map((p) => `<option value="${p.id}">${escape(p.title)}</option>`)
       .join(
         '',
-      )}</select></label><span class="play-note">Nothing you change here is saved.</span><button type="button" data-file-toggle aria-pressed="true">Show the file</button><button type="button" data-reset>Start over</button><button type="button" data-download>Download</button></div><div class="play-area"><section class="play-file" aria-label="The file"><header><span data-file-name>Loading…</span><span data-file-state role="status"></span></header><div class="play-editor"><div class="play-marks" aria-hidden="true" data-marks></div><textarea data-source spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Source of the open page"></textarea></div></section><iframe data-canvas title="The uidx canvas"></iframe></div><div class="play-small"><h1>The canvas needs a wider screen</h1><p>It's a full editor with panels on both sides, so open this page on a computer. The examples have pictures and source you can read here.</p><p><a class="button primary" href="${t.url('examples/')}">See the examples</a></p></div>`,
+      )}</select></label><span class="play-note">Nothing you change here is saved.</span><button type="button" data-file-toggle aria-pressed="false">Show the file</button><button type="button" data-reset>Start over</button><button type="button" data-download>Download</button></div><div class="play-area"><section class="play-file" aria-label="The file"><header><span data-file-name>Loading…</span><span data-file-state role="status"></span></header><div class="play-editor"><div class="play-marks" aria-hidden="true" data-marks></div><textarea data-source spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Source of the open page"></textarea></div></section><iframe data-canvas title="The uidx canvas"></iframe></div><div class="play-small"><h1>The canvas needs a wider screen</h1><p>It's a full editor with panels on both sides, so open this page on a computer. The examples have pictures and source you can read here.</p><p><a class="button primary" href="${t.url('examples/')}">See the examples</a></p></div>`,
   })
 
   await write(

@@ -1,19 +1,19 @@
 {
   "title": "This website",
-  "summary": "The colors, spacing and corners of the site you're reading, kept in a .uidx file.",
+  "summary": "The colors, spacing and shapes of the site you're reading.",
   "about": [
     "This site gets its look from the tokens page below. The build reads `tokens.uidx` and writes the colors, spacing and corners as CSS variables, once for light and once for dark.",
     "It's a small example of design files being useful to code. The script that does it is about sixty lines, in `site/scripts/tokens.mjs`."
   ],
   "try": "Switch this page between light and dark with the button at the top. You're looking at the two modes of `theme`.",
-  "cover": "home.uidx",
+  "cover": "social.uidx",
   "pages": {
+    "social.uidx": "The picture that appears when someone shares a link.",
     "home.uidx": "The top of the front page in both modes.",
     "button.uidx": "Primary and plain.",
     "command.uidx": "A line to copy into a terminal.",
     "lesson.uidx": "One row in a list of lessons.",
     "logo.uidx": "The wordmark on its tile.",
-    "social.uidx": "The picture that appears when someone shares a link.",
     "tokens.uidx": "Where the CSS comes from."
   }
 }

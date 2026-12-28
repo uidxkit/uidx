@@ -1,0 +1,72 @@
+---
+id: tokens
+---
+
+## Core Intent
+
+Four colors and a lot of space. The drawings do the talking.
+
+## Visual Contract
+
+<Tokens>
+  <Collection
+    name="color"
+    tier="primitive"
+  >
+    <Variable
+      name="ground"
+      type="COLOR"
+      value={{ r: 0.906, g: 0.902, b: 0.882, a: 1 }}
+    />
+    <Variable
+      name="paper"
+      type="COLOR"
+      value={{ r: 0.953, g: 0.949, b: 0.933, a: 1 }}
+    />
+    <Variable
+      name="ink"
+      type="COLOR"
+      value={{ r: 0.102, g: 0.106, b: 0.11, a: 1 }}
+    />
+    <Variable
+      name="stone"
+      type="COLOR"
+      value={{ r: 0.455, g: 0.455, b: 0.435, a: 1 }}
+    />
+    <Variable
+      name="line"
+      type="COLOR"
+      value={{ r: 0.765, g: 0.761, b: 0.733, a: 1 }}
+    />
+    <Variable
+      name="signal"
+      type="COLOR"
+      value={{ r: 0.769, g: 0.251, b: 0.11, a: 1 }}
+    />
+  </Collection>
+  <Collection
+    name="space"
+    tier="primitive"
+  >
+    <Variable
+      name="sm"
+      type="FLOAT"
+      value={8}
+    />
+    <Variable
+      name="md"
+      type="FLOAT"
+      value={16}
+    />
+    <Variable
+      name="lg"
+      type="FLOAT"
+      value={40}
+    />
+    <Variable
+      name="xl"
+      type="FLOAT"
+      value={80}
+    />
+  </Collection>
+</Tokens>

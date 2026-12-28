@@ -11,48 +11,234 @@ The picture shown when someone shares a link to the site.
 <Page>
   <Frame
     name="social"
-    x={80}
-    y={80}
+    fills={[{ type: 'SOLID', color: '{theme#background}' }]}
+    x={0}
+    y={0}
     width={1200}
     height={630}
     modes={{ theme: 'dark' }}
-    fills={[{ type: 'SOLID', color: '{theme#background}' }]}
+    clipsContent={true}
   >
     <Instance
       name="logo"
       component="Logo"
-      x={80}
-      y={80}
+      x={64}
+      y={60}
     />
     <Text
-      name="headline"
-      x={80}
-      y={250}
-      characters="Design in your repo."
-      textAutoResize="WIDTH_AND_HEIGHT"
-      fontSize={104}
-      fontWeight="BOLD"
-      letterSpacing={-3}
+      name="line-0"
       fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+      x={64}
+      y={206}
+      characters="Design where"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={76}
+      fontWeight="MEDIUM"
+      letterSpacing={-3.2}
+    />
+    <Text
+      name="line-1"
+      fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+      x={64}
+      y={288}
+      characters="your product"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={76}
+      fontWeight="MEDIUM"
+      letterSpacing={-3.2}
+    />
+    <Text
+      name="line-2"
+      fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+      x={64}
+      y={370}
+      characters="lives"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={76}
+      fontWeight="MEDIUM"
+      letterSpacing={-3.2}
     />
     <Text
       name="lede"
-      x={80}
-      y={410}
-      characters="A design canvas that saves to text files next to your code."
-      textAutoResize="WIDTH_AND_HEIGHT"
-      fontSize={34}
       fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+      x={67}
+      y={490}
+      characters="A free, open source design canvas"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={26}
+      fontWeight="REGULAR"
     />
-    <Rectangle
-      name="selection"
-      x={64}
-      y={246}
-      width={1050}
-      height={136}
+    <Frame
+      name="screen"
       fills={[]}
-      strokes={[{ type: 'SOLID', color: '{theme#action}' }]}
-      strokeWeight={2}
-    />
+      x={618}
+      y={130}
+      width={520}
+      height={390}
+      clipsContent={false}
+    >
+      <Rectangle
+        name="panel"
+        fills={[{ type: 'SOLID', color: '{theme#canvas}' }]}
+        strokes={[{ type: 'SOLID', color: '{theme#line}' }]}
+        x={0}
+        y={0}
+        width={520}
+        height={390}
+        strokeWeight={1}
+        cornerRadius={14}
+      />
+      <Text
+        name="label"
+        fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+        x={32}
+        y={32}
+        characters="Cash on hand"
+        textAutoResize="WIDTH_AND_HEIGHT"
+        fontSize={18}
+        fontWeight="REGULAR"
+      />
+      <Text
+        name="total"
+        fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+        x={30}
+        y={58}
+        characters="4,218,906.40"
+        textAutoResize="WIDTH_AND_HEIGHT"
+        fontSize={46}
+        fontWeight="SEMI_BOLD"
+        letterSpacing={-1.6}
+      />
+      <Frame
+        name="chart"
+        fills={[]}
+        x={32}
+        y={160}
+        width={456}
+        height={196}
+      >
+        <Rectangle
+          name="rule-0"
+          fills={[{ type: 'SOLID', color: '{theme#line}' }]}
+          x={0}
+          y={0}
+          width={450}
+          height={1}
+        />
+        <Rectangle
+          name="rule-1"
+          fills={[{ type: 'SOLID', color: '{theme#line}' }]}
+          x={0}
+          y={63.333}
+          width={450}
+          height={1}
+        />
+        <Rectangle
+          name="rule-2"
+          fills={[{ type: 'SOLID', color: '{theme#line}' }]}
+          x={0}
+          y={126.667}
+          width={450}
+          height={1}
+        />
+        <Rectangle
+          name="rule-3"
+          fills={[{ type: 'SOLID', color: '{theme#line}' }]}
+          x={0}
+          y={190}
+          width={450}
+          height={1}
+        />
+        <Vector
+          name="area"
+          fills={[{ type: 'SOLID', color: '{theme#action}', opacity: 0.13, visible: true }]}
+          x={0}
+          y={14}
+          width={450}
+          height={176}
+          vectorPaths={[{ windingRule: 'NONZERO', data: 'M0.0 152.0C11.8 152.0 11.8 160.0 23.7 160.0C35.5 160.0 35.5 144.0 47.4 144.0C59.2 144.0 59.2 154.0 71.1 154.0C82.9 154.0 82.9 136.0 94.7 136.0C106.6 136.0 106.6 120.0 118.4 120.0C130.3 120.0 130.3 128.0 142.1 128.0C153.9 128.0 153.9 110.0 165.8 110.0C177.6 110.0 177.6 116.0 189.5 116.0C201.3 116.0 201.3 92.0 213.2 92.0C225.0 92.0 225.0 100.0 236.8 100.0C248.7 100.0 248.7 82.0 260.5 82.0C272.4 82.0 272.4 88.0 284.2 88.0C296.1 88.0 296.1 64.0 307.9 64.0C319.7 64.0 319.7 52.0 331.6 52.0C343.4 52.0 343.4 60.0 355.3 60.0C367.1 60.0 367.1 34.0 378.9 34.0C390.8 34.0 390.8 40.0 402.6 40.0C414.5 40.0 414.5 14.0 426.3 14.0C438.2 14.0 438.2 0.0 450.0 0.0L450.0 176.0L0.0 176.0Z' }]}
+        />
+        <Vector
+          name="line"
+          fills={[]}
+          strokes={[{ type: 'SOLID', color: '{theme#action}' }]}
+          x={0}
+          y={14}
+          width={450}
+          height={160}
+          strokeWeight={2}
+          strokeAlign="CENTER"
+          strokeCap="ROUND"
+          strokeJoin="ROUND"
+          vectorPaths={[{ windingRule: 'NONZERO', data: 'M0.0 152.0C11.8 152.0 11.8 160.0 23.7 160.0C35.5 160.0 35.5 144.0 47.4 144.0C59.2 144.0 59.2 154.0 71.1 154.0C82.9 154.0 82.9 136.0 94.7 136.0C106.6 136.0 106.6 120.0 118.4 120.0C130.3 120.0 130.3 128.0 142.1 128.0C153.9 128.0 153.9 110.0 165.8 110.0C177.6 110.0 177.6 116.0 189.5 116.0C201.3 116.0 201.3 92.0 213.2 92.0C225.0 92.0 225.0 100.0 236.8 100.0C248.7 100.0 248.7 82.0 260.5 82.0C272.4 82.0 272.4 88.0 284.2 88.0C296.1 88.0 296.1 64.0 307.9 64.0C319.7 64.0 319.7 52.0 331.6 52.0C343.4 52.0 343.4 60.0 355.3 60.0C367.1 60.0 367.1 34.0 378.9 34.0C390.8 34.0 390.8 40.0 402.6 40.0C414.5 40.0 414.5 14.0 426.3 14.0C438.2 14.0 438.2 0.0 450.0 0.0' }]}
+        />
+        <Rectangle
+          name="today"
+          fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+          x={449}
+          y={0}
+          width={1}
+          height={190}
+        />
+        <Ellipse
+          name="now"
+          fills={[{ type: 'SOLID', color: '{theme#action}' }]}
+          x={445}
+          y={9}
+          width={10}
+          height={10}
+        />
+      </Frame>
+      <Rectangle
+        name="selection"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{theme#action}' }]}
+        x={0}
+        y={0}
+        width={520}
+        height={390}
+        strokeWeight={2}
+      />
+      <Rectangle
+        name="handle-0"
+        fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+        strokes={[{ type: 'SOLID', color: '{theme#action}' }]}
+        x={-6}
+        y={-6}
+        width={12}
+        height={12}
+        strokeWeight={2}
+      />
+      <Rectangle
+        name="handle-1"
+        fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+        strokes={[{ type: 'SOLID', color: '{theme#action}' }]}
+        x={514}
+        y={-6}
+        width={12}
+        height={12}
+        strokeWeight={2}
+      />
+      <Rectangle
+        name="handle-2"
+        fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+        strokes={[{ type: 'SOLID', color: '{theme#action}' }]}
+        x={-6}
+        y={384}
+        width={12}
+        height={12}
+        strokeWeight={2}
+      />
+      <Rectangle
+        name="handle-3"
+        fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+        strokes={[{ type: 'SOLID', color: '{theme#action}' }]}
+        x={514}
+        y={384}
+        width={12}
+        height={12}
+        strokeWeight={2}
+      />
+    </Frame>
   </Frame>
 </Page>

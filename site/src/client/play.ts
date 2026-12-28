@@ -152,9 +152,12 @@ source.addEventListener('scroll', () => {
   marks.style.transform = `translateY(${-source.scrollTop}px)`
 })
 
+const showPanel = (shown: boolean): void => {
+  document.body.classList.toggle('no-file', !shown)
+  panelToggle.setAttribute('aria-pressed', String(shown))
+}
 panelToggle.addEventListener('click', () => {
-  const hidden = document.body.classList.toggle('no-file')
-  panelToggle.setAttribute('aria-pressed', String(!hidden))
+  showPanel(document.body.classList.contains('no-file'))
 })
 select.addEventListener('change', () => void start(select.value, null))
 find('[data-reset]').addEventListener('click', () => void start(select.value, open))
@@ -170,8 +173,10 @@ find('[data-download]').addEventListener('click', () => {
 })
 
 const query = new URLSearchParams(location.search)
+// The file stays out of the way of a drawing, except in the course that teaches it.
+showPanel(query.get('project')?.startsWith('developers/') ?? false)
 const wide = matchMedia('(min-width: 900px)')
-const begin = (): void => void start(query.get('project') ?? 'fern-shop', query.get('page'))
+const begin = (): void => void start(query.get('project') ?? 'meridian', query.get('page'))
 // The canvas is a 10 MB download, so a phone that can't use it never asks.
 if (wide.matches) begin()
 else wide.addEventListener('change', begin, { once: true })

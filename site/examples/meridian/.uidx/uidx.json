@@ -1,0 +1,9 @@
+{
+  "id": "meridian",
+  "files": [
+    "**/*.uidx"
+  ],
+  "assets": [
+    "assets/**"
+  ]
+}

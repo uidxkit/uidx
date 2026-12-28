@@ -6,6 +6,8 @@ nav: Install
 
 uidx installs into your application's repository as a development dependency. There's no global install, no account and no hosted service.
 
+New to the terminal? Follow [the slower version](/install/first-time/), which explains each step.
+
 ## Before you start
 
 - **Node.js 22.19 or newer.** Node 24 is recommended. Check with `node --version`.

@@ -25,7 +25,7 @@ The wordmark, on its tile. The blue dot is the only color in it.
       width={82}
       height={40}
       fills={[]}
-      strokes={[{ type: 'SOLID', color: '{palette#snow}' }]}
+      strokes={[{ type: 'SOLID', color: '{palette#white}' }]}
       strokeWeight={4.6}
       strokeAlign="CENTER"
       strokeCap="ROUND"
@@ -38,7 +38,7 @@ The wordmark, on its tile. The blue dot is the only color in it.
       y={20.4}
       width={5.2}
       height={5.2}
-      fills={[{ type: 'SOLID', color: '{palette#signal-light}' }]}
+      fills={[{ type: 'SOLID', color: '{palette#blue-light}' }]}
     />
   </Component>
 </Page>

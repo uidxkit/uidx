@@ -7,8 +7,9 @@ const channel = (value) => Math.round(value * 255)
  * The site's CSS variables, read from its own design file.
  *
  * `theme` has a value per mode; each becomes `--name` under that mode. The
- * numbers become `--space-md` and `--radius-md`. `palette` stays private: the
- * stylesheet can only use a color that has been given a job.
+ * numbers become `--space-md` and `--radius-md`. The site is dark unless a
+ * reader picks light. `palette` stays private: the stylesheet can only use a
+ * color that has been given a job.
  */
 export async function tokensCss(file) {
   const doc = parseOrThrow(await readFile(file, 'utf8'))
@@ -45,19 +46,13 @@ export async function tokensCss(file) {
 
   return `/* Generated from examples/uidx-site/.uidx/tokens.uidx. */
 :root {
-  color-scheme: light;
-${sizes}
-${rules('light')}
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    color-scheme: dark;
-${rules('dark')}
-  }
-}
-:root[data-theme='dark'] {
   color-scheme: dark;
+${sizes}
 ${rules('dark')}
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+${rules('light')}
 }
 `
 }

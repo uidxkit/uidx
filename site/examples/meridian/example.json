@@ -1,0 +1,19 @@
+{
+  "title": "Meridian",
+  "summary": "A finance dashboard, dark first, with a light mode that nobody had to draw.",
+  "about": [
+    "A finance lead opens this screen every morning to answer three questions: how much is there, where is it heading, and what is about to leave.",
+    "Look here for a complete small system: color modes, a button and a status with variants, a table row whose text and status each copy can change, and auto layout all the way down."
+  ],
+  "try": "Open the tokens page and change `brand`. The logo, the chart and the main button follow, on the desktop and on the phone.",
+  "cover": "overview.uidx",
+  "pages": {
+    "overview.uidx": "The whole screen. Every row in the table is a copy of one component.",
+    "day.uidx": "The same screen in both modes. Only the frame around it is different.",
+    "mobile.uidx": "The two jobs people do away from their desk.",
+    "payment.uidx": "One row. Its words are properties, and its status is a slot.",
+    "status.uidx": "Paid, due and late.",
+    "button.uidx": "Main, quiet and plain.",
+    "tokens.uidx": "Raw colors in `palette`, and the names the screens use in `theme`, each with a dark and a light value."
+  }
+}

@@ -4,112 +4,15 @@ id: home
 
 ## Core Intent
 
-The top of the front page, by day and by night. A reader should know what uidx
+The top of the front page, dark and light. A reader should know what uidx
 is, and how to try it, before they scroll.
 
 ## Visual Contract
 
 <Page>
   <Frame
-    name="light"
-    x={80}
-    y={80}
-    modes={{ theme: 'light' }}
-    width={880}
-    layoutMode="VERTICAL"
-    primaryAxisSizingMode="AUTO"
-    itemSpacing={56}
-    paddingLeft={56}
-    paddingRight={56}
-    paddingTop={48}
-    paddingBottom={48}
-    fills={[{ type: 'SOLID', color: '{theme#background}' }]}
-  >
-    <Frame
-      name="intro"
-      width={768}
-      layoutMode="VERTICAL"
-      primaryAxisSizingMode="AUTO"
-      itemSpacing="{space#lg}"
-      fills={[]}
-    >
-      <Text
-        name="headline"
-        characters="Design in your repo."
-        textAutoResize="WIDTH_AND_HEIGHT"
-        fontSize={68}
-        fontWeight="BOLD"
-        fills={[{ type: 'SOLID', color: '{theme#text}' }]}
-        letterSpacing={-2}
-      />
-      <Text
-        name="lede"
-        characters="uidx is a design canvas that saves to text files next to your code. Edit the drawing or edit the file, and the other follows."
-        width={600}
-        textAutoResize="HEIGHT"
-        fontSize={20}
-        lineHeight={31}
-        fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
-      />
-      <Frame
-        name="actions"
-        layoutMode="HORIZONTAL"
-        primaryAxisSizingMode="AUTO"
-        counterAxisSizingMode="AUTO"
-        itemSpacing={12}
-        counterAxisAlignItems="CENTER"
-        fills={[]}
-      >
-        <Instance
-          name="install"
-          component="Button"
-        />
-        <Instance
-          name="try"
-          component="Button"
-          props={{ kind: 'plain', label: 'Try it in your browser' }}
-        />
-      </Frame>
-      <Instance
-        name="command"
-        component="Command"
-      />
-    </Frame>
-    <Frame
-      name="lessons"
-      width={768}
-      layoutMode="VERTICAL"
-      primaryAxisSizingMode="AUTO"
-      itemSpacing="{space#sm}"
-      fills={[]}
-    >
-      <Text
-        name="heading"
-        characters="Learn it step by step"
-        textAutoResize="WIDTH_AND_HEIGHT"
-        fontSize={30}
-        fontWeight="BOLD"
-        fills={[{ type: 'SOLID', color: '{theme#text}' }]}
-      />
-      <Instance
-        name="lesson-1"
-        component="Lesson"
-      />
-      <Instance
-        name="lesson-2"
-        component="Lesson"
-        props={{ number: '2', title: 'Draw with frames and shapes' }}
-      />
-      <Instance
-        name="lesson-3"
-        component="Lesson"
-        props={{ number: '3', title: 'Turn your colors into tokens' }}
-      />
-    </Frame>
-  </Frame>
-  <Frame
     name="dark"
-    x={1000}
+    x={80}
     y={80}
     modes={{ theme: 'dark' }}
     width={880}
@@ -132,16 +35,16 @@ is, and how to try it, before they scroll.
     >
       <Text
         name="headline"
-        characters="Design in your repo."
+        characters="Design where your product lives"
         textAutoResize="WIDTH_AND_HEIGHT"
-        fontSize={68}
-        fontWeight="BOLD"
+        fontSize={48}
+        fontWeight="MEDIUM"
         fills={[{ type: 'SOLID', color: '{theme#text}' }]}
-        letterSpacing={-2}
+        letterSpacing={-1.8}
       />
       <Text
         name="lede"
-        characters="uidx is a design canvas that saves to text files next to your code. Edit the drawing or edit the file, and the other follows."
+        characters="uidx is a free, open source design canvas. Draw with frames, components and named colors, and keep the work in the same place as the product."
         width={600}
         textAutoResize="HEIGHT"
         fontSize={20}
@@ -185,7 +88,104 @@ is, and how to try it, before they scroll.
         characters="Learn it step by step"
         textAutoResize="WIDTH_AND_HEIGHT"
         fontSize={30}
-        fontWeight="BOLD"
+        fontWeight="MEDIUM"
+        fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+      />
+      <Instance
+        name="lesson-1"
+        component="Lesson"
+      />
+      <Instance
+        name="lesson-2"
+        component="Lesson"
+        props={{ number: '2', title: 'Draw with frames and shapes' }}
+      />
+      <Instance
+        name="lesson-3"
+        component="Lesson"
+        props={{ number: '3', title: 'Turn your colors into tokens' }}
+      />
+    </Frame>
+  </Frame>
+  <Frame
+    name="light"
+    x={1000}
+    y={80}
+    modes={{ theme: 'light' }}
+    width={880}
+    layoutMode="VERTICAL"
+    primaryAxisSizingMode="AUTO"
+    itemSpacing={56}
+    paddingLeft={56}
+    paddingRight={56}
+    paddingTop={48}
+    paddingBottom={48}
+    fills={[{ type: 'SOLID', color: '{theme#background}' }]}
+  >
+    <Frame
+      name="intro"
+      width={768}
+      layoutMode="VERTICAL"
+      primaryAxisSizingMode="AUTO"
+      itemSpacing="{space#lg}"
+      fills={[]}
+    >
+      <Text
+        name="headline"
+        characters="Design where your product lives"
+        textAutoResize="WIDTH_AND_HEIGHT"
+        fontSize={48}
+        fontWeight="MEDIUM"
+        fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+        letterSpacing={-1.8}
+      />
+      <Text
+        name="lede"
+        characters="uidx is a free, open source design canvas. Draw with frames, components and named colors, and keep the work in the same place as the product."
+        width={600}
+        textAutoResize="HEIGHT"
+        fontSize={20}
+        lineHeight={31}
+        fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+      />
+      <Frame
+        name="actions"
+        layoutMode="HORIZONTAL"
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        itemSpacing={12}
+        counterAxisAlignItems="CENTER"
+        fills={[]}
+      >
+        <Instance
+          name="install"
+          component="Button"
+        />
+        <Instance
+          name="try"
+          component="Button"
+          props={{ kind: 'plain', label: 'Try it in your browser' }}
+        />
+      </Frame>
+      <Instance
+        name="command"
+        component="Command"
+      />
+    </Frame>
+    <Frame
+      name="lessons"
+      width={768}
+      layoutMode="VERTICAL"
+      primaryAxisSizingMode="AUTO"
+      itemSpacing="{space#sm}"
+      fills={[]}
+    >
+      <Text
+        name="heading"
+        characters="Learn it step by step"
+        textAutoResize="WIDTH_AND_HEIGHT"
+        fontSize={30}
+        fontWeight="MEDIUM"
         fills={[{ type: 'SOLID', color: '{theme#text}' }]}
       />
       <Instance
