@@ -6,6 +6,8 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+## 0.1.9 — 2026-12-28
+
 - Dragging a layer on a large page no longer redraws the whole page on every
   frame. Only the layers the drag touches are drawn again; everything else is
   reused from a cached drawing. On an 8,000-layer page, reordering a card's
