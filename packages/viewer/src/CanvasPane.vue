@@ -98,6 +98,8 @@ const props = defineProps<{
   /** The creation tool the toolbar has armed, if any (D1). */
   tool?: string | null
   writable?: boolean
+  /** True while the shell shows another view and keeps this canvas behind it (`App.vue`). */
+  stowed?: boolean
   /**
    * The component an `<Instance>` would be placed from, if the toolbar has one
    * armed (story F11).
@@ -395,6 +397,7 @@ const controls = useCanvasControls(canvasEl, editorWithPlacement, {
     vectorInfo.value = info
     emit('vectorInfo', info)
   },
+  active: () => !props.stowed,
   writable: () => props.writable !== false,
   onResize: resizeNode,
   onMove: moveNode,
@@ -1321,6 +1324,17 @@ watch(
   },
 )
 
+// Leaving for another view ends whatever was half done here. The canvas used to
+// be destroyed at this point, so nothing could be waiting on the way back.
+watch(
+  () => props.stowed,
+  (stowed) => {
+    if (!stowed) return
+    controls.cancelPen()
+    controls.cancelVertexEdit()
+  },
+)
+
 /**
  * Set for the duration of one panel write, so the change it emits can say it
  * was authored — and for which node. One edit reflows the parent and the
@@ -2005,7 +2019,7 @@ onUnmounted(() => unwatchGraph?.())
     <div v-else class="viewport-tools" role="group" aria-label="Canvas view">
       <details
         class="canvas-help"
-        @keydown.esc="($event.currentTarget as HTMLDetailsElement).open = false"
+        @keydown.esc.prevent="($event.currentTarget as HTMLDetailsElement).open = false"
       >
         <summary title="Canvas shortcuts" aria-label="Canvas shortcuts">?</summary>
         <div class="help-popover">

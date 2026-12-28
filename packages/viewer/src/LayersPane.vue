@@ -12,7 +12,7 @@ import {
   type DropInstruction,
 } from './layer-moves'
 import { ancestorsOf, layerRows, visibleRows, type LayerRow } from './layer-rows'
-import { ROW_HEIGHT, rowWindow, scrollTopFor } from './layer-window'
+import { ROW_HEIGHT, WHOLE_LIST, rowWindow, scrollTopFor } from './layer-window'
 
 const props = defineProps<{
   doc: UidxDocument | null
@@ -100,7 +100,11 @@ const rows = computed(() => visibleRows(all.value, expanded.value))
 const scrollEl = ref<HTMLElement | null>(null)
 const scrollTop = ref(0)
 const viewportHeight = ref(0)
-const window_ = computed(() => rowWindow(rows.value.length, scrollTop.value, viewportHeight.value))
+const window_ = computed(() =>
+  rows.value.length <= WHOLE_LIST
+    ? { start: 0, end: rows.value.length }
+    : rowWindow(rows.value.length, scrollTop.value, viewportHeight.value),
+)
 const rendered = computed(() => rows.value.slice(window_.value.start, window_.value.end))
 const spacerStyle = computed(() => ({ height: `${rows.value.length * ROW_HEIGHT}px` }))
 const windowStyle = computed(() => ({

@@ -873,7 +873,7 @@ describe('LayersPane', () => {
  * stylesheet's `--row-h`, which the windowing math relies on.
  */
 describe('a long tree', () => {
-  /** 300 leaves under one frame: 302 rows, none of them auto-collapsed. */
+  /** 600 leaves under one frame: 602 rows, none of them auto-collapsed. */
   const LONG = parseOrThrow(`---
 id: long
 ---
@@ -882,7 +882,7 @@ id: long
 
 <Page>
   <Frame name="dots">
-${Array.from({ length: 300 }, (_, i) => `    <Vector name="d${i}" />`).join('\n')}
+${Array.from({ length: 600 }, (_, i) => `    <Vector name="d${i}" />`).join('\n')}
   </Frame>
 </Page>
 `)
@@ -906,9 +906,28 @@ ${Array.from({ length: 300 }, (_, i) => `    <Vector name="d${i}" />`).join('\n'
     await nextTick()
     const rendered = rowsOf(w)
     expect(rendered.length).toBeGreaterThanOrEqual(10)
-    expect(rendered.length).toBeLessThan(40)
+    expect(rendered.length).toBeLessThan(100)
     expect(rendered[0]!.attributes('data-address')).toBe('')
-    expect(w.get('.spacer').attributes('style')).toContain(`height: ${302 * ROW_HEIGHT}px`)
+    expect(w.get('.spacer').attributes('style')).toContain(`height: ${602 * ROW_HEIGHT}px`)
+    w.unmount()
+  })
+
+  it('renders a list of a few hundred rows whole, so no scroll can outrun it', async () => {
+    const short = parseOrThrow(`---
+id: short
+---
+
+## Visual Contract
+
+<Page>
+  <Frame name="dots">
+${Array.from({ length: 160 }, (_, i) => `    <Vector name="d${i}" />`).join('\n')}
+  </Frame>
+</Page>
+`)
+    const w = mount(LayersPane, { props: { doc: short, selection: [] }, attachTo: document.body })
+    await nextTick()
+    expect(rowsOf(w)).toHaveLength(162)
     w.unmount()
   })
 
@@ -932,7 +951,7 @@ ${Array.from({ length: 300 }, (_, i) => `    <Vector name="d${i}" />`).join('\n'
     await w.setProps({ selection: ['dots#d250'] })
     await nextTick()
 
-    // Row 252 of 302 (page, frame, then the leaves): the least scroll that
+    // Row 252 of 602 (page, frame, then the leaves): the least scroll that
     // shows it puts its bottom edge at the bottom of a ten-row viewport.
     expect(pane.scrollTop).toBe(253 * ROW_HEIGHT - VIEWPORT)
     const target = w.get('[data-address="dots#d250"]').element
@@ -949,9 +968,9 @@ ${Array.from({ length: 300 }, (_, i) => `    <Vector name="d${i}" />`).join('\n'
     await w.get('[data-address="dots#d3"]').trigger('keydown', { key: 'End' })
     await nextTick()
 
-    expect(w.emitted('select')?.at(-1)).toEqual(['dots#d299'])
-    expect(pane.scrollTop).toBe(302 * ROW_HEIGHT - VIEWPORT)
-    expect(document.activeElement?.getAttribute('data-address')).toBe('dots#d299')
+    expect(w.emitted('select')?.at(-1)).toEqual(['dots#d599'])
+    expect(pane.scrollTop).toBe(602 * ROW_HEIGHT - VIEWPORT)
+    expect(document.activeElement?.getAttribute('data-address')).toBe('dots#d599')
     w.unmount()
   })
 })

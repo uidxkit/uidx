@@ -100,6 +100,7 @@ const previewOf = (value: JsonValue): string =>
 /** Escape clears a live query first, then closes — Figma's order. */
 function onKey(event: KeyboardEvent): void {
   if (event.key !== 'Escape') return
+  event.preventDefault()
   if (query.value) query.value = ''
   else emit('close')
 }
