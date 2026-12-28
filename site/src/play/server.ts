@@ -277,7 +277,7 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise
   }
   if (url.pathname.startsWith('/__uidx/')) return json(404, { error: 'Not found.' })
   // The viewer expects to live at the root of its own server.
-  const face = /^\/(?:fonts\/)?(Inter-\w+\.ttf)$/.exec(url.pathname)
+  const face = /^\/(?:fonts\/)?([\w-]+\.ttf)$/.exec(url.pathname)
   if (face) return nativeFetch(new URL(`fonts/${face[1]}`, BASE), init)
   if (url.pathname === '/canvaskit.wasm') {
     return nativeFetch(new URL(url.pathname.slice(1), BASE), init)

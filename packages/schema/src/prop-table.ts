@@ -1,8 +1,8 @@
 import { parseSVGPath } from '@open-pencil/scene-graph/parse-path'
-import { vectorNetworkToSVGPaths } from '@open-pencil/core'
+import { vectorNetworkToSVGPaths } from '@open-pencil/scene-graph/vector-network'
 import type { JsonValue } from '@uidx/format'
 import type { SceneNode, Stroke, WindingRule, VectorNetwork } from '@open-pencil/scene-graph'
-import { strokeEndpointValue } from './stroke-endpoints.js'
+import { sceneCap, strokeEndpointValue, uidxCap } from './stroke-endpoints.js'
 
 /**
  * The authoritative prop mapping (spec §10). Every difference between the UIDX
@@ -11,7 +11,7 @@ import { strokeEndpointValue } from './stroke-endpoints.js'
  *
  * `SceneNode` turned out to be flat and close to Figma's naming, so most props
  * are identity mappings and the table stays small. The deltas below were
- * verified against `@open-pencil/scene-graph@0.14.0` during the Phase 0 spike.
+ * verified against `@open-pencil/scene-graph@0.19.0`.
  */
 export interface PropMapping {
   /** Attribute name as written in `.uidx`. */
@@ -58,7 +58,6 @@ export const IDENTITY_PROPS = [
   'bottomLeftRadius',
   'cornerSmoothing',
   // strokes
-  'strokeCap',
   'strokeJoin',
   'strokeMiterLimit',
   'dashPattern',
@@ -84,10 +83,6 @@ export const IDENTITY_PROPS = [
   'fontSize',
   'fontFamily',
   'italic',
-  // Without this a TEXT node keeps a fixed 100x100 box whatever its glyphs are,
-  // because SceneNode.textAutoResize defaults to 'NONE'. Auto-width text is
-  // 'WIDTH_AND_HEIGHT'.
-  'textAutoResize',
   'textDirection',
   'textAlignHorizontal',
   'textAlignVertical',
@@ -95,8 +90,6 @@ export const IDENTITY_PROPS = [
   'textDecoration',
   'textTruncation',
   'maxLines',
-  'letterSpacing',
-  'lineHeight',
   // ellipse sweep
   'arcData',
 ] as const
@@ -128,6 +121,23 @@ const rename = (uidx: string, scene: keyof SceneNode): PropMapping => ({
   fromScene: (node) => node[scene] as JsonValue | undefined,
 })
 
+const pixelLength = (prop: 'lineHeight' | 'letterSpacing'): PropMapping => ({
+  uidx: prop,
+  sceneFields: [prop],
+  toScene: (value) =>
+    ({
+      [prop]: typeof value === 'number' ? { value, unit: 'PIXELS' } : value,
+    }) as Partial<SceneNode>,
+  fromScene: (node) => {
+    const length = node[prop]
+    if (!length) return length
+    // Nothing in uidx writes a percentage, but a line height in percent is of
+    // the text's own size and so still has one answer in pixels.
+    if (length.unit === 'PIXELS') return length.value
+    return node.fontSize === undefined ? undefined : (length.value / 100) * node.fontSize
+  },
+})
+
 export const PROP_TABLE: readonly PropMapping[] = [
   // --- renames -----------------------------------------------------------
   rename('primaryAxisAlignItems', 'primaryAxisAlign'),
@@ -146,6 +156,31 @@ export const PROP_TABLE: readonly PropMapping[] = [
   rename('strokeLeftWeight', 'borderLeftWeight'),
 
   // --- value conversions -------------------------------------------------
+  // SceneNode spells both as `{ value, unit }` so it can hold percentages. The
+  // file writes pixels, as every other length in it does.
+  pixelLength('lineHeight'),
+  pixelLength('letterSpacing'),
+  {
+    uidx: 'strokeCap',
+    sceneFields: ['strokeCap'],
+    toScene: (value) => ({ strokeCap: sceneCap(String(value)) }),
+    fromScene: (node) => (node.strokeCap === undefined ? undefined : uidxCap(node.strokeCap)),
+  },
+  {
+    // Without this a TEXT node keeps a fixed 100x100 box whatever its glyphs are,
+    // because SceneNode.textAutoResize defaults to 'NONE'. Auto-width text is
+    // 'WIDTH_AND_HEIGHT'.
+    //
+    // `TRUNCATE` is the old Figma API's one word for a fixed box that ends in an
+    // ellipsis. The scene keeps the two apart.
+    uidx: 'textAutoResize',
+    sceneFields: ['textAutoResize'],
+    toScene: (value) =>
+      value === 'TRUNCATE'
+        ? { textAutoResize: 'NONE', textTruncation: 'ENDING' }
+        : { textAutoResize: value as SceneNode['textAutoResize'] },
+    fromScene: (node) => node.textAutoResize,
+  },
   {
     uidx: 'fontWeight',
     sceneFields: ['fontWeight'],
@@ -236,23 +271,10 @@ export const PROP_TABLE: readonly PropMapping[] = [
       if (!network || network.segments.length === 0) return undefined
       // An open path has no region and so no winding rule to report; NONZERO is
       // what `toScene` assumes on the way back, which keeps the pair symmetric.
-      const paths = vectorNetworkToSVGPaths(network).map((data, index) => ({
+      return vectorNetworkToSVGPaths(network).map((data, index) => ({
         windingRule: network.regions[index]?.windingRule ?? 'NONZERO',
         data,
       }))
-      // The SDK serializer emits only regions when any exist. Preserve the
-      // unfilled strokes too (a closed icon outline with an open detail).
-      if (network.regions.length) {
-        const filled = new Set(network.regions.flatMap((region) => region.loops.flat()))
-        const segments = network.segments.filter((_, index) => !filled.has(index))
-        if (segments.length)
-          paths.push(
-            ...vectorNetworkToSVGPaths({ vertices: network.vertices, segments, regions: [] }).map(
-              (data) => ({ windingRule: 'NONZERO' as const, data }),
-            ),
-          )
-      }
-      return paths
     },
   },
 
@@ -368,11 +390,10 @@ export const DEFAULT_STROKE_ALIGN = 'INSIDE'
  *
  * The two shapes genuinely differ: Figma's `strokes` is `Paint[]` (a `type` and
  * a `color`, no geometry), while `Stroke` folds in `weight`, `align`, `cap`,
- * `join` and `dashPattern` and has no `type` at all. Composing needs sibling
+ * `join` and `dashPattern`. Composing needs sibling
  * attributes, which is why it does not live in a single `PropMapping`.
  *
- * Known limitation: `Stroke` carries only a flat `color`, so gradient and image
- * strokes cannot be represented. Solid strokes only.
+ * Known limitation: gradient and image strokes are not read. Solid strokes only.
  */
 export function composeStrokes(
   paints: JsonValue,
@@ -388,16 +409,17 @@ export function composeStrokes(
   const out: Stroke[] = []
   for (const paint of paints) {
     if (typeof paint !== 'object' || paint === null || Array.isArray(paint)) continue
-    // `type` is deliberately dropped: it is part of the Figma Paint shape and
-    // has no counterpart on Stroke.
+    // Always solid, whatever the paint says: gradient and image strokes are not
+    // part of the format yet, and drawing half of one would be worse than none.
     const { color, opacity, visible } = paint as Record<string, JsonValue>
     out.push({
+      type: 'SOLID',
       color: (color ?? { r: 0, g: 0, b: 0, a: 1 }) as unknown as Stroke['color'],
       weight: opts.weight ?? DEFAULT_STROKE_WEIGHT,
       align: (opts.align ?? DEFAULT_STROKE_ALIGN) as Stroke['align'],
       opacity: typeof opacity === 'number' ? opacity : 1,
       visible: typeof visible === 'boolean' ? visible : true,
-      ...(opts.cap !== undefined ? { cap: opts.cap as Stroke['cap'] } : {}),
+      ...(opts.cap !== undefined ? { cap: sceneCap(String(opts.cap)) } : {}),
       ...(opts.join !== undefined ? { join: opts.join as Stroke['join'] } : {}),
       ...(opts.dashPattern !== undefined
         ? { dashPattern: opts.dashPattern as Stroke['dashPattern'] }

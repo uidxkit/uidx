@@ -1,6 +1,6 @@
-import { SkiaRenderer } from '@open-pencil/core'
+import { SkiaRenderer } from '@open-pencil/core/canvas'
 import { getCanvasKit } from '@open-pencil/core/canvaskit'
-import { renderThumbnail } from '@open-pencil/core/io'
+import { renderThumbnail } from '@open-pencil/core/io/formats/raster'
 import { toSceneGraph, type SceneResult, type TokenIndex, type TokenResolver } from '@uidx/schema'
 import type { JsonValue, UidxDocument, UidxNode } from '@uidx/format'
 
@@ -16,8 +16,7 @@ import { seedFonts } from './fonts'
  * `seedFonts` has already fed the bundled Inter faces — is another, so a second
  * renderer here costs one 1x1 raster surface and no second copy of a 7 MB wasm
  * binary. This is the construction `@open-pencil/core`'s own headless helper
- * performs, minus its `initCanvasKit`, which resolves `canvaskit-wasm/full`
- * through a Node path and would fetch a second, different binary in a browser.
+ * performs.
  *
  * Measured on this repo's own `design/` sheets — 25 pages, the largest 1586
  * scene nodes once instances are expanded: ~100 ms to boot, then a median of
@@ -330,12 +329,16 @@ export function createThumbnailer(options: ThumbnailerOptions = {}): Thumbnailer
     // first draws the first page's content.
     renderer.invalidateAllPictures()
 
-    const restore = await renderer.prepareForExport(scene.graph, scene.rootId, nodeIds)
-    try {
-      return renderThumbnail(ck, renderer, scene.graph, scene.rootId, request.width, request.height)
-    } finally {
-      restore()
-    }
+    await renderer.prepareForExport(scene.graph, scene.rootId, nodeIds)
+    return renderThumbnail(
+      ck,
+      renderer,
+      scene.graph,
+      scene.rootId,
+      request.width,
+      request.height,
+      'letterbox',
+    )
   }
 
   function remember(key: string, url: string | null): string | null {

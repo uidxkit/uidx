@@ -529,8 +529,6 @@ function diffProps(
 
 export interface ApplyResult {
   applied: number
-  /** Scene ids whose subtree or ancestors were laid out again — what a renderer should re-record. */
-  touched: string[]
   /** Texts laid out here that could only be estimated — see `SceneResult.unmeasuredText`. */
   unmeasuredText: number
 }
@@ -658,7 +656,7 @@ export function applyChanges(
         // A sibling arriving or leaving shifts the index of every node after
         // it, and the graph has already done that shift.
         if (from === to && graph.getNode(to)?.childIds[change.index] === id) break
-        graph.reorderChild(id, to, change.index)
+        graph.insertChildAt(id, to, change.index)
         if (from !== to) touched.push(id)
         if (from) reordered.add(from)
         break
@@ -679,12 +677,7 @@ export function applyChanges(
   const unique = [...new Set(touched)]
   let unmeasuredText = 0
   for (const id of unique) unmeasuredText += layOutAround(graph, id, rootId, pins)
-  // Laid out or not, a parent whose children changed has to be drawn again.
-  return {
-    applied: changes.length,
-    touched: [...new Set([...unique, ...reordered])],
-    unmeasuredText,
-  }
+  return { applied: changes.length, unmeasuredText }
 }
 
 /** Addresses are scene ids, except the root `<Page>`, which is the graph's page. */
@@ -709,7 +702,7 @@ function insertSubtree(
       ? { ...options, resolveAlias: resolverFor(options.resolveAlias, options.tokens, tuple) }
       : options
   buildSubtree(scene, node, parentId, options, scope, tuple)
-  scene.graph.reorderChild(node.address, parentId, index)
+  scene.graph.insertChildAt(node.address, parentId, index)
 }
 
 function deepEqual(a: unknown, b: unknown): boolean {

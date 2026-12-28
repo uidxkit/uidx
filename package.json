@@ -44,13 +44,11 @@
   },
   "pnpm": {
     "patchedDependencies": {
-      "@open-pencil/core": "patches/@open-pencil__core.patch",
-      "@open-pencil/scene-graph@0.14.0": "patches/@open-pencil__scene-graph@0.14.0.patch",
-      "image-size@1.2.1": "patches/image-size@1.2.1.patch"
+      "image-size@1.2.1": "patches/image-size@1.2.1.patch",
+      "@open-pencil/core@0.19.0": "patches/@open-pencil__core@0.19.0.patch"
     },
     "overrides": {
       "@xmldom/xmldom": "0.9.12",
-      "expr-eval": "npm:expr-eval-fork@3.0.3",
       "vite": "8.4.2",
       "esbuild": "0.28.1",
       "js-yaml": "4.3.2",

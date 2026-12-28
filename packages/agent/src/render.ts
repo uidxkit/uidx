@@ -2,8 +2,8 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 
-import { fontManager } from '@open-pencil/core'
-import { headlessRenderNodes, initCanvasKit } from '@open-pencil/core/io'
+import { fontManager } from '@open-pencil/core/text'
+import { headlessRenderNodes } from '@open-pencil/core/io/formats/raster'
 import { resolve, type UidxDocument, type UidxNode } from '@uidx/format'
 import { buildTokenIndex, resolveTokenValues, toSceneGraph, TokenResolver } from '@uidx/schema'
 
@@ -24,12 +24,18 @@ export interface RenderRequest {
   scale?: number
 }
 
-const FACES: Record<string, string> = {
-  Regular: 'Regular',
-  Medium: 'Medium',
-  SemiBold: 'Semi Bold',
-  Bold: 'Bold',
-}
+/** The names a text's weight is looked up under; all are drawn from Inter's variable file. */
+const STYLES = [
+  'Thin',
+  'ExtraLight',
+  'Light',
+  'Regular',
+  'Medium',
+  'SemiBold',
+  'Bold',
+  'ExtraBold',
+  'Black',
+]
 
 /**
  * Feeds the bundled Inter faces to the SDK's font manager, from the package
@@ -57,23 +63,11 @@ function seedFonts(): Promise<void> {
     )
     const require = createRequire(import.meta.url)
     const assets = join(dirname(require.resolve('@open-pencil/core/package.json')), 'assets')
-    for (const [file, style] of Object.entries(FACES)) {
-      const bytes = await readFile(join(assets, `Inter-${file}.ttf`))
-      fontManager.markLoaded(
-        'Inter',
-        style,
-        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-      )
-    }
+    const file = await readFile(join(assets, 'InterVariable.ttf'))
+    const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)
+    for (const style of STYLES) await fontManager.markLoaded('Inter', style, bytes)
   })()
   return fonts
-}
-
-/** Booting CanvasKit costs ~100 ms and a 7 MB wasm binary, so it happens once. */
-let canvasKit: ReturnType<typeof initCanvasKit> | null = null
-function bootRenderer(): ReturnType<typeof initCanvasKit> {
-  canvasKit ??= initCanvasKit()
-  return canvasKit
 }
 
 /** Component name to its definition, across every page — an `<Instance>` is a reference. */
@@ -145,7 +139,6 @@ export async function renderToPng(request: RenderRequest): Promise<Uint8Array> {
   }
 
   await seedFonts()
-  await bootRenderer()
 
   const pageId = scene.graph.getPages()[0]?.id
   if (!pageId) throw new RenderError('the scene graph has no page to draw')
@@ -177,5 +170,4 @@ export async function renderToPng(request: RenderRequest): Promise<Uint8Array> {
 /** Test seam: the module-level caches would otherwise leak between cases. */
 export function resetRenderer(): void {
   fonts = null
-  canvasKit = null
 }

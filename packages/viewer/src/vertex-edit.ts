@@ -524,7 +524,8 @@ export interface VertexOverlay {
   segments: { start: number; end: number; tangentStart: Vec; tangentEnd: Vec }[]
   regions: { windingRule: string; loops: number[][] }[]
   selectedVertexIndices: Set<number>
-  selectedHandles: Set<string>
+  /** Handles by the SDK's number for them; always empty, as this selects points only. */
+  selectedHandles: Set<number>
 }
 
 /** Where a `{subpath, index}` lands in the flat vertex list `networkOf` builds. */
@@ -577,6 +578,6 @@ export function overlay(
     segments: [...network.segments],
     regions: [...(network.regions ?? [])],
     selectedVertexIndices: new Set(selected ? [flatIndexOf(subpaths, selected)] : []),
-    selectedHandles: new Set<string>(),
+    selectedHandles: new Set<number>(),
   }
 }

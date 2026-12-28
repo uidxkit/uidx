@@ -117,12 +117,19 @@ try {
       'schema and agent use the same patched drawing runtime',
     )
     const sourceRequire = createRequire(join(root, 'packages/schema/package.json'))
-    for (const specifier of ['@open-pencil/core/vector', '@open-pencil/scene-graph/types']) {
-      assert.equal(
-        await readFile(schemaRequire.resolve(specifier), 'utf8'),
-        await readFile(sourceRequire.resolve(specifier), 'utf8'),
-        `${specifier} retains the workspace patches in the installed package`,
+    // The files `patches/@open-pencil__core@*.patch` changes.
+    for (const file of [
+      'dist/canvas/labels/style.js',
+      'dist/canvas/renderer/tiles/controller.js',
+      'dist/io/formats/svg/shape/elements.js',
+    ]) {
+      const [installed, source] = await Promise.all(
+        [schemaRequire, sourceRequire].map((from) =>
+          readFile(join(dirname(from.resolve('@open-pencil/core/package.json')), file), 'utf8'),
+        ),
       )
+      assert.match(source, /Patched \(uidx\)/)
+      assert.equal(installed, source, `${file} keeps the workspace patch when installed`)
     }
   }
   for (const name of ['server', 'viewer']) {
@@ -164,7 +171,7 @@ try {
   assert.equal((await fetch(`${url}${script}`)).status, 200)
   const wasm = await (await fetch(`${url}/canvaskit.wasm`)).arrayBuffer()
   assert.deepEqual([...new Uint8Array(wasm).slice(0, 4)], [0, 97, 115, 109])
-  assert.equal((await fetch(`${url}/fonts/Inter-Regular.ttf`)).status, 200)
+  assert.equal((await fetch(`${url}/fonts/InterVariable.ttf`)).status, 200)
   if (!linked) {
     const notices = await (await fetch(`${url}/third-party-notices.txt`)).text()
     assert.match(notices, /SIL OPEN FONT LICENSE/)

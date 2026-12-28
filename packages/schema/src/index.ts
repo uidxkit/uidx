@@ -111,5 +111,7 @@ export {
   isStrokeEndpointProp,
   withStrokeEndpoints,
   strokeEndpointValue,
+  vectorEndpoints,
   type StrokeEndpointProp,
+  type VectorEndpoint,
 } from './stroke-endpoints.js'

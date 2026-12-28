@@ -51,7 +51,7 @@
     "@ai-sdk/openai-compatible": "^3.0.48",
     "@hono/node-server": "^2.1.1",
     "@modelcontextprotocol/sdk": "^1.32.0",
-    "@open-pencil/core": "0.14.0",
+    "@open-pencil/core": "0.19.0",
     "@uidx/format": "workspace:*",
     "@uidx/schema": "workspace:^",
     "ai": "^7.1.3",

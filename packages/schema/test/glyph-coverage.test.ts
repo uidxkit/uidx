@@ -14,7 +14,7 @@ import { EMPTY_COVERAGE, mergeCoverage, readGlyphCoverage } from '../src/glyph-c
 // The faces live where the viewer's postinstall puts them; this module moved
 // to schema (so the agent can share it) but the bytes it answers for did not.
 const face = (name: string): string =>
-  resolve(process.cwd(), '..', 'viewer', 'public/fonts', `Inter-${name}.ttf`)
+  resolve(process.cwd(), '..', 'viewer', 'public/fonts', `${name}.ttf`)
 
 async function coverageOf(name: string) {
   const bytes = await readFile(face(name))
@@ -24,32 +24,32 @@ async function coverageOf(name: string) {
 
 describe('glyph coverage', () => {
   it('reads the bundled Inter cmap', async () => {
-    const inter = await coverageOf('Regular')
+    const inter = await coverageOf('InterVariable')
     expect(inter).not.toBeNull()
     // A Latin text face carries at least the basic multilingual essentials.
     expect(inter!.size).toBeGreaterThan(200)
   })
 
   it('covers the characters a design file actually uses', async () => {
-    const inter = (await coverageOf('Regular'))!
+    const inter = (await coverageOf('InterVariable'))!
     expect(inter.missing('Click Me')).toEqual([])
     expect(inter.missing('Save & Continue — 100%')).toEqual([])
   })
 
   it('reports what Inter cannot draw', async () => {
-    const inter = (await coverageOf('Regular'))!
+    const inter = (await coverageOf('InterVariable'))!
     // The failure this whole module exists for: a label the renderer answers
     // with a blank box and no explanation.
     expect(inter.missing('日本語')).toEqual(['日', '本', '語'])
   })
 
   it('reports each missing character once, in order', async () => {
-    const inter = (await coverageOf('Regular'))!
+    const inter = (await coverageOf('InterVariable'))!
     expect(inter.missing('語語語')).toEqual(['語'])
   })
 
   it('counts an astral character as one character, not two surrogates', async () => {
-    const inter = (await coverageOf('Regular'))!
+    const inter = (await coverageOf('InterVariable'))!
     const missing = inter.missing('ok 🎉')
     // Whatever the verdict, it must never be a pair of lone surrogates naming a
     // character nobody typed.
@@ -58,14 +58,14 @@ describe('glyph coverage', () => {
   })
 
   it('ignores control characters', async () => {
-    const inter = (await coverageOf('Regular'))!
+    const inter = (await coverageOf('InterVariable'))!
     expect(inter.missing('two\nlines\tapart')).toEqual([])
   })
 
   it('merges faces, since the family covers what any face covers', async () => {
-    const regular = (await coverageOf('Regular'))!
-    const bold = (await coverageOf('Bold'))!
-    const merged = mergeCoverage([regular, bold])
+    const regular = (await coverageOf('InterVariable'))!
+    const italic = (await coverageOf('InterVariable-Italic'))!
+    const merged = mergeCoverage([regular, italic])
     expect(merged.missing('Click Me')).toEqual([])
     expect(merged.covers('A'.codePointAt(0)!)).toBe(true)
   })

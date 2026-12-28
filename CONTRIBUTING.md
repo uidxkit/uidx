@@ -43,11 +43,11 @@ node scripts/smoke-install.mjs --ignore-scripts
 pnpm test:linked
 ```
 
-Before bumping `canvaskit-wasm` in `packages/viewer`, check the range
-`@open-pencil/core` currently declares for it (`npm view @open-pencil/core
-dependencies`). A version outside that range can leave the canvas blank with
-no test failure, because nothing in the suite exercises real CanvasKit/WebGL
-initialization — the API mismatch only shows up when you open the viewer.
+Bump the `@open-pencil/*` packages together: core, scene graph, Vue integration
+and CanvasKit are released as one, and a mix can leave the canvas blank. Unit
+tests do not draw with WebGL, so open the viewer after a bump, and compare a page
+or two with the previous version. `patches/@open-pencil__core@*.patch` holds the
+few changes uidx makes to the engine; each one says why it is there.
 
 Integration tests start temporary localhost servers. Package installation tests
 need npm registry access and remove their temporary projects when finished.

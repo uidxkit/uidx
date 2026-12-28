@@ -189,6 +189,27 @@ describe('the attribute fast path (no parse at all)', () => {
       { op: 'add', address: 'doc#section', prop: 'opacity', value: 0.9 },
     ])
   })
+  it('a move and a resize, where a node had the attribute and where it did not', () => {
+    agrees(PAGE, [
+      { op: 'set', address: 'doc#section/cover', prop: 'width', value: 1234 },
+      { op: 'set', address: 'doc#section/cover', prop: 'height', value: 5.5 },
+      { op: 'add', address: 'doc#section/cover', prop: 'x', value: -7 },
+      { op: 'add', address: 'doc#section/cover', prop: 'y', value: 21 },
+      { op: 'remove', address: 'doc#section/rule', prop: 'width' },
+    ])
+  })
+
+  it('leaves a pinned node its checks when an offset comes or goes', () => {
+    const pinned = PAGE.replace(
+      'width={10} height={10}',
+      "constraints={{ horizontal: 'MAX' }} right={4} width={10} height={10}",
+    )
+    agrees(pinned, [{ op: 'set', address: 'doc#section/cover', prop: 'width', value: 12 }])
+    const patches: UidxPatch[] = [{ op: 'add', address: 'doc#section/cover', prop: 'x', value: 3 }]
+    expect(() => applyPatches(pinned, patches)).toThrow(PatchError)
+    expect(() => applyPatchesIncremental(parseOrThrow(pinned), patches)).toThrow(PatchError)
+  })
+
   it('a multi-line tag keeps its later attributes in place', () => {
     const MULTI = PAGE.replace(
       '<Rectangle name="cover" width={10} height={10} visible={true} />',

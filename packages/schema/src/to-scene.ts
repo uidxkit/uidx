@@ -373,10 +373,10 @@ export function layOutEntity(graph: SceneGraph, entityId: string, pins: PinMap):
 /**
  * Runs one layout pass, answering how many texts it could only estimate.
  *
- * Yoga measures flow text itself. Observe its actual requests, including
+ * Taffy measures flow text itself. Observe its actual requests, including
  * wrapping constraints, so those estimates count without measuring twice.
  *
- * Yoga also asks about the same text with the same constraint many times in one
+ * Taffy also asks about the same text with the same constraint many times in one
  * pass, about eight times per text on the site's Meridian dashboard, and every
  * answer shapes a paragraph. Nothing a text's metrics depend on changes during
  * one pass except its box, so answers are kept for the pass, keyed by the
@@ -446,8 +446,12 @@ function layOutPath(
     entityId = parent.id
     const before = { width: parent.width, height: parent.height }
     if (parent.layoutMode !== 'NONE') computeLayout(graph, parent.id)
-    const settled = parent.width === before.width && parent.height === before.height
-    parent = parent.parentId ? graph.getNode(parent.parentId) : undefined
+    const around = parent.parentId ? graph.getNode(parent.parentId) : undefined
+    const settled =
+      parent.width === before.width &&
+      parent.height === before.height &&
+      !sizedTogether(parent, around)
+    parent = around
     if (settled && parent && parent.id !== rootId) {
       // Nothing above moved, but pins are scoped per entity, so keep walking
       // the addresses to name it without laying anything else out.
@@ -461,12 +465,29 @@ function layOutPath(
   resolvePins(graph, entityId, pins)
 }
 
+/**
+ * Whether a frame and the one around it settle their size between them.
+ *
+ * A child stretched or grown by its parent keeps the size the parent gave it
+ * when it is laid out on its own, so its size standing still says nothing about
+ * whether its contents changed. A parent that hugs takes its size from those
+ * contents, and has to be asked.
+ */
+function sizedTogether(node: SceneNode, parent: SceneNode | undefined): boolean {
+  if (!parent || parent.layoutMode === 'NONE') return false
+  const given =
+    node.layoutAlignSelf === 'STRETCH' ||
+    node.layoutGrow > 0 ||
+    (node.layoutAlignSelf === 'AUTO' && parent.counterAxisAlign === 'STRETCH')
+  return given && (parent.primaryAxisSizing === 'HUG' || parent.counterAxisSizing === 'HUG')
+}
+
 /* ------------------------------------- text nobody lays out (the 100x100 bug) */
 
 /**
  * Sizes the auto-sized text that the layout engine will never reach.
  *
- * Yoga is the only thing in the SDK that measures a `<Text>`, and it only ever
+ * Taffy is the only thing in the SDK that measures a `<Text>`, and it only ever
  * sees the children of a frame it is laying out: `computeLayoutsBottomUp` skips
  * any node whose `layoutMode` is `NONE`, and `configureAbsoluteChild` — the
  * branch an `ABSOLUTE` child takes even inside an auto-layout parent — sets the
@@ -506,7 +527,7 @@ function measureFreeText(
         if (!measuredByParent) {
           if (!measureText(graph, node)) unmeasured.add(node.id)
         } else if (!getTextMeasurer() && node.textAutoResize !== 'NONE') {
-          // Headless/early builds have no measurer for Yoga to call at all.
+          // Headless/early builds have no measurer for Taffy to call at all.
           unmeasured.add(node.id)
         }
         return
@@ -1178,7 +1199,7 @@ function componentSizing(node: UidxNode): Partial<SceneNode> {
  * box wraps at the width and grows downward (`HEIGHT`).
  *
  * This is also what keeps D4 honest. `isDerivedSize` asks the *scene node*
- * whether a dimension is computed, and Yoga re-announces every flowed child's
+ * whether a dimension is computed, and Taffy re-announces every flowed child's
  * full rect on every pass — so a text left at `NONE` reads as authored-size,
  * and the first re-layout outside a gesture writes the engine's 100x100 into
  * a file that never mentioned either number (the geometry echo, observed live
@@ -1190,6 +1211,16 @@ function textSizing(node: UidxNode): Partial<SceneNode> {
   if (node.attrs.textAutoResize || node.attrs.height) return {}
   return { textAutoResize: node.attrs.width ? 'HEIGHT' : 'WIDTH_AND_HEIGHT' }
 }
+
+/**
+ * Large text keeps the letters small text has.
+ *
+ * By default the engine follows a font's optical size, and Inter has one: a
+ * heading would be set in the narrower display cut, so text that filled its box
+ * no longer would. The file has no word for this, and what it says must keep
+ * looking the way it was drawn.
+ */
+const TEXT_CUT: Partial<SceneNode> = { opticalSizeFromFontSize: false }
 
 /**
  * The complete scene-node property set a UIDX node maps to.
@@ -1230,7 +1261,7 @@ export function scenePropsFor(
   return {
     ...(node.element === 'Component' ? componentSizing(node) : {}),
     ...(hasVariants(node) ? variantDefinitions(node) : {}),
-    ...(node.element === 'Text' ? textSizing(node) : {}),
+    ...(node.element === 'Text' ? { ...textSizing(node), ...TEXT_CUT } : {}),
     name: node.name,
     ...overridesFor(node, warnings, resolveAlias, resolveAsset, rootFontSize),
   }

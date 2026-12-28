@@ -1,4 +1,4 @@
-import { parseColor } from '@open-pencil/core'
+import { parseColor } from '@open-pencil/scene-graph/color'
 import type { JsonValue, UidxNodeSpec } from '@uidx/format'
 import svgpath from 'svgpath'
 

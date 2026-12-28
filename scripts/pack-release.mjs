@@ -93,6 +93,11 @@ try {
     for (const [name, range] of Object.entries(rootManifest.pnpm.overrides)) {
       if (item.dependencies?.[name]) item.dependencies[name] = range
     }
+    // OpenPencil releases its packages together and asks for its own with a
+    // caret; the bundled core is patched and tested against these exact ones.
+    for (const [name, range] of Object.entries(item.dependencies ?? {})) {
+      if (name.startsWith('@open-pencil/')) item.dependencies[name] = range.replace(/^\^/, '')
+    }
     if (item !== pkg) {
       await writeFile(
         join(stage, 'node_modules', item.name, 'package.json'),

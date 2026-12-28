@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
-import { NumberFieldRoot } from '@open-pencil/vue'
+import { NumberFieldRoot } from '@open-pencil/vue/primitives/NumberField'
 import {
   DEFAULT_ROOT_FONT_SIZE,
   LENGTH_PROPS,

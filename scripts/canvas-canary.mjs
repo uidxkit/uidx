@@ -12,7 +12,7 @@ import { chromium } from 'playwright'
  * Installs the packed npm tarball like a real consumer, opens the served
  * viewer in a real Chromium (not jsdom, which cannot create a WebGL context),
  * and fails if the canvas never paints. The dependency suite passed in full
- * the day @open-pencil/core's pinned canvaskit-wasm range was silently
+ * the day @open-pencil/core's pinned CanvasKit range was silently
  * violated by a grouped Dependabot bump — nothing exercised real WebGL
  * initialization, so a blank canvas produced no test failure. This is that
  * missing check: a cheap pass/fail canary, not pixel-level visual diffing.

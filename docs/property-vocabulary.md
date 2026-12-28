@@ -4,7 +4,8 @@ Supersedes the property list in spec §3.3, which was drafted from memory and wa
 missing four properties the spec's own canonical example needed in order to
 render (see [phase-0-findings §4d/§4e](phase-0-findings.md)).
 
-Audited against `@open-pencil/scene-graph@0.14.0`. Every field of `SceneNode` is
+Audited against `@open-pencil/scene-graph@0.14.0`; the engine is now 0.19.0, whose
+new fields are not listed here yet. Every field of `SceneNode` is
 triaged into exactly one of:
 
 - **Mapped** — writable from `.uidx`, in `PROP_TABLE` or `IDENTITY_PROPS`

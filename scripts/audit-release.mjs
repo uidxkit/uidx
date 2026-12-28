@@ -22,7 +22,7 @@ for (const advisory of Object.values(report.advisories)) {
       (finding) =>
         finding.version === '1.2.1' &&
         finding.paths.every((path) =>
-          / > @open-pencil\/core@0\.14\.0 > pptxgenjs@4\.0\.1 > image-size@1\.2\.1$/.test(path),
+          / > @open-pencil\/core@0\.19\.0 > pptxgenjs@4\.0\.1 > image-size@1\.2\.1$/.test(path),
         ),
     )
   if (covered) {

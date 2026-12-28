@@ -19,7 +19,15 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const require = createRequire(join(root, 'packages', 'viewer', 'package.json'))
 const publicDir = join(root, 'packages', 'viewer', 'public')
 
-const FONTS = ['Inter-Regular', 'Inter-Medium', 'Inter-SemiBold', 'Inter-Bold']
+// Inter's variable files draw every weight. The rest are the engine's own: section
+// titles, Arabic, and measuring emoji.
+const FONTS = [
+  'InterVariable',
+  'InterVariable-Italic',
+  'Inter-SemiBold',
+  'NotoNaskhArabic-Regular',
+  'OpenPencilEmojiMetrics-Regular',
+]
 
 function packageDir(name) {
   return dirname(require.resolve(`${name}/package.json`))
@@ -28,7 +36,7 @@ function packageDir(name) {
 async function main() {
   await mkdir(join(publicDir, 'fonts'), { recursive: true })
 
-  const canvaskit = join(packageDir('canvaskit-wasm'), 'bin', 'canvaskit.wasm')
+  const canvaskit = join(packageDir('@open-pencil/canvaskit'), 'dist', 'canvaskit.wasm')
   await copyFile(canvaskit, join(publicDir, 'canvaskit.wasm'))
   console.log('canvaskit.wasm')
 

@@ -1,4 +1,4 @@
-import { computeImageHash } from '@open-pencil/scene-graph'
+import { computeImageHash } from '@open-pencil/scene-graph/images'
 import { assetRefs, type UidxDocument } from '@uidx/format'
 
 /**

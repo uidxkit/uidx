@@ -548,7 +548,7 @@ export const PROP_UI: Record<string, PropUi> = {
     appliesTo: TEXT_ONLY,
   },
   // Not in the spec's Enum domains table; confirmed against
-  // `@open-pencil/scene-graph@0.14.0`'s `SceneNode.textTruncation` directly.
+  // the scene graph's `SceneNode.textTruncation` directly.
   textTruncation: {
     group: 'typography',
     label: 'Overflow',

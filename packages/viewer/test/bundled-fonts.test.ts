@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { weightToStyle } from '@open-pencil/scene-graph'
+import { faceLoadKey } from '@open-pencil/scene-graph/font-style'
 
 import { BUNDLED_STYLES } from '../src/fonts'
 
@@ -12,7 +12,7 @@ import { BUNDLED_STYLES } from '../src/fonts'
  */
 describe('the bundled Inter faces', () => {
   it('are registered under the names the renderer asks for', () => {
-    for (const weight of [400, 500, 600, 700])
-      expect(BUNDLED_STYLES).toContain(weightToStyle(weight, false))
+    for (const weight of [100, 200, 300, 400, 500, 600, 700, 800, 900])
+      expect(BUNDLED_STYLES).toContain(faceLoadKey(weight))
   })
 })

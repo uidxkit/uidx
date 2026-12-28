@@ -3,11 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import CanvasKitInit, { type CanvasKit, type TypefaceFontProvider } from 'canvaskit-wasm'
-import { renderNodesToSVG } from '@open-pencil/core/io'
+import CanvasKitInit, { type CanvasKit, type TypefaceFontProvider } from '@open-pencil/canvaskit'
+import { renderNodesToSVG } from '@open-pencil/core/io/formats/svg'
 import { parseOrThrow } from '@uidx/format'
 import { toSceneGraph } from '@uidx/schema'
-// Exercise the patched paragraph builder used by the canvas and raster exporter.
+// Exercise the paragraph builder used by the canvas and raster exporter.
 import { buildParagraph } from '../node_modules/@open-pencil/core/dist/canvas/text/index.js'
 
 const require = createRequire(import.meta.url)
@@ -15,12 +15,12 @@ let ck: CanvasKit
 let fontProvider: TypefaceFontProvider
 
 beforeAll(async () => {
-  const wasmPath = require.resolve('canvaskit-wasm/bin/canvaskit.wasm')
+  const wasmPath = require.resolve('@open-pencil/canvaskit/dist/canvaskit.wasm')
   const options = { locateFile: () => wasmPath, wasmBinary: readFileSync(wasmPath) }
   ck = await CanvasKitInit(options)
   fontProvider = ck.TypefaceFontProvider.Make()
   const core = dirname(require.resolve('@open-pencil/core/package.json'))
-  fontProvider.registerFont(readFileSync(join(core, 'assets/Inter-Regular.ttf')), 'Inter')
+  fontProvider.registerFont(readFileSync(join(core, 'assets/InterVariable.ttf')), 'Inter')
   fontProvider.registerFont(
     readFileSync(join(core, 'assets/NotoNaskhArabic-Regular.ttf')),
     'Noto Naskh Arabic',

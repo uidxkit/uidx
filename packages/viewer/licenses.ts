@@ -44,8 +44,6 @@ export function thirdPartyNotices(): Plugin {
         const texts = await Promise.all(files.map((name) => readFile(join(pkg.dir, name), 'utf8')))
         if (!texts.length && pkg.name.startsWith('@open-pencil/')) {
           texts.push(await readFile(join(licenseDir, 'open-pencil-MIT.txt'), 'utf8'))
-          if (pkg.name === '@open-pencil/yoga-layout')
-            texts.push(await readFile(join(licenseDir, 'yoga-MIT.txt'), 'utf8'))
         }
         if (!texts.length && pkg.name === '@ai-sdk/provider-utils') {
           texts.push(await readFile(join(licenseDir, 'AI-SDK-Apache-notice.txt'), 'utf8'))
@@ -71,6 +69,7 @@ export function thirdPartyNotices(): Plugin {
       for (const name of [
         'Inter-OFL.txt',
         'NotoNaskhArabic-OFL.txt',
+        'OpenPencilEmojiMetrics-OFL.txt',
         'CanvasKit-BSD.txt',
         'CanvasKit-embedded.txt',
         'Apache-2.0.txt',

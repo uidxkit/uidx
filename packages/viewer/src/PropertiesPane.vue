@@ -12,13 +12,13 @@ import {
 import { LENGTH_FIELD_CONTEXT } from './length-field-context'
 
 import { computed, ref, shallowRef, watch } from 'vue'
-import { vectorEndpoints } from '@open-pencil/core/vector'
+import { vectorEndpoints } from '@uidx/schema'
 import {
   PropertySectionContent,
   PropertySectionHeader,
   PropertySectionRoot,
   PropertySectionTitle,
-} from '@open-pencil/vue'
+} from '@open-pencil/vue/primitives/PropertySection'
 import {
   aliasTarget,
   componentProps,
