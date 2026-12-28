@@ -39,7 +39,7 @@ Every button needs its own label, so the text has to become a **property**. Sele
 
 ![The content, connected to a property called label](/assets/tutorials/developers/4/05.webp)
 
-> In uidx 0.1.8 the button shrinks on the canvas at this point. Only the drawing is affected, and the next edit brings it back.
+> The button may shrink on the canvas at this point, as in the picture. Only the drawing is affected, and the next edit brings it back.
 
 ## Use it
 

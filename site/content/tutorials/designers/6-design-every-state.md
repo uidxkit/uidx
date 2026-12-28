@@ -28,7 +28,7 @@ Select the component itself and find **Variants** in the design panel. Beside **
 
 uidx says these two aren't designed yet. Click each one. It starts as a copy of the default, so you only change what's different.
 
-> In 0.1.8 the new states can appear without their words. Leave the page and come back, and they'll be there.
+> The new states can appear without their words at first. Leave the page and come back, and they'll be there.
 
 ## Add colors for them
 
@@ -55,4 +55,4 @@ Open the `Card` page. Choose **Place instance**, pick `Button`, and click inside
 
 ![Both cards with a button under the price](/assets/tutorials/designers/6/06.webp)
 
-> The second card gets the button too, but in 0.1.8 it only shows after you refresh the browser.
+> The second card gets the button too. If you don't see it there yet, refresh the browser.

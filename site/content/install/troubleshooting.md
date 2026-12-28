@@ -20,7 +20,7 @@ The package is installed. Only its setup script was skipped. Run `pnpm exec uidx
 
 ## "Couldn't find package @uidx/…"
 
-You're installing with Yarn or Bun. uidx 0.1.8 [only installs with npm and pnpm](/install/#yarn-and-bun).
+You're installing with Yarn or Bun. uidx [only installs with npm and pnpm](/install/#yarn-and-bun).
 
 ## Something else already uses the name `uidx`
 

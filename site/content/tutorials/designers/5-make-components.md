@@ -42,8 +42,6 @@ Every card needs its own name and price. Mark those two texts as **properties**,
 
 ![Creating a property for the price](/assets/tutorials/designers/5/05.webp)
 
-> In uidx 0.1.8 a text may collapse on the canvas right after you connect it to a property. Only the drawing is affected, and the next edit brings it back.
-
 ## Use it
 
 Place an instance of `ProductCard` beside the original, then press <kbd>Shift</kbd> <kbd>1</kbd> to see both. In the design panel, set its name to `Little fern` and its price to `$18`.
