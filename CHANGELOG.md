@@ -6,6 +6,8 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+## 0.1.10 — 2026-12-28
+
 - The canvas engine is now OpenPencil 0.19.0 (from 0.14.0). It draws in tiles and
   redraws only the ones an edit touches. On the same machine and pages as 0.1.9,
   dragging a layer over 50 copies of a dashboard blocks the browser for about
