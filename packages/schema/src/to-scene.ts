@@ -350,12 +350,25 @@ export function layOutEntity(graph: SceneGraph, entityId: string, pins: PinMap):
   const measure = getTextMeasurer()
   // Yoga measures flow text itself. Observe its actual requests, including
   // wrapping constraints, so those estimates count without measuring twice.
-  if (measure)
+  //
+  // Yoga also asks about the same text with the same constraint many times in
+  // one pass, about eight times per text on the site's Meridian dashboard, and
+  // every answer shapes a paragraph. Nothing a text's metrics depend on changes
+  // during one pass except its box, so answers are kept for the pass, keyed by
+  // the constraint and the box.
+  if (measure) {
+    const answers = new Map<string, { width: number; height: number } | null>()
     setTextMeasurer((node, maxWidth) => {
-      const result = measure(node, maxWidth)
+      const key = `${node.id}\u0000${maxWidth}\u0000${node.width}\u0000${node.height}`
+      let result = answers.get(key)
+      if (result === undefined) {
+        result = measure(node, maxWidth)
+        answers.set(key, result)
+      }
       if (result === null) unmeasured.add(node.id)
-      return result
+      return result && { ...result }
     })
+  }
   try {
     measureFreeText(graph, entityId, unmeasured)
     if (!layOutSets(graph, entityId)) computeAllLayouts(graph, entityId)

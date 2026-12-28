@@ -19,12 +19,22 @@ import { initializeFontLibrary, projectFontBytes, registerFontCoverage } from '.
  * Timing matters: this must run before mount, because `useCanvas` calls the
  * SDK's `loadFonts()` on mount and that asks the manager for Inter Regular.
  */
+/**
+ * Bundled file suffix to the style name the renderer asks for. The names are
+ * `weightToStyle`'s, which is what a text's weight turns into when the renderer
+ * checks whether its face is loaded. "Semi Bold" with a space never matched, so
+ * every page with semibold text raised a font demand on open and was built a
+ * second time when it settled.
+ */
 const FACES: Record<string, string> = {
   Regular: 'Regular',
   Medium: 'Medium',
-  SemiBold: 'Semi Bold',
+  SemiBold: 'SemiBold',
   Bold: 'Bold',
 }
+
+/** The style names the bundled faces are registered under. */
+export const BUNDLED_STYLES: readonly string[] = Object.values(FACES)
 
 async function fetchFace(file: string): Promise<ArrayBuffer | null> {
   const response = await fetch(`/fonts/Inter-${file}.ttf`)
