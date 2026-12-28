@@ -1,0 +1,48 @@
+---
+id: command
+---
+
+## Core Intent
+
+A line to copy into a terminal. It says exactly what to type and nothing else.
+
+## Visual Contract
+
+<Page>
+  <Component
+    name="Command"
+    x={80}
+    y={80}
+    layoutMode="HORIZONTAL"
+    primaryAxisSizingMode="AUTO"
+    counterAxisSizingMode="AUTO"
+    counterAxisAlignItems="CENTER"
+    itemSpacing="{space#lg}"
+    paddingLeft="{space#md}"
+    paddingRight="{space#md}"
+    paddingTop={14}
+    paddingBottom={14}
+    cornerRadius="{radius#sm}"
+    fills={[{ type: 'SOLID', color: '{theme#canvas}' }]}
+    strokes={[{ type: 'SOLID', color: '{theme#line}' }]}
+    strokeWeight={1}
+    props={{ command: { type: 'TEXT', default: 'npm install --save-dev @uidxkit/uidx' } }}
+  >
+    <Text
+      name="line"
+      characters="{command}"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={16}
+      fontWeight="MEDIUM"
+      fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+    />
+    <Text
+      name="copy"
+      characters="Copy"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={14}
+      fontWeight="SEMI_BOLD"
+      fills={[{ type: 'SOLID', color: '{theme#action}' }]}
+    />
+  </Component>
+</Page>

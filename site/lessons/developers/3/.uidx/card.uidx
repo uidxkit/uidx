@@ -1,0 +1,48 @@
+---
+id: "card"
+---
+
+## Core Intent
+
+Describe what this page is for.
+
+## Visual Contract
+
+<Page>
+  <Frame
+    name="card"
+    x={240}
+    y={140}
+    width={360}
+    height={100}
+    fills={[{ type: 'SOLID', color: '{color#surface}' }]}
+    layoutMode="VERTICAL"
+    itemSpacing="{space#sm}"
+    paddingLeft="{space#lg}"
+    paddingRight="{space#lg}"
+    paddingTop="{space#lg}"
+    paddingBottom="{space#lg}"
+    cornerRadius="{radius#md}"
+    effects={[{ type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.25 }, offset: { x: 0, y: 4 }, radius: 4, spread: 0, visible: true }]}
+    primaryAxisSizingMode="AUTO"
+  >
+    <Text
+      name="text-1"
+      x={40}
+      y={40}
+      characters="Invite your team"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={22}
+      fontWeight="BOLD"
+      fills={[{ opacity: 1, visible: true, type: 'SOLID', color: '{color#text}' }]}
+    />
+    <Text
+      name="text-2"
+      x={40}
+      y={110}
+      characters="They can start editing right away."
+      textAutoResize="WIDTH_AND_HEIGHT"
+    />
+  </Frame>
+
+</Page>

@@ -1,0 +1,56 @@
+---
+id: "button"
+---
+
+## Core Intent
+
+Describe what this page is for.
+
+## Visual Contract
+
+<Page>
+  <Component
+    name="Button"
+    x={220}
+    y={170}
+    width={124}
+    height={33}
+    fills={[{ type: 'SOLID', color: '{color#action}' }]}
+    layoutMode="HORIZONTAL"
+    primaryAxisAlignItems="CENTER"
+    counterAxisAlignItems="CENTER"
+    paddingLeft="{space#md}"
+    paddingRight="{space#md}"
+    paddingTop="{space#sm}"
+    paddingBottom="{space#sm}"
+    primaryAxisSizingMode="AUTO"
+    counterAxisSizingMode="AUTO"
+    cornerRadius="{radius#md}"
+    props={{ label: { type: 'TEXT', default: 'Get started' } }}
+  >
+    <Text
+      name="text-1"
+      x={40}
+      y={16}
+      characters="{label}"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontWeight="SEMI_BOLD"
+      fills={[{ opacity: 1, visible: true, type: 'SOLID', color: '{color#on-action}' }]}
+    />
+  </Component>
+  <Instance
+    name="button-1"
+    component="Button"
+    x={240}
+    y={330}
+    props={{ label: 'Send invite' }}
+  />
+  <Instance
+    name="button-2"
+    component="Button"
+    x={240}
+    y={410}
+    props={{ label: 'Cancel' }}
+  />
+
+</Page>

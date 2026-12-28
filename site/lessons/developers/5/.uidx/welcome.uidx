@@ -1,0 +1,19 @@
+---
+id: welcome
+---
+
+## Core Intent
+
+Design alongside your application. Add pages and components in this .uidx folder.
+Edits in the viewer are saved back to these files.
+
+## Visual Contract
+
+<Page>
+  <Frame name="Welcome" width={640} height={240} layoutMode="VERTICAL"
+    paddingTop={40} paddingBottom={40} paddingLeft={40} paddingRight={40} itemSpacing={16}
+    fills={[{ type: 'SOLID', color: { r: 0.96, g: 0.97, b: 1, a: 1 } }]}>
+    <Text name="heading" characters="Hello, design system" fontSize={32} fontWeight="BOLD" />
+    <Text name="description" characters="Edited from the file." fontSize={16} />
+  </Frame>
+</Page>
