@@ -2,6 +2,12 @@
 <h1 align="center">Design in your repo.</h1>
 <p align="center">A visual design workspace for your project.<br />Editable on a canvas. Readable by people and agents. Versioned with your code.</p>
 <p align="center">
+  <a href="https://uidxkit.github.io/uidx/"><strong>Visit the website</strong></a> ·
+  <a href="https://uidxkit.github.io/uidx/play/">Try it in your browser</a> ·
+  <a href="https://uidxkit.github.io/uidx/tutorials/">Tutorials</a> ·
+  <a href="https://uidxkit.github.io/uidx/examples/">Examples</a>
+</p>
+<p align="center">
   <a href="https://github.com/uidxkit/uidx/actions/workflows/ci.yml"><img src="https://github.com/uidxkit/uidx/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
   <a href="#install"><img src="https://img.shields.io/badge/install-project%20devDependency-151a23" alt="Install as a project development dependency" /></a>
