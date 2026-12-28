@@ -1,14 +1,10 @@
-import { startBoard, startQuilt } from './board'
-
 const root = document.documentElement
 
 // Light and dark.
 const toggle = document.querySelector<HTMLButtonElement>('[data-theme-toggle]')
 if (toggle) {
-  const system = matchMedia('(prefers-color-scheme: dark)')
   const label = toggle.querySelector('[data-theme-label]')!
-  const isDark = (): boolean =>
-    root.dataset.theme ? root.dataset.theme === 'dark' : system.matches
+  const isDark = (): boolean => root.dataset.theme !== 'light'
   const update = (): void => {
     label.textContent = isDark() ? 'Light' : 'Dark'
     toggle.setAttribute('aria-label', `Switch to ${isDark() ? 'light' : 'dark'} colors`)
@@ -22,7 +18,6 @@ if (toggle) {
     }
     update()
   })
-  system.addEventListener('change', update)
   update()
   toggle.hidden = false
 }
@@ -132,5 +127,17 @@ if (pair) {
   })
 }
 
-startBoard()
-startQuilt()
+// One screen in two modes, with a line to drag between them.
+const compare = document.querySelector<HTMLElement>('[data-compare]')
+if (compare) {
+  const slider = compare.querySelector<HTMLInputElement>('input[type=range]')!
+  const move = (): void => compare.style.setProperty('--at', `${slider.value}%`)
+  slider.addEventListener('input', move)
+  move()
+  compare.querySelector('form')!.addEventListener('change', (event) => {
+    const brand = (event.target as HTMLInputElement).value
+    for (const image of compare.querySelectorAll<HTMLImageElement>('[data-mode]')) {
+      image.src = image.src.replace(/[^/]+$/, `${brand}-${image.dataset.mode}.png`)
+    }
+  })
+}

@@ -41,13 +41,15 @@ the file, and rebuild.
 
 To add an example, make a folder in `examples/` with a `.uidx/` project and an
 `example.json` like the others, and add its name to `EXAMPLES` in
-`scripts/build.mjs`. `field` is the color behind its picture, one of the `art`
-colors. The build draws its pictures and packs its download.
+`scripts/build.mjs`. The build draws its pictures and packs its download.
 
-`uidx render` doesn't load a project's own fonts yet, so display lettering in the
-examples is drawn as shapes.
+`uidx render` doesn't load a project's own fonts yet, so the examples use Inter.
 
-The poster and the quilt on the front page are made from the example files by
-`scripts/svg.mjs`. The pictures on the lesson cards are in `scripts/covers.mjs`.
-`assets/canvas.webp` is a screenshot of the canvas with the Roost example open,
-1440 by 860 pixels at double density. Take a new one when the canvas changes.
+The dark and light screens on the front page are the Meridian example, drawn once
+for each color in `BRANDS` in `scripts/home.mjs`. The pictures on the lesson
+cards are in `scripts/covers.mjs`.
+
+`assets/canvas/` holds screenshots of the canvas at double density. `hero.webp`
+is 1760 by 868 pixels with Meridian's overview open at 100%. The close-ups are
+720 by 480 pixels, cut from the right edge of a 1600 by 880 window. Take new ones
+when the canvas changes.

@@ -1,0 +1,279 @@
+---
+id: day
+---
+
+## Core Intent
+
+The same screen in both modes. Nothing was drawn twice: the frame says which mode
+it is in, and the colors follow.
+
+## Visual Contract
+
+<Page>
+<Frame name="dark" fills={[{ type: 'SOLID', color: '{theme#background}' }]} x={0} y={0} width={1257} height={860} modes={{ theme: 'dark' }} clipsContent={true} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="MIN">
+<Frame name="sidebar" fills={[{ type: 'SOLID', color: '{theme#panel}' }]} width={216} height={860} layoutMode="VERTICAL" itemSpacing={28} paddingTop={24} paddingBottom={24} paddingLeft={20} paddingRight={20} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED">
+<Frame name="logo" fills={[]} layoutMode="HORIZONTAL" itemSpacing={10} paddingTop={0} paddingBottom={0} paddingLeft={12} paddingRight={12} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER">
+<Vector name="peak" fills={[{ type: 'SOLID', color: '{theme#accent}' }]} x={0} y={0} width={22} height={18} vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 18L7 4L11 11L15 0L22 18L16.5 18L14.6 11L11 18L7 11L4.6 18Z' }]} />
+<Text name="word" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="Meridian" textAutoResize="WIDTH_AND_HEIGHT" fontSize={16} fontWeight="SEMI_BOLD" />
+</Frame>
+<Frame name="links" fills={[]} layoutMode="VERTICAL" itemSpacing={4} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO">
+<Frame name="nav-0" fills={[{ type: 'SOLID', color: '{theme#raised}' }]} width={176} height={36} cornerRadius="{radius#control}" layoutMode="HORIZONTAL" itemSpacing={12} paddingTop={9} paddingBottom={9} paddingLeft={12} paddingRight={12} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER">
+<Rectangle name="mark" fills={[{ type: 'SOLID', color: '{theme#accent}' }]} x={0} y={0} width={6} height={6} cornerRadius={2} />
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="Overview" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="MEDIUM" />
+</Frame>
+<Frame name="nav-1" fills={[]} width={176} height={36} cornerRadius="{radius#control}" layoutMode="HORIZONTAL" itemSpacing={12} paddingTop={9} paddingBottom={9} paddingLeft={12} paddingRight={12} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER">
+<Rectangle name="mark" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={6} height={6} cornerRadius={2} />
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Payments" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="REGULAR" />
+</Frame>
+<Frame name="nav-2" fills={[]} width={176} height={36} cornerRadius="{radius#control}" layoutMode="HORIZONTAL" itemSpacing={12} paddingTop={9} paddingBottom={9} paddingLeft={12} paddingRight={12} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER">
+<Rectangle name="mark" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={6} height={6} cornerRadius={2} />
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Accounts" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="REGULAR" />
+</Frame>
+<Frame name="nav-3" fills={[]} width={176} height={36} cornerRadius="{radius#control}" layoutMode="HORIZONTAL" itemSpacing={12} paddingTop={9} paddingBottom={9} paddingLeft={12} paddingRight={12} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER">
+<Rectangle name="mark" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={6} height={6} cornerRadius={2} />
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Forecast" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="REGULAR" />
+</Frame>
+<Frame name="nav-4" fills={[]} width={176} height={36} cornerRadius="{radius#control}" layoutMode="HORIZONTAL" itemSpacing={12} paddingTop={9} paddingBottom={9} paddingLeft={12} paddingRight={12} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER">
+<Rectangle name="mark" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={6} height={6} cornerRadius={2} />
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Suppliers" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="REGULAR" />
+</Frame>
+<Frame name="nav-5" fills={[]} width={176} height={36} cornerRadius="{radius#control}" layoutMode="HORIZONTAL" itemSpacing={12} paddingTop={9} paddingBottom={9} paddingLeft={12} paddingRight={12} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER">
+<Rectangle name="mark" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={6} height={6} cornerRadius={2} />
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Reports" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="REGULAR" />
+</Frame>
+</Frame>
+</Frame>
+<Rectangle name="edge" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={1} height={860} />
+<Frame name="main" fills={[]} layoutMode="VERTICAL" itemSpacing={24} paddingTop={28} paddingBottom={28} paddingLeft={36} paddingRight={36} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO">
+<Frame name="header" fills={[]} width={968} height={36} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="FIXED" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER" primaryAxisAlignItems="SPACE_BETWEEN">
+<Text name="title" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="Overview" textAutoResize="WIDTH_AND_HEIGHT" fontSize={22} fontWeight="SEMI_BOLD" letterSpacing={-0.3} />
+<Frame name="actions" fills={[]} layoutMode="HORIZONTAL" itemSpacing={8} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER">
+<Instance name="export" component="Button" props={{ kind: 'quiet', label: 'Export' }} />
+<Instance name="new" component="Button" />
+</Frame>
+</Frame>
+<Frame name="row" fills={[]} width={968} height={362} layoutMode="HORIZONTAL" itemSpacing={16} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="MIN">
+<Frame name="balance" fills={[{ type: 'SOLID', color: '{theme#panel}' }]} strokes={[{ type: 'SOLID', color: '{theme#line}' }]} width={710} height={352} strokeWeight={1} cornerRadius="{radius#panel}" layoutMode="VERTICAL" itemSpacing={20} paddingTop={20} paddingBottom={20} paddingLeft={20} paddingRight={20} primaryAxisSizingMode="AUTO" counterAxisSizingMode="FIXED">
+<Frame name="figures" fills={[]} width={670} height={66} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="FIXED" counterAxisSizingMode="AUTO" counterAxisAlignItems="MIN" primaryAxisAlignItems="SPACE_BETWEEN">
+<Frame name="now" fills={[]} layoutMode="VERTICAL" itemSpacing={6} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Cash on hand" textAutoResize="WIDTH_AND_HEIGHT" fontSize={13} fontWeight="REGULAR" />
+<Text name="total" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="4,218,906.40" textAutoResize="WIDTH_AND_HEIGHT" fontSize={38} fontWeight="SEMI_BOLD" letterSpacing={-1.2} />
+</Frame>
+<Frame name="ranges" fills={[]} layoutMode="HORIZONTAL" itemSpacing={2} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER">
+<Frame name="range-1M" fills={[]} cornerRadius={6} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={5} paddingBottom={5} paddingLeft={10} paddingRight={10} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="1M" textAutoResize="WIDTH_AND_HEIGHT" fontSize={13} fontWeight="MEDIUM" />
+</Frame>
+<Frame name="range-3M" fills={[{ type: 'SOLID', color: '{theme#raised}' }]} cornerRadius={6} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={5} paddingBottom={5} paddingLeft={10} paddingRight={10} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="3M" textAutoResize="WIDTH_AND_HEIGHT" fontSize={13} fontWeight="MEDIUM" />
+</Frame>
+<Frame name="range-1Y" fills={[]} cornerRadius={6} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={5} paddingBottom={5} paddingLeft={10} paddingRight={10} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="1Y" textAutoResize="WIDTH_AND_HEIGHT" fontSize={13} fontWeight="MEDIUM" />
+</Frame>
+</Frame>
+</Frame>
+<Frame name="chart" fills={[]} width={670} height={176}>
+<Rectangle name="rule-0" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={664} height={1} />
+<Rectangle name="rule-1" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={56.667} width={664} height={1} />
+<Rectangle name="rule-2" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={113.333} width={664} height={1} />
+<Rectangle name="rule-3" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={170} width={664} height={1} />
+<Vector name="area" fills={[{ type: 'SOLID', color: '{theme#accent}', opacity: 0.13, visible: true }]} x={0} y={12.526} width={664} height={157.474} vectorPaths={[{ windingRule: 'NONZERO', data: 'M0.0 136.0C17.5 136.0 17.5 143.2 34.9 143.2C52.4 143.2 52.4 128.9 69.9 128.9C87.4 128.9 87.4 137.8 104.8 137.8C122.3 137.8 122.3 121.7 139.8 121.7C157.3 121.7 157.3 107.4 174.7 107.4C192.2 107.4 192.2 114.6 209.7 114.6C227.2 114.6 227.2 98.4 244.6 98.4C262.1 98.4 262.1 103.8 279.6 103.8C297.1 103.8 297.1 82.3 314.5 82.3C332.0 82.3 332.0 89.5 349.5 89.5C366.9 89.5 366.9 73.4 384.4 73.4C401.9 73.4 401.9 78.8 419.4 78.8C436.8 78.8 436.8 57.3 454.3 57.3C471.8 57.3 471.8 46.6 489.3 46.6C506.7 46.6 506.7 53.7 524.2 53.7C541.7 53.7 541.7 30.4 559.2 30.4C576.6 30.4 576.6 35.8 594.1 35.8C611.6 35.8 611.6 12.6 629.1 12.6C646.5 12.6 646.5 -0.0 664.0 -0.0L664.0 157.5L0.0 157.5Z' }]} />
+<Vector name="line" fills={[]} strokes={[{ type: 'SOLID', color: '{theme#accent}' }]} x={0} y={12.526} width={664} height={143.158} strokeWeight={2} strokeAlign="CENTER" strokeCap="ROUND" strokeJoin="ROUND" vectorPaths={[{ windingRule: 'NONZERO', data: 'M0.0 136.0C17.5 136.0 17.5 143.2 34.9 143.2C52.4 143.2 52.4 128.9 69.9 128.9C87.4 128.9 87.4 137.8 104.8 137.8C122.3 137.8 122.3 121.7 139.8 121.7C157.3 121.7 157.3 107.4 174.7 107.4C192.2 107.4 192.2 114.6 209.7 114.6C227.2 114.6 227.2 98.4 244.6 98.4C262.1 98.4 262.1 103.8 279.6 103.8C297.1 103.8 297.1 82.3 314.5 82.3C332.0 82.3 332.0 89.5 349.5 89.5C366.9 89.5 366.9 73.4 384.4 73.4C401.9 73.4 401.9 78.8 419.4 78.8C436.8 78.8 436.8 57.3 454.3 57.3C471.8 57.3 471.8 46.6 489.3 46.6C506.7 46.6 506.7 53.7 524.2 53.7C541.7 53.7 541.7 30.4 559.2 30.4C576.6 30.4 576.6 35.8 594.1 35.8C611.6 35.8 611.6 12.6 629.1 12.6C646.5 12.6 646.5 -0.0 664.0 -0.0' }]} />
+<Rectangle name="today" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} x={663} y={0} width={1} height={170} />
+<Ellipse name="now" fills={[{ type: 'SOLID', color: '{theme#accent}' }]} x={659} y={7.526} width={10} height={10} />
+</Frame>
+<Frame name="months" fills={[]} width={670} height={16} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="FIXED" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER" primaryAxisAlignItems="SPACE_BETWEEN">
+<Text name="month-March" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="March" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="REGULAR" />
+<Text name="month-April" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="April" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="REGULAR" />
+<Text name="month-May" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="May" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="REGULAR" />
+</Frame>
+</Frame>
+<Frame name="metrics" fills={[]} layoutMode="VERTICAL" itemSpacing={16} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO">
+<Frame name="in" fills={[{ type: 'SOLID', color: '{theme#panel}' }]} strokes={[{ type: 'SOLID', color: '{theme#line}' }]} width={242} height={110} strokeWeight={1} cornerRadius="{radius#panel}" layoutMode="VERTICAL" itemSpacing={6} paddingTop={16} paddingBottom={16} paddingLeft={20} paddingRight={20} primaryAxisSizingMode="AUTO" counterAxisSizingMode="FIXED">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Coming in this month" textAutoResize="WIDTH_AND_HEIGHT" fontSize={13} fontWeight="REGULAR" />
+<Text name="value" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="612,400" textAutoResize="WIDTH_AND_HEIGHT" fontSize={22} fontWeight="SEMI_BOLD" letterSpacing={-0.4} />
+<Text name="note" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="18 invoices open" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="REGULAR" />
+</Frame>
+<Frame name="out" fills={[{ type: 'SOLID', color: '{theme#panel}' }]} strokes={[{ type: 'SOLID', color: '{theme#line}' }]} width={242} height={110} strokeWeight={1} cornerRadius="{radius#panel}" layoutMode="VERTICAL" itemSpacing={6} paddingTop={16} paddingBottom={16} paddingLeft={20} paddingRight={20} primaryAxisSizingMode="AUTO" counterAxisSizingMode="FIXED">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Going out this month" textAutoResize="WIDTH_AND_HEIGHT" fontSize={13} fontWeight="REGULAR" />
+<Text name="value" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="236,963" textAutoResize="WIDTH_AND_HEIGHT" fontSize={22} fontWeight="SEMI_BOLD" letterSpacing={-0.4} />
+<Text name="note" fills={[{ type: 'SOLID', color: '{theme#due}' }]} characters="4 payments due" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="REGULAR" />
+</Frame>
+<Frame name="runway" fills={[{ type: 'SOLID', color: '{theme#panel}' }]} strokes={[{ type: 'SOLID', color: '{theme#line}' }]} width={242} height={110} strokeWeight={1} cornerRadius="{radius#panel}" layoutMode="VERTICAL" itemSpacing={6} paddingTop={16} paddingBottom={16} paddingLeft={20} paddingRight={20} primaryAxisSizingMode="AUTO" counterAxisSizingMode="FIXED">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Runway" textAutoResize="WIDTH_AND_HEIGHT" fontSize={13} fontWeight="REGULAR" />
+<Text name="value" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="19 months" textAutoResize="WIDTH_AND_HEIGHT" fontSize={22} fontWeight="SEMI_BOLD" letterSpacing={-0.4} />
+<Text name="note" fills={[{ type: 'SOLID', color: '{theme#paid}' }]} characters="2 more than in April" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="REGULAR" />
+</Frame>
+</Frame>
+</Frame>
+<Frame name="payments" fills={[{ type: 'SOLID', color: '{theme#panel}' }]} strokes={[{ type: 'SOLID', color: '{theme#line}' }]} width={968} height={344} strokeWeight={1} cornerRadius="{radius#panel}" clipsContent={true} layoutMode="VERTICAL" itemSpacing={0} paddingTop={1} paddingBottom={1} paddingLeft={1} paddingRight={1} primaryAxisSizingMode="AUTO" counterAxisSizingMode="FIXED">
+<Frame name="heading" fills={[]} width={966} height={56} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={10} paddingBottom={10} paddingLeft={20} paddingRight={20} primaryAxisSizingMode="FIXED" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER" primaryAxisAlignItems="SPACE_BETWEEN">
+<Text name="title" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="Next payments" textAutoResize="WIDTH_AND_HEIGHT" fontSize={15} fontWeight="SEMI_BOLD" />
+<Instance name="all" component="Button" props={{ kind: 'plain', label: 'See all' }} />
+</Frame>
+<Rectangle name="rule-0" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={966} height={1} />
+<Instance name="payment-1" component="Payment" props={{ initials: 'NW', name: 'Northwind Freight', kind: 'Supplier', date: '14 May', amount: '12,480.00' }}>
+<Slot name="state">
+<Instance name="status" component="Status" props={{ state: 'paid' }} />
+</Slot>
+</Instance>
+<Rectangle name="rule-1" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={966} height={1} />
+<Instance name="payment-2" component="Payment" props={{ initials: 'HA', name: 'Hale & Osei', kind: 'Legal', date: '15 May', amount: '6,200.00' }}>
+<Slot name="state">
+<Instance name="status" component="Status" props={{ state: 'due' }} />
+</Slot>
+</Instance>
+<Rectangle name="rule-2" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={966} height={1} />
+<Instance name="payment-3" component="Payment" props={{ initials: 'LT', name: 'Lumen Tooling', kind: 'Supplier', date: '16 May', amount: '31,945.50' }}>
+<Slot name="state">
+<Instance name="status" component="Status" props={{ state: 'due' }} />
+</Slot>
+</Instance>
+<Rectangle name="rule-3" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={966} height={1} />
+<Instance name="payment-4" component="Payment" props={{ initials: 'BC', name: 'Brook Cloud', kind: 'Software', date: '9 May', amount: '2,318.00' }}>
+<Slot name="state">
+<Instance name="status" component="Status" props={{ state: 'late' }} />
+</Slot>
+</Instance>
+<Rectangle name="rule-4" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={966} height={1} />
+<Instance name="payment-5" component="Payment" props={{ initials: 'PR', name: 'Payroll, May', kind: 'Salaries', date: '28 May', amount: '184,020.75' }}>
+<Slot name="state">
+<Instance name="status" component="Status" props={{ state: 'due' }} />
+</Slot>
+</Instance>
+</Frame>
+</Frame>
+</Frame>
+<Frame name="light" fills={[{ type: 'SOLID', color: '{theme#background}' }]} x={1317} y={0} width={1257} height={860} modes={{ theme: 'light' }} clipsContent={true} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="MIN">
+<Frame name="sidebar" fills={[{ type: 'SOLID', color: '{theme#panel}' }]} width={216} height={860} layoutMode="VERTICAL" itemSpacing={28} paddingTop={24} paddingBottom={24} paddingLeft={20} paddingRight={20} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED">
+<Frame name="logo" fills={[]} layoutMode="HORIZONTAL" itemSpacing={10} paddingTop={0} paddingBottom={0} paddingLeft={12} paddingRight={12} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER">
+<Vector name="peak" fills={[{ type: 'SOLID', color: '{theme#accent}' }]} x={0} y={0} width={22} height={18} vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 18L7 4L11 11L15 0L22 18L16.5 18L14.6 11L11 18L7 11L4.6 18Z' }]} />
+<Text name="word" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="Meridian" textAutoResize="WIDTH_AND_HEIGHT" fontSize={16} fontWeight="SEMI_BOLD" />
+</Frame>
+<Frame name="links" fills={[]} layoutMode="VERTICAL" itemSpacing={4} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO">
+<Frame name="nav-0" fills={[{ type: 'SOLID', color: '{theme#raised}' }]} width={176} height={36} cornerRadius="{radius#control}" layoutMode="HORIZONTAL" itemSpacing={12} paddingTop={9} paddingBottom={9} paddingLeft={12} paddingRight={12} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER">
+<Rectangle name="mark" fills={[{ type: 'SOLID', color: '{theme#accent}' }]} x={0} y={0} width={6} height={6} cornerRadius={2} />
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="Overview" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="MEDIUM" />
+</Frame>
+<Frame name="nav-1" fills={[]} width={176} height={36} cornerRadius="{radius#control}" layoutMode="HORIZONTAL" itemSpacing={12} paddingTop={9} paddingBottom={9} paddingLeft={12} paddingRight={12} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER">
+<Rectangle name="mark" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={6} height={6} cornerRadius={2} />
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Payments" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="REGULAR" />
+</Frame>
+<Frame name="nav-2" fills={[]} width={176} height={36} cornerRadius="{radius#control}" layoutMode="HORIZONTAL" itemSpacing={12} paddingTop={9} paddingBottom={9} paddingLeft={12} paddingRight={12} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER">
+<Rectangle name="mark" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={6} height={6} cornerRadius={2} />
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Accounts" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="REGULAR" />
+</Frame>
+<Frame name="nav-3" fills={[]} width={176} height={36} cornerRadius="{radius#control}" layoutMode="HORIZONTAL" itemSpacing={12} paddingTop={9} paddingBottom={9} paddingLeft={12} paddingRight={12} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER">
+<Rectangle name="mark" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={6} height={6} cornerRadius={2} />
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Forecast" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="REGULAR" />
+</Frame>
+<Frame name="nav-4" fills={[]} width={176} height={36} cornerRadius="{radius#control}" layoutMode="HORIZONTAL" itemSpacing={12} paddingTop={9} paddingBottom={9} paddingLeft={12} paddingRight={12} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER">
+<Rectangle name="mark" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={6} height={6} cornerRadius={2} />
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Suppliers" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="REGULAR" />
+</Frame>
+<Frame name="nav-5" fills={[]} width={176} height={36} cornerRadius="{radius#control}" layoutMode="HORIZONTAL" itemSpacing={12} paddingTop={9} paddingBottom={9} paddingLeft={12} paddingRight={12} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER">
+<Rectangle name="mark" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={6} height={6} cornerRadius={2} />
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Reports" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="REGULAR" />
+</Frame>
+</Frame>
+</Frame>
+<Rectangle name="edge" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={1} height={860} />
+<Frame name="main" fills={[]} layoutMode="VERTICAL" itemSpacing={24} paddingTop={28} paddingBottom={28} paddingLeft={36} paddingRight={36} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO">
+<Frame name="header" fills={[]} width={968} height={36} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="FIXED" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER" primaryAxisAlignItems="SPACE_BETWEEN">
+<Text name="title" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="Overview" textAutoResize="WIDTH_AND_HEIGHT" fontSize={22} fontWeight="SEMI_BOLD" letterSpacing={-0.3} />
+<Frame name="actions" fills={[]} layoutMode="HORIZONTAL" itemSpacing={8} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER">
+<Instance name="export" component="Button" props={{ kind: 'quiet', label: 'Export' }} />
+<Instance name="new" component="Button" />
+</Frame>
+</Frame>
+<Frame name="row" fills={[]} width={968} height={362} layoutMode="HORIZONTAL" itemSpacing={16} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="MIN">
+<Frame name="balance" fills={[{ type: 'SOLID', color: '{theme#panel}' }]} strokes={[{ type: 'SOLID', color: '{theme#line}' }]} width={710} height={352} strokeWeight={1} cornerRadius="{radius#panel}" layoutMode="VERTICAL" itemSpacing={20} paddingTop={20} paddingBottom={20} paddingLeft={20} paddingRight={20} primaryAxisSizingMode="AUTO" counterAxisSizingMode="FIXED">
+<Frame name="figures" fills={[]} width={670} height={66} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="FIXED" counterAxisSizingMode="AUTO" counterAxisAlignItems="MIN" primaryAxisAlignItems="SPACE_BETWEEN">
+<Frame name="now" fills={[]} layoutMode="VERTICAL" itemSpacing={6} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Cash on hand" textAutoResize="WIDTH_AND_HEIGHT" fontSize={13} fontWeight="REGULAR" />
+<Text name="total" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="4,218,906.40" textAutoResize="WIDTH_AND_HEIGHT" fontSize={38} fontWeight="SEMI_BOLD" letterSpacing={-1.2} />
+</Frame>
+<Frame name="ranges" fills={[]} layoutMode="HORIZONTAL" itemSpacing={2} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER">
+<Frame name="range-1M" fills={[]} cornerRadius={6} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={5} paddingBottom={5} paddingLeft={10} paddingRight={10} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="1M" textAutoResize="WIDTH_AND_HEIGHT" fontSize={13} fontWeight="MEDIUM" />
+</Frame>
+<Frame name="range-3M" fills={[{ type: 'SOLID', color: '{theme#raised}' }]} cornerRadius={6} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={5} paddingBottom={5} paddingLeft={10} paddingRight={10} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="3M" textAutoResize="WIDTH_AND_HEIGHT" fontSize={13} fontWeight="MEDIUM" />
+</Frame>
+<Frame name="range-1Y" fills={[]} cornerRadius={6} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={5} paddingBottom={5} paddingLeft={10} paddingRight={10} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="1Y" textAutoResize="WIDTH_AND_HEIGHT" fontSize={13} fontWeight="MEDIUM" />
+</Frame>
+</Frame>
+</Frame>
+<Frame name="chart" fills={[]} width={670} height={176}>
+<Rectangle name="rule-0" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={664} height={1} />
+<Rectangle name="rule-1" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={56.667} width={664} height={1} />
+<Rectangle name="rule-2" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={113.333} width={664} height={1} />
+<Rectangle name="rule-3" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={170} width={664} height={1} />
+<Vector name="area" fills={[{ type: 'SOLID', color: '{theme#accent}', opacity: 0.13, visible: true }]} x={0} y={12.526} width={664} height={157.474} vectorPaths={[{ windingRule: 'NONZERO', data: 'M0.0 136.0C17.5 136.0 17.5 143.2 34.9 143.2C52.4 143.2 52.4 128.9 69.9 128.9C87.4 128.9 87.4 137.8 104.8 137.8C122.3 137.8 122.3 121.7 139.8 121.7C157.3 121.7 157.3 107.4 174.7 107.4C192.2 107.4 192.2 114.6 209.7 114.6C227.2 114.6 227.2 98.4 244.6 98.4C262.1 98.4 262.1 103.8 279.6 103.8C297.1 103.8 297.1 82.3 314.5 82.3C332.0 82.3 332.0 89.5 349.5 89.5C366.9 89.5 366.9 73.4 384.4 73.4C401.9 73.4 401.9 78.8 419.4 78.8C436.8 78.8 436.8 57.3 454.3 57.3C471.8 57.3 471.8 46.6 489.3 46.6C506.7 46.6 506.7 53.7 524.2 53.7C541.7 53.7 541.7 30.4 559.2 30.4C576.6 30.4 576.6 35.8 594.1 35.8C611.6 35.8 611.6 12.6 629.1 12.6C646.5 12.6 646.5 -0.0 664.0 -0.0L664.0 157.5L0.0 157.5Z' }]} />
+<Vector name="line" fills={[]} strokes={[{ type: 'SOLID', color: '{theme#accent}' }]} x={0} y={12.526} width={664} height={143.158} strokeWeight={2} strokeAlign="CENTER" strokeCap="ROUND" strokeJoin="ROUND" vectorPaths={[{ windingRule: 'NONZERO', data: 'M0.0 136.0C17.5 136.0 17.5 143.2 34.9 143.2C52.4 143.2 52.4 128.9 69.9 128.9C87.4 128.9 87.4 137.8 104.8 137.8C122.3 137.8 122.3 121.7 139.8 121.7C157.3 121.7 157.3 107.4 174.7 107.4C192.2 107.4 192.2 114.6 209.7 114.6C227.2 114.6 227.2 98.4 244.6 98.4C262.1 98.4 262.1 103.8 279.6 103.8C297.1 103.8 297.1 82.3 314.5 82.3C332.0 82.3 332.0 89.5 349.5 89.5C366.9 89.5 366.9 73.4 384.4 73.4C401.9 73.4 401.9 78.8 419.4 78.8C436.8 78.8 436.8 57.3 454.3 57.3C471.8 57.3 471.8 46.6 489.3 46.6C506.7 46.6 506.7 53.7 524.2 53.7C541.7 53.7 541.7 30.4 559.2 30.4C576.6 30.4 576.6 35.8 594.1 35.8C611.6 35.8 611.6 12.6 629.1 12.6C646.5 12.6 646.5 -0.0 664.0 -0.0' }]} />
+<Rectangle name="today" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} x={663} y={0} width={1} height={170} />
+<Ellipse name="now" fills={[{ type: 'SOLID', color: '{theme#accent}' }]} x={659} y={7.526} width={10} height={10} />
+</Frame>
+<Frame name="months" fills={[]} width={670} height={16} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="FIXED" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER" primaryAxisAlignItems="SPACE_BETWEEN">
+<Text name="month-March" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="March" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="REGULAR" />
+<Text name="month-April" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="April" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="REGULAR" />
+<Text name="month-May" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="May" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="REGULAR" />
+</Frame>
+</Frame>
+<Frame name="metrics" fills={[]} layoutMode="VERTICAL" itemSpacing={16} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO">
+<Frame name="in" fills={[{ type: 'SOLID', color: '{theme#panel}' }]} strokes={[{ type: 'SOLID', color: '{theme#line}' }]} width={242} height={110} strokeWeight={1} cornerRadius="{radius#panel}" layoutMode="VERTICAL" itemSpacing={6} paddingTop={16} paddingBottom={16} paddingLeft={20} paddingRight={20} primaryAxisSizingMode="AUTO" counterAxisSizingMode="FIXED">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Coming in this month" textAutoResize="WIDTH_AND_HEIGHT" fontSize={13} fontWeight="REGULAR" />
+<Text name="value" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="612,400" textAutoResize="WIDTH_AND_HEIGHT" fontSize={22} fontWeight="SEMI_BOLD" letterSpacing={-0.4} />
+<Text name="note" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="18 invoices open" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="REGULAR" />
+</Frame>
+<Frame name="out" fills={[{ type: 'SOLID', color: '{theme#panel}' }]} strokes={[{ type: 'SOLID', color: '{theme#line}' }]} width={242} height={110} strokeWeight={1} cornerRadius="{radius#panel}" layoutMode="VERTICAL" itemSpacing={6} paddingTop={16} paddingBottom={16} paddingLeft={20} paddingRight={20} primaryAxisSizingMode="AUTO" counterAxisSizingMode="FIXED">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Going out this month" textAutoResize="WIDTH_AND_HEIGHT" fontSize={13} fontWeight="REGULAR" />
+<Text name="value" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="236,963" textAutoResize="WIDTH_AND_HEIGHT" fontSize={22} fontWeight="SEMI_BOLD" letterSpacing={-0.4} />
+<Text name="note" fills={[{ type: 'SOLID', color: '{theme#due}' }]} characters="4 payments due" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="REGULAR" />
+</Frame>
+<Frame name="runway" fills={[{ type: 'SOLID', color: '{theme#panel}' }]} strokes={[{ type: 'SOLID', color: '{theme#line}' }]} width={242} height={110} strokeWeight={1} cornerRadius="{radius#panel}" layoutMode="VERTICAL" itemSpacing={6} paddingTop={16} paddingBottom={16} paddingLeft={20} paddingRight={20} primaryAxisSizingMode="AUTO" counterAxisSizingMode="FIXED">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="Runway" textAutoResize="WIDTH_AND_HEIGHT" fontSize={13} fontWeight="REGULAR" />
+<Text name="value" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="19 months" textAutoResize="WIDTH_AND_HEIGHT" fontSize={22} fontWeight="SEMI_BOLD" letterSpacing={-0.4} />
+<Text name="note" fills={[{ type: 'SOLID', color: '{theme#paid}' }]} characters="2 more than in April" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="REGULAR" />
+</Frame>
+</Frame>
+</Frame>
+<Frame name="payments" fills={[{ type: 'SOLID', color: '{theme#panel}' }]} strokes={[{ type: 'SOLID', color: '{theme#line}' }]} width={968} height={344} strokeWeight={1} cornerRadius="{radius#panel}" clipsContent={true} layoutMode="VERTICAL" itemSpacing={0} paddingTop={1} paddingBottom={1} paddingLeft={1} paddingRight={1} primaryAxisSizingMode="AUTO" counterAxisSizingMode="FIXED">
+<Frame name="heading" fills={[]} width={966} height={56} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={10} paddingBottom={10} paddingLeft={20} paddingRight={20} primaryAxisSizingMode="FIXED" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER" primaryAxisAlignItems="SPACE_BETWEEN">
+<Text name="title" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="Next payments" textAutoResize="WIDTH_AND_HEIGHT" fontSize={15} fontWeight="SEMI_BOLD" />
+<Instance name="all" component="Button" props={{ kind: 'plain', label: 'See all' }} />
+</Frame>
+<Rectangle name="rule-0" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={966} height={1} />
+<Instance name="payment-1" component="Payment" props={{ initials: 'NW', name: 'Northwind Freight', kind: 'Supplier', date: '14 May', amount: '12,480.00' }}>
+<Slot name="state">
+<Instance name="status" component="Status" props={{ state: 'paid' }} />
+</Slot>
+</Instance>
+<Rectangle name="rule-1" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={966} height={1} />
+<Instance name="payment-2" component="Payment" props={{ initials: 'HA', name: 'Hale & Osei', kind: 'Legal', date: '15 May', amount: '6,200.00' }}>
+<Slot name="state">
+<Instance name="status" component="Status" props={{ state: 'due' }} />
+</Slot>
+</Instance>
+<Rectangle name="rule-2" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={966} height={1} />
+<Instance name="payment-3" component="Payment" props={{ initials: 'LT', name: 'Lumen Tooling', kind: 'Supplier', date: '16 May', amount: '31,945.50' }}>
+<Slot name="state">
+<Instance name="status" component="Status" props={{ state: 'due' }} />
+</Slot>
+</Instance>
+<Rectangle name="rule-3" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={966} height={1} />
+<Instance name="payment-4" component="Payment" props={{ initials: 'BC', name: 'Brook Cloud', kind: 'Software', date: '9 May', amount: '2,318.00' }}>
+<Slot name="state">
+<Instance name="status" component="Status" props={{ state: 'late' }} />
+</Slot>
+</Instance>
+<Rectangle name="rule-4" fills={[{ type: 'SOLID', color: '{theme#line}' }]} x={0} y={0} width={966} height={1} />
+<Instance name="payment-5" component="Payment" props={{ initials: 'PR', name: 'Payroll, May', kind: 'Salaries', date: '28 May', amount: '184,020.75' }}>
+<Slot name="state">
+<Instance name="status" component="Status" props={{ state: 'due' }} />
+</Slot>
+</Instance>
+</Frame>
+</Frame>
+</Frame>
+</Page>

@@ -1,5 +1,0 @@
-{
-  "id": "quilt",
-  "files": ["**/*.uidx"],
-  "assets": ["assets/**"]
-}

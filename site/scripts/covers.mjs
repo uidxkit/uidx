@@ -1,162 +1,177 @@
 /**
- * The picture on each lesson card: the lesson's idea, in the shapes of the
- * quilt example. The names in `fill` are the site's own art colors.
+ * The picture on each lesson card: the lesson's idea as a line drawing. Lines
+ * are gray, surfaces are filled, and blue marks the one thing the lesson is
+ * about.
  */
-const box = (x, y, w, h, fill, rx = 0) =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="var(--art-${fill})"/>`
-const dot = (cx, cy, r, fill) =>
-  `<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--art-${fill})"/>`
-const path = (d, fill) => `<path d="${d}" fill="var(--art-${fill})"/>`
-const line = (d, color, width = 3) =>
-  `<path d="${d}" fill="none" stroke="var(--art-${color})" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`
-const pointer = (x, y, fill = 'night') =>
-  `<path d="M0 0L0 40L11 30L19 47L28 43L20 26L34 25Z" transform="translate(${x} ${y})" fill="var(--art-${fill})" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`
-const handle = (x, y) =>
-  `<rect x="${x - 5}" y="${y - 5}" width="10" height="10" fill="#fff" stroke="var(--art-cobalt)" stroke-width="3"/>`
-const frame = (x, y, w, h) =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="var(--art-cobalt)" stroke-width="3"/>${handle(x, y)}${handle(x + w, y)}${handle(x, y + h)}${handle(x + w, y + h)}`
-const leaf = (x, y, s, fill) =>
-  path(
-    `M${x} ${y}c${s * 0.55} 0 ${s} ${s * 0.45} ${s} ${s}c${-s * 0.55} 0 ${-s} ${-s * 0.45} ${-s} ${-s}Z`,
-    fill,
+const rect = (kind, x, y, w, h, rx = 0) =>
+  `<rect class="${kind}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}"/>`
+const circle = (kind, cx, cy, r) => `<circle class="${kind}" cx="${cx}" cy="${cy}" r="${r}"/>`
+const path = (kind, d) => `<path class="${kind}" d="${d}"/>`
+const each = (items, draw) => items.map(draw).join('')
+const text = (x, y, w) => rect('words', x, y, w, 6, 3)
+const handle = (x, y) => rect('handle', x - 4, y - 4, 8, 8)
+const selected = (x, y, w, h) =>
+  rect('mark', x, y, w, h) +
+  each(
+    [
+      [x, y],
+      [x + w, y],
+      [x, y + h],
+      [x + w, y + h],
+    ],
+    ([a, b]) => handle(a, b),
   )
-const pot = (x, y, fill = 'coral') =>
-  box(x - 8, y, 96, 20, fill, 5) + path(`M${x} ${y + 20}h80l-9 62h-62Z`, fill)
-const plant = (x, y, a = 'pine', b = 'cobalt') =>
-  leaf(x - 24, y - 84, 64, a) +
-  path(`M${x + 104} ${y - 98}c-34 0 -62 28 -62 98c34 0 62 -28 62 -98Z`, b) +
-  pot(x, y)
-const code = (x, y, widths, fill) =>
-  widths.map(([indent, w], i) => box(x + indent, y + i * 22, w, 9, fill, 4.5)).join('')
+const pointer = (x, y) =>
+  `<path class="pointer" transform="translate(${x} ${y})" d="M0 0L0 26L7.2 19.5L12.5 31L18 28.6L12.9 17.3L22 16.5Z"/>`
+const leaf = (kind, x, y, s) =>
+  path(
+    kind,
+    `M${x} ${y}c${s * 0.55} 0 ${s} ${s * 0.45} ${s} ${s}c${-s * 0.55} 0 ${-s} ${-s * 0.45} ${-s} ${-s}Z`,
+  )
+const code = (x, y, widths) => each(widths, ([indent, w], i) => text(x + indent, y + i * 18, w))
 
 const COVERS = {
-  'designers/1': [
-    'butter',
-    dot(130, 120, 62, 'coral') + box(212, 58, 112, 124, 'cobalt', 14) + pointer(182, 126),
-  ],
-  'designers/2': ['blush', plant(160, 148) + frame(136, 50, 128, 100)],
-  'designers/3': [
-    'mint',
-    dot(100, 120, 44, 'pine') +
-      dot(200, 120, 44, 'coral') +
-      dot(300, 120, 44, 'butter') +
-      [68, 168, 268].map((x) => box(x, 184, 64, 12, 'night', 6)).join(''),
-  ],
-  'designers/4': [
-    'sky',
-    box(110, 36, 180, 168, 'milk', 14) +
-      box(126, 52, 148, 62, 'cobalt', 8) +
-      box(126, 114, 148, 16, 'coral') +
-      box(126, 130, 100, 14, 'night', 7) +
-      box(126, 144, 148, 16, 'coral') +
-      box(126, 160, 64, 28, 'pine', 14),
-  ],
-  'designers/5': [
-    'lilac',
-    [64, 160, 256]
-      .map((x, i) => box(x, 80, 80, 80, 'milk', 12) + leaf(x + 14, 94, 52, i ? 'coral' : 'cobalt'))
-      .join('') + frame(58, 74, 92, 92),
-  ],
-  'designers/6': [
-    'coral',
-    box(120, 44, 160, 44, 'night', 22) +
-      box(120, 98, 160, 44, 'butter', 22) +
-      box(120, 152, 160, 44, 'blush', 22) +
-      pointer(236, 116),
-  ],
-  'designers/7': [
-    'pine',
-    box(56, 40, 288, 160, 'milk', 14) +
-      box(76, 58, 120, 14, 'night', 7) +
-      [76, 164, 252]
-        .map(
-          (x, i) =>
-            box(x, 86, 72, 96, ['blush', 'butter', 'mint'][i], 10) +
-            leaf(x + 16, 104, 40, ['pine', 'coral', 'cobalt'][i]),
-        )
-        .join(''),
-  ],
-  'developers/1': [
-    'night',
-    box(64, 48, 272, 144, 'milk', 14) +
-      line('M92 92l20 18l-20 18', 'coral', 8) +
-      box(126, 122, 72, 9, 'cobalt', 4.5) +
-      dot(284, 120, 28, 'butter'),
-  ],
-  'developers/2': [
-    'butter',
-    ['cobalt', 'coral', 'pine']
-      .map(
-        (c, i) =>
-          dot(96, 68 + i * 52, 18, c) + box(130, 60 + i * 52, [150, 190, 120][i], 16, 'night', 8),
-      )
-      .join(''),
-  ],
-  'developers/3': [
-    'mint',
-    box(130, 40, 140, 160, 'milk', 14) +
-      box(146, 56, 108, 68, 'coral', 8) +
-      box(146, 138, 80, 12, 'night', 6) +
-      box(146, 160, 52, 12, 'cobalt', 6) +
-      frame(130, 40, 140, 160),
-  ],
-  'developers/4': [
-    'cobalt',
-    box(60, 92, 120, 56, 'butter', 28) +
-      code(
-        216,
-        68,
-        [
-          [0, 90],
-          [20, 110],
-          [20, 70],
-          [20, 96],
-          [0, 56],
-        ],
-        'milk',
-      ),
-  ],
-  'developers/5': [
-    'blush',
+  // The canvas and its panels.
+  'designers/1':
+    rect('panel', 60, 40, 280, 160, 8) +
+    path('line', 'M122 40V200M278 40V200') +
+    each([0, 1, 2, 3], (i) => text(74, 60 + i * 18, [34, 26, 30, 20][i])) +
+    each([0, 1, 2], (i) => rect('line', 290, 58 + i * 28, 38, 16, 3)) +
+    selected(156, 82, 88, 64) +
+    pointer(228, 128),
+  // Drawing a plant with the pen.
+  'designers/2':
+    path('line', 'M168 150h64l-7 46h-50Z') +
+    path('line', 'M200 150C200 118 214 92 246 74C250 110 234 138 200 150Z') +
+    path('accent', 'M200 150C196 112 176 78 136 62C134 104 156 140 200 150Z') +
+    path('mark', 'M136 62L176 44M136 62L118 96') +
+    circle('handle', 176, 44, 4) +
+    circle('handle', 118, 96, 4) +
+    handle(136, 62) +
+    handle(200, 150),
+  // Colors with names.
+  'designers/3': each(
     [
-      ['cobalt', 44],
-      ['pine', 98],
-      ['night', 152],
-    ]
-      .map(
-        ([c, y]) =>
-          box(76, y, 128, 44, c, 22) + line(`M224 ${y + 22}h44`, c, 5) + dot(300, y + 22, 18, c),
-      )
-      .join(''),
-  ],
-  'developers/6': [
-    'sky',
-    box(56, 48, 176, 144, 'milk', 14) +
-      box(74, 66, 140, 60, 'pine', 8) +
-      box(74, 140, 90, 12, 'night', 6) +
-      box(74, 162, 56, 14, 'coral', 7) +
-      code(
-        256,
-        70,
-        [
-          [0, 60],
-          [16, 76],
-          [16, 50],
-          [16, 70],
-          [0, 40],
-        ],
-        'cobalt',
-      ),
-  ],
+      ['accent', 78],
+      ['solid', 46],
+      ['line', 60],
+    ],
+    ([kind, w], i) =>
+      rect('panel', 90, 46 + i * 52, 220, 42, 8) +
+      rect(kind, 102, 56 + i * 52, 22, 22, 5) +
+      text(140, 64 + i * 52, w) +
+      text(262, 64 + i * 52, 34),
+  ),
+  // A card whose spacing is set by auto layout.
+  'designers/4':
+    rect('panel', 130, 32, 140, 176, 10) +
+    rect('line', 146, 48, 108, 62, 5) +
+    rect('accent', 146, 110, 108, 16) +
+    text(146, 131, 72) +
+    rect('accent', 146, 142, 108, 16) +
+    rect('line', 146, 162, 60, 28, 6) +
+    path('mark', 'M284 110H296M284 126H296M290 110V126'),
+  // One component and its copies.
+  'designers/5':
+    each(
+      [56, 164, 272],
+      (x, i) =>
+        rect('panel', x, 84, 72, 72, 8) + leaf(i === 0 ? 'accent' : 'line', x + 16, 100, 40),
+    ) + selected(56, 84, 72, 72),
+  // Three states of a button.
+  'designers/6':
+    each(
+      ['solid', 'accent', 'line'],
+      (kind, i) =>
+        rect(kind, 134, 46 + i * 54, 132, 38, 8) +
+        rect(kind === 'line' ? 'words' : 'cut', 172, 62 + i * 54, 56, 6, 3),
+    ) + pointer(244, 122),
+  // The finished page.
+  'designers/7':
+    rect('panel', 60, 36, 280, 168, 8) +
+    text(78, 54, 40) +
+    each([0, 1, 2], (i) => text(246 + i * 28, 54, 18)) +
+    path('line', 'M60 74H340') +
+    each(
+      [78, 166, 254],
+      (x, i) =>
+        rect('line', x, 90, 68, 68, 5) +
+        leaf(i === 1 ? 'accent' : 'line', x + 18, 106, 32) +
+        text(x, 170, 44) +
+        text(x, 184, 26),
+    ),
+  // A terminal.
+  'developers/1':
+    rect('panel', 80, 44, 240, 152, 8) +
+    path('line', 'M80 70H320') +
+    each([0, 1, 2], (i) => circle('line', 96 + i * 14, 57, 3.5)) +
+    path('mark', 'M100 92l10 9l-10 9') +
+    text(122, 98, 92) +
+    text(100, 126, 130) +
+    text(100, 144, 84) +
+    rect('accent', 100, 162, 9, 16),
+  // Raw values, and the names that point at them.
+  'developers/2':
+    each(
+      [52, 104, 156],
+      (y, i) =>
+        rect(['accent', 'solid', 'line'][i], 88, y, 32, 32, 6) +
+        rect('panel', 216, y, 100, 32, 6) +
+        text(230, y + 13, [52, 40, 62][i]),
+    ) +
+    path('mark', 'M120 68H216') +
+    path('line', 'M120 120H216M120 172H216'),
+  // A component made of parts.
+  'developers/3':
+    rect('panel', 140, 36, 120, 168, 10) +
+    rect('line', 154, 50, 92, 74, 5) +
+    text(154, 138, 64) +
+    text(154, 153, 38) +
+    rect('accent', 154, 170, 58, 20, 5) +
+    selected(140, 36, 120, 168),
+  // The button and the lines that describe it.
+  'developers/4':
+    rect('accent', 60, 100, 112, 40, 8) +
+    rect('cut', 88, 117, 56, 6, 3) +
+    path('line', 'M200 48V192') +
+    code(228, 69, [
+      [0, 76],
+      [16, 92],
+      [16, 60],
+      [16, 80],
+      [16, 48],
+      [0, 44],
+    ]),
+  // Each value of a property chooses a drawing.
+  'developers/5': each(
+    [48, 104, 160],
+    (y, i) =>
+      rect('panel', 72, y, 96, 32, 6) +
+      text(86, y + 13, [44, 58, 36][i]) +
+      path(i === 1 ? 'mark' : 'line', `M168 ${y + 16}H232`) +
+      rect(['solid', 'accent', 'line'][i], 232, y, 96, 32, 8),
+  ),
+  // The drawing beside its file.
+  'developers/6':
+    rect('panel', 56, 44, 288, 152, 8) +
+    path('line', 'M200 44V196') +
+    rect('line', 78, 66, 100, 60, 5) +
+    text(78, 140, 62) +
+    rect('accent', 78, 158, 48, 18, 5) +
+    rect('soft', 201, 118, 142, 18) +
+    code(218, 70, [
+      [0, 60],
+      [14, 84],
+      [14, 52],
+      [14, 76],
+      [14, 58],
+      [0, 40],
+    ]),
 }
 
-/** `{ field, art }`: a background color and a drawing for lesson `id`. */
+/** The drawing for lesson `id`. It takes its colors from the page. */
 export function cover(id) {
-  const found = COVERS[id]
-  if (!found) throw new Error(`Lesson ${id} has no cover. Add one to scripts/covers.mjs.`)
-  const [field, art] = found
-  return {
-    field,
-    art: `<svg class="cover" viewBox="0 0 400 240" aria-hidden="true" style="background:var(--art-${field})">${art}</svg>`,
-  }
+  const art = COVERS[id]
+  if (!art) throw new Error(`Lesson ${id} has no cover. Add one to scripts/covers.mjs.`)
+  return `<svg class="cover" viewBox="0 0 400 240" aria-hidden="true">${art}</svg>`
 }

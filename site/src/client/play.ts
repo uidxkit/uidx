@@ -176,7 +176,7 @@ const query = new URLSearchParams(location.search)
 // The file stays out of the way of a drawing, except in the course that teaches it.
 showPanel(query.get('project')?.startsWith('developers/') ?? false)
 const wide = matchMedia('(min-width: 900px)')
-const begin = (): void => void start(query.get('project') ?? 'night-market', query.get('page'))
+const begin = (): void => void start(query.get('project') ?? 'meridian', query.get('page'))
 // The canvas is a 10 MB download, so a phone that can't use it never asks.
 if (wide.matches) begin()
 else wide.addEventListener('change', begin, { once: true })

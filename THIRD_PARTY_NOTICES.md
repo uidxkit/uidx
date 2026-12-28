@@ -23,10 +23,9 @@ notices, and the CanvasKit notice, and is served beside the viewer. Building fai
 if a bundled JavaScript dependency has no known license text. Additional notices
 above fill gaps in upstream npm archives; retain them when updating dependencies.
 
-The website in `site/`, which is not part of the npm release, uses the Onest and
+The website in `site/`, which is not part of the npm release, uses the Geist and
 Commit Mono fonts (SIL OFL 1.1). Their licenses are published beside the font
-files as `assets/fonts.txt`. The lettering in the Night Market example is drawn
-from Bagel Fat One (SIL OFL 1.1).
+files as `assets/fonts.txt`.
 
 The npm release includes this document, `third-party/licenses/`, and licenses
 inside bundled dependency directories. The `pptxgenjs` and locally patched

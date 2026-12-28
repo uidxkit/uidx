@@ -1,0 +1,29 @@
+---
+id: button
+---
+
+## Core Intent
+
+One main action per screen. Everything else is quiet.
+
+## Visual Contract
+
+<Page>
+<Component name="Button" x={0} y={0} props={{ label: { type: 'TEXT', default: 'New payment' } }} variants={{ kind: ['main', 'quiet', 'plain'] }}>
+<Variant kind="main">
+<Frame name="box" fills={[{ type: 'SOLID', color: '{theme#accent}' }]} width={120} height={36} cornerRadius="{radius#control}" layoutMode="HORIZONTAL" itemSpacing={8} paddingTop={9} paddingBottom={9} paddingLeft={14} paddingRight={14} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER" primaryAxisAlignItems="CENTER">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#on-accent}' }]} characters="{label}" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="MEDIUM" />
+</Frame>
+</Variant>
+<Variant kind="quiet">
+<Frame name="box" fills={[{ type: 'SOLID', color: '{theme#panel}' }]} strokes={[{ type: 'SOLID', color: '{theme#line}' }]} strokeWeight={1} width={120} height={36} cornerRadius="{radius#control}" layoutMode="HORIZONTAL" itemSpacing={8} paddingTop={9} paddingBottom={9} paddingLeft={14} paddingRight={14} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER" primaryAxisAlignItems="CENTER">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="{label}" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="MEDIUM" />
+</Frame>
+</Variant>
+<Variant kind="plain">
+<Frame name="box" fills={[]} width={120} height={36} cornerRadius="{radius#control}" layoutMode="HORIZONTAL" itemSpacing={8} paddingTop={9} paddingBottom={9} paddingLeft={14} paddingRight={14} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER" primaryAxisAlignItems="CENTER">
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="{label}" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="MEDIUM" />
+</Frame>
+</Variant>
+</Component>
+</Page>

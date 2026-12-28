@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { execFile, spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -10,12 +10,16 @@ const run = promisify(execFile)
  * Pictures of an example's pages, drawn by uidx itself.
  *
  * It works on a copy, because opening a project adds the skills and settings
- * that belong in a real one.
+ * that belong in a real one. `edit` can change the text of a file in that copy.
  */
-export async function renderPages(site, example, pages, out, port) {
+export async function renderPages(site, example, pages, out, port, edit) {
   const cli = resolve(site, '../packages/cli/dist/uidx.js')
   const root = await mkdtemp(join(tmpdir(), 'uidx-site-'))
   await cp(join(example, '.uidx'), join(root, '.uidx'), { recursive: true })
+  if (edit) {
+    const file = join(root, '.uidx', edit.file)
+    await writeFile(file, edit.change(await readFile(file, 'utf8')))
+  }
   await writeFile(join(root, 'package.json'), '{ "name": "example", "private": true }\n')
   const server = spawn(process.execPath, [cli, 'dev', '--no-open', '--port', String(port)], {
     cwd: root,

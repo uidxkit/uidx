@@ -10,13 +10,13 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@fontsource-variable/onest": "^6.0.1",
+    "@fontsource-variable/geist": "^6.0.1",
     "@fontsource/commit-mono": "^6.0.0",
+    "@types/node": "^26.6.11",
     "@uidx/format": "workspace:*",
     "@uidx/server": "workspace:*",
     "@uidx/viewer": "workspace:*",
     "@uidxkit/uidx": "workspace:*",
-    "@types/node": "^26.6.11",
     "esbuild": "0.28.1",
     "marked": "^18.4.4",
     "shiki": "^4.8.2",

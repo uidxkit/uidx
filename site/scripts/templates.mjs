@@ -7,7 +7,7 @@ export const logo = `<svg class="logo" viewBox="0 0 144 80" role="img" aria-labe
 const SECTIONS = [
   ['Learn', 'tutorials/'],
   ['Examples', 'examples/'],
-  ['For developers', 'developers/'],
+  ['Developers', 'developers/'],
   ['Install', 'install/'],
 ]
 

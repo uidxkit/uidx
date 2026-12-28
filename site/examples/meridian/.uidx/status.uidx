@@ -1,0 +1,32 @@
+---
+id: status
+---
+
+## Core Intent
+
+The word says it. The color helps you find it.
+
+## Visual Contract
+
+<Page>
+<Component name="Status" x={0} y={0} variants={{ state: ['paid', 'due', 'late'] }}>
+<Variant state="paid">
+<Frame name="box" fills={[{ type: 'SOLID', color: '{theme#paid-soft}' }]} width={70} height={22} cornerRadius="{radius#pill}" layoutMode="HORIZONTAL" itemSpacing={6} paddingTop={4} paddingBottom={4} paddingLeft={9} paddingRight={9} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER">
+<Ellipse name="dot" fills={[{ type: 'SOLID', color: '{theme#paid}' }]} x={0} y={0} width={6} height={6} />
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#paid}' }]} characters="Paid" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="MEDIUM" />
+</Frame>
+</Variant>
+<Variant state="due">
+<Frame name="box" fills={[{ type: 'SOLID', color: '{theme#due-soft}' }]} width={70} height={22} cornerRadius="{radius#pill}" layoutMode="HORIZONTAL" itemSpacing={6} paddingTop={4} paddingBottom={4} paddingLeft={9} paddingRight={9} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER">
+<Ellipse name="dot" fills={[{ type: 'SOLID', color: '{theme#due}' }]} x={0} y={0} width={6} height={6} />
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#due}' }]} characters="Due" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="MEDIUM" />
+</Frame>
+</Variant>
+<Variant state="late">
+<Frame name="box" fills={[{ type: 'SOLID', color: '{theme#late-soft}' }]} width={70} height={22} cornerRadius="{radius#pill}" layoutMode="HORIZONTAL" itemSpacing={6} paddingTop={4} paddingBottom={4} paddingLeft={9} paddingRight={9} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO" counterAxisAlignItems="CENTER">
+<Ellipse name="dot" fills={[{ type: 'SOLID', color: '{theme#late}' }]} x={0} y={0} width={6} height={6} />
+<Text name="label" fills={[{ type: 'SOLID', color: '{theme#late}' }]} characters="Late" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="MEDIUM" />
+</Frame>
+</Variant>
+</Component>
+</Page>

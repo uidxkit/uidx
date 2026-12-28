@@ -9,7 +9,7 @@ import { projectFiles, zip } from '../src/zip.ts'
 import { buildCanvas } from './canvas.mjs'
 import { cover } from './covers.mjs'
 import { developersPage } from './developers.mjs'
-import { gallery, homePage, lessonCards } from './home.mjs'
+import { BRANDS, gallery, homePage, lessonCards } from './home.mjs'
 import { createMarkdown, escape, splitFrontmatter } from './markdown.mjs'
 import { renderPages } from './render.mjs'
 import { createTemplates, logo } from './templates.mjs'
@@ -18,7 +18,7 @@ import { tokensCss } from './tokens.mjs'
 const site = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(import.meta.url)
 
-const EXAMPLES = ['roost', 'night-market', 'harbor', 'fern-shop', 'quilt', 'uidx-site']
+const EXAMPLES = ['meridian', 'halden', 'harbor', 'fern-shop', 'uidx-site']
 const TRACKS = [
   {
     id: 'designers',
@@ -43,6 +43,14 @@ const readPages = async (folder) => {
     if (errors.length > 0) throw new Error(`${folder}/${name}: ${errors[0].message}`)
   }
   return pages
+}
+
+/** The text of a tokens page with one of its colors changed. */
+const recolor = (source, name, hex) => {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
+  const variable = new RegExp(`(name="${name}"\\s+type="COLOR"\\s+value=)\\{\\{[^}]*\\}\\}`)
+  if (!variable.test(source)) throw new Error(`There is no color called ${name}.`)
+  return source.replace(variable, `$1{{ r: ${r}, g: ${g}, b: ${b}, a: 1 }}`)
 }
 
 /** Width and height, from the first bytes of a PNG. */
@@ -71,12 +79,12 @@ export async function build({
   ].join('\n')
   await write('assets/site.css', css)
   for (const [from, to] of [
-    ['@fontsource-variable/onest/files/onest-latin-wght-normal.woff2', 'onest.woff2'],
+    ['@fontsource-variable/geist/files/geist-latin-wght-normal.woff2', 'geist.woff2'],
     ['@fontsource/commit-mono/files/commit-mono-latin-400-normal.woff2', 'commit-mono.woff2'],
   ]) {
     await cp(require.resolve(from), join(out, 'assets', to))
   }
-  const licenses = ['@fontsource-variable/onest/LICENSE', '@fontsource/commit-mono/LICENSE'].map(
+  const licenses = ['@fontsource-variable/geist/LICENSE', '@fontsource/commit-mono/LICENSE'].map(
     (file) => readFile(require.resolve(file), 'utf8'),
   )
   await write('assets/fonts.txt', (await Promise.all(licenses)).join('\n\n'))
@@ -104,7 +112,7 @@ export async function build({
   const t = createTemplates({
     base,
     origin,
-    assets: { css: 'assets/site.css', js: 'assets/site.js', font: 'assets/onest.woff2' },
+    assets: { css: 'assets/site.css', js: 'assets/site.js', font: 'assets/geist.woff2' },
   })
   const paths = []
   const page = async (options) => {
@@ -145,7 +153,7 @@ export async function build({
         number,
         body,
         path: `tutorials/${track.id}/${basename(name, '.md')}/`,
-        ...cover(`${track.id}/${number}`),
+        art: cover(`${track.id}/${number}`),
         label: data.title,
       })
       const checkpoint = join(site, 'lessons', track.id, String(number))
@@ -182,6 +190,24 @@ export async function build({
         4460 + index * 10,
       ),
     ),
+    ...BRANDS.map((brand, index) =>
+      renderPages(
+        site,
+        join(site, 'examples/meridian'),
+        ['dark', 'light'].map((mode) => ({
+          file: 'day.uidx',
+          address: mode,
+          to: `modes/${brand.id}-${mode}.png`,
+        })),
+        join(out, 'pictures'),
+        4460 + (examples.length + index) * 10,
+        {
+          file: 'tokens.uidx',
+          change: (source) =>
+            recolor(recolor(source, 'brand', brand.dark), 'brand-deep', brand.light),
+        },
+      ),
+    ),
   ])
   const picture = async (id, file, alt, extra = '') => {
     const path = `pictures/${id}/${basename(file, '.uidx')}.png`
@@ -196,7 +222,7 @@ export async function build({
     description:
       'uidx is a free, open source design canvas that keeps your work next to your product. Try it in your browser or follow the lessons for designers.',
     className: 'front',
-    body: await homePage({ t, tracks, examples, picture }),
+    body: await homePage({ t, md, tracks, examples, picture }),
   })
   await page({
     path: 'developers/',
@@ -287,7 +313,7 @@ export async function build({
           groups,
           path: lesson.path,
           label: `${track.title}: lesson ${lesson.number} of ${track.lessons.length}`,
-          head: `<header class="lesson-head" style="background:var(--art-${lesson.field})"><div><div><p>${track.title}, lesson ${lesson.number} of ${track.lessons.length}. About ${lesson.minutes} minutes.</p><h1>${escape(lesson.title)}</h1><p class="lede">${escape(lesson.summary)}</p><p class="actions">${actions}</p></div>${lesson.art}</div></header>`,
+          head: `<header class="lesson-head"><div><div><p>${track.title}, lesson ${lesson.number} of ${track.lessons.length}. About ${lesson.minutes} minutes.</p><h1>${escape(lesson.title)}</h1><p class="lede">${escape(lesson.summary)}</p><p class="actions">${actions}</p></div>${lesson.art}</div></header>`,
           article: `${video}${md.render(lesson.body)}${practice}${t.pager(track.lessons[index - 1], track.lessons[index + 1])}`,
         }),
       })
@@ -307,7 +333,7 @@ export async function build({
       const name = basename(file, '.uidx')
       const drawn = file.startsWith('tokens')
         ? ''
-        : `<div class="picture" style="background:var(--art-${example.field})">${await picture(example.id, file, `The ${name} page, drawn by uidx`, lead ? 'fetchpriority="high"' : '')}</div>`
+        : `<div class="picture">${await picture(example.id, file, `The ${name} page, drawn by uidx`, lead ? 'fetchpriority="high"' : '')}</div>`
       const source = example.files[file].trimEnd()
       return `<section class="part"><h2 id="${name}">${name}</h2><p>${md.inline(about)}</p>${drawn}<details><summary>Read ${file} <span>${source.split('\n').length} lines</span></summary>${md.code(source, 'uidx')}</details><p><a href="${t.play(example.id, file)}">Open this page in the canvas</a></p></section>`
     }

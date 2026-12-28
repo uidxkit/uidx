@@ -1,0 +1,33 @@
+---
+id: payment
+---
+
+## Core Intent
+
+One payment in a list. Amounts line up on the right, so a column of them can be
+added up by eye.
+
+## Visual Contract
+
+<Page>
+<Component name="Payment" fills={[{ type: 'SOLID', color: '{theme#panel}' }]} x={0} y={0} width={966} height={56} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={12} paddingBottom={12} paddingLeft={20} paddingRight={20} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER" primaryAxisAlignItems="SPACE_BETWEEN" props={{ initials: { type: 'TEXT', default: 'NW' }, name: { type: 'TEXT', default: 'Northwind Freight' }, kind: { type: 'TEXT', default: 'Supplier' }, date: { type: 'TEXT', default: '14 May' }, amount: { type: 'TEXT', default: '12,480.00' } }}>
+<Frame name="who" fills={[]} width={330} height={32} layoutMode="HORIZONTAL" itemSpacing={12} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER">
+<Frame name="badge" fills={[{ type: 'SOLID', color: '{theme#raised}' }]} width={32} height={32} cornerRadius={8} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER" primaryAxisAlignItems="CENTER">
+<Text name="initials" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="{initials}" textAutoResize="WIDTH_AND_HEIGHT" fontSize={12} fontWeight="SEMI_BOLD" />
+</Frame>
+<Text name="name" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="{name}" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="MEDIUM" />
+</Frame>
+<Frame name="type" fills={[]} width={210} height={20} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER" primaryAxisAlignItems="MIN">
+<Text name="kind" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="{kind}" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="REGULAR" />
+</Frame>
+<Frame name="when" fills={[]} width={90} height={20} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER" primaryAxisAlignItems="MIN">
+<Text name="date" fills={[{ type: 'SOLID', color: '{theme#muted}' }]} characters="{date}" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="REGULAR" />
+</Frame>
+<Slot name="state" width={90} height={22} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER">
+<Instance name="status" component="Status" />
+</Slot>
+<Frame name="sum" fills={[]} width={150} height={20} layoutMode="HORIZONTAL" itemSpacing={0} paddingTop={0} paddingBottom={0} paddingLeft={0} paddingRight={0} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER" primaryAxisAlignItems="MAX">
+<Text name="amount" fills={[{ type: 'SOLID', color: '{theme#text}' }]} characters="{amount}" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} fontWeight="MEDIUM" />
+</Frame>
+</Component>
+</Page>

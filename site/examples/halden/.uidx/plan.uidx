@@ -1,0 +1,497 @@
+---
+id: plan
+---
+
+## Core Intent
+
+The ground floor of Cove House, drawn with rectangles and the pen. Red marks
+measurements, and nothing else.
+
+## Visual Contract
+
+<Page>
+  <Frame
+    name="sheet"
+    fills={[{ type: 'SOLID', color: '{color#paper}' }]}
+    x={0}
+    y={0}
+    width={1090}
+    height={760}
+  >
+    <Frame
+      name="plan"
+      fills={[]}
+      x={90}
+      y={110}
+      width={930}
+      height={610}
+    >
+      <Rectangle
+        name="wall-n"
+        fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={0}
+        y={0}
+        width={840}
+        height={13.5}
+      />
+      <Rectangle
+        name="wall-w"
+        fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={0}
+        y={0}
+        width={13.5}
+        height={495}
+      />
+      <Rectangle
+        name="wall-s-1"
+        fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={0}
+        y={481.5}
+        width={322.5}
+        height={13.5}
+      />
+      <Rectangle
+        name="wall-s-2"
+        fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={442.5}
+        y={481.5}
+        width={397.5}
+        height={13.5}
+      />
+      <Rectangle
+        name="wall-e-1"
+        fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={826.5}
+        y={0}
+        width={13.5}
+        height={180}
+      />
+      <Rectangle
+        name="wall-e-2"
+        fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={826.5}
+        y={300}
+        width={13.5}
+        height={195}
+      />
+      <Rectangle
+        name="wall-core-1"
+        fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={300}
+        y={0}
+        width={13.5}
+        height={195}
+      />
+      <Rectangle
+        name="wall-core-2"
+        fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={300}
+        y={285}
+        width={13.5}
+        height={210}
+      />
+      <Rectangle
+        name="wall-bed-1"
+        fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={570}
+        y={0}
+        width={13.5}
+        height={135}
+      />
+      <Rectangle
+        name="wall-bed-2"
+        fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={570}
+        y={225}
+        width={13.5}
+        height={90}
+      />
+      <Rectangle
+        name="wall-bath"
+        fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={570}
+        y={301.5}
+        width={256.5}
+        height={13.5}
+      />
+      <Vector
+        name="door-1"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#stone}' }]}
+        x={313.5}
+        y={195}
+        width={90}
+        height={90}
+        strokeWeight={1}
+        strokeAlign="CENTER"
+        strokeCap="ROUND"
+        strokeJoin="ROUND"
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 0L0 90.0C49.7 90.0 90.0 49.7 90.0 0' }]}
+      />
+      <Vector
+        name="door-2"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#stone}' }]}
+        x={480}
+        y={135}
+        width={90}
+        height={90}
+        strokeWeight={1}
+        strokeAlign="CENTER"
+        strokeCap="ROUND"
+        strokeJoin="ROUND"
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M90.0 0L90.0 90.0C40.3 90.0 0 49.7 0 0' }]}
+      />
+      <Vector
+        name="door-main"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#stone}' }]}
+        x={322.5}
+        y={361.5}
+        width={120}
+        height={120}
+        strokeWeight={1}
+        strokeAlign="CENTER"
+        strokeCap="ROUND"
+        strokeJoin="ROUND"
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M120.0 0L120.0 120.0C53.7 120.0 0 66.3 0 0' }]}
+      />
+      <Rectangle
+        name="table"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={90}
+        y={90}
+        width={135}
+        height={69}
+        strokeWeight={1}
+        cornerRadius={0}
+      />
+      <Rectangle
+        name="chair-0"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={102}
+        y={63}
+        width={36}
+        height={18}
+        strokeWeight={1}
+        cornerRadius={4.5}
+      />
+      <Rectangle
+        name="chair-1"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={174}
+        y={63}
+        width={36}
+        height={18}
+        strokeWeight={1}
+        cornerRadius={4.5}
+      />
+      <Rectangle
+        name="chair-2"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={102}
+        y={168}
+        width={36}
+        height={18}
+        strokeWeight={1}
+        cornerRadius={4.5}
+      />
+      <Rectangle
+        name="chair-3"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={174}
+        y={168}
+        width={36}
+        height={18}
+        strokeWeight={1}
+        cornerRadius={4.5}
+      />
+      <Rectangle
+        name="sofa"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={45}
+        y={345}
+        width={195}
+        height={72}
+        strokeWeight={1}
+        cornerRadius={9}
+      />
+      <Rectangle
+        name="sofa-back"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={45}
+        y={396}
+        width={195}
+        height={21}
+        strokeWeight={1}
+        cornerRadius={6}
+      />
+      <Rectangle
+        name="rug"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={66}
+        y={255}
+        width={156}
+        height={66}
+        strokeWeight={1}
+        cornerRadius={0}
+      />
+      <Rectangle
+        name="bed"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={630}
+        y={36}
+        width={156}
+        height={129}
+        strokeWeight={1}
+        cornerRadius={6}
+      />
+      <Rectangle
+        name="pillow-1"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={642}
+        y={45}
+        width={60}
+        height={33}
+        strokeWeight={1}
+        cornerRadius={6}
+      />
+      <Rectangle
+        name="pillow-2"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={714}
+        y={45}
+        width={60}
+        height={33}
+        strokeWeight={1}
+        cornerRadius={6}
+      />
+      <Rectangle
+        name="counter"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={345}
+        y={27}
+        width={195}
+        height={39}
+        strokeWeight={1}
+        cornerRadius={0}
+      />
+      <Rectangle
+        name="hob-0"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={369}
+        y={36}
+        width={21}
+        height={21}
+        strokeWeight={1}
+        cornerRadius={10.5}
+      />
+      <Rectangle
+        name="hob-1"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={408}
+        y={36}
+        width={21}
+        height={21}
+        strokeWeight={1}
+        cornerRadius={10.5}
+      />
+      <Rectangle
+        name="hob-2"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={447}
+        y={36}
+        width={21}
+        height={21}
+        strokeWeight={1}
+        cornerRadius={10.5}
+      />
+      <Rectangle
+        name="bath"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={600}
+        y={354}
+        width={90}
+        height={105}
+        strokeWeight={1}
+        cornerRadius={15}
+      />
+      <Rectangle
+        name="basin"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={735}
+        y={435}
+        width={54}
+        height={30}
+        strokeWeight={1}
+        cornerRadius={9}
+      />
+      <Rectangle
+        name="desk"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={459}
+        y={414}
+        width={102}
+        height={51}
+        strokeWeight={1}
+        cornerRadius={0}
+      />
+      <Rectangle
+        name="glass-0"
+        fills={[{ type: 'SOLID', color: '{color#paper}' }]}
+        x={60}
+        y={4.5}
+        width={180}
+        height={4.5}
+      />
+      <Rectangle
+        name="glass-1"
+        fills={[{ type: 'SOLID', color: '{color#paper}' }]}
+        x={360}
+        y={4.5}
+        width={165}
+        height={4.5}
+      />
+      <Rectangle
+        name="glass-2"
+        fills={[{ type: 'SOLID', color: '{color#paper}' }]}
+        x={615}
+        y={4.5}
+        width={165}
+        height={4.5}
+      />
+      <Rectangle
+        name="glass-3"
+        fills={[{ type: 'SOLID', color: '{color#paper}' }]}
+        x={615}
+        y={486}
+        width={180}
+        height={4.5}
+      />
+      <Vector
+        name="terrace-1"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={829.5}
+        y={180}
+        width={1.5}
+        height={120}
+        strokeWeight={1.2}
+        strokeAlign="CENTER"
+        strokeCap="ROUND"
+        strokeJoin="ROUND"
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 0L0 120.0' }]}
+      />
+      <Vector
+        name="terrace-2"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#ink}' }]}
+        x={837}
+        y={180}
+        width={1.5}
+        height={120}
+        strokeWeight={1.2}
+        strokeAlign="CENTER"
+        strokeCap="ROUND"
+        strokeJoin="ROUND"
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 0L0 120.0' }]}
+      />
+      <Vector
+        name="north"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#signal}' }]}
+        x={882}
+        y={30}
+        width={36}
+        height={90}
+        strokeWeight={1.4}
+        strokeAlign="CENTER"
+        strokeCap="ROUND"
+        strokeJoin="ROUND"
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M18.0 0.0L18.0 90.0M18.0 0.0L6.0 27.0M18.0 0.0L30.0 27.0' }]}
+      />
+      <Vector
+        name="measure"
+        fills={[]}
+        strokes={[{ type: 'SOLID', color: '{color#signal}' }]}
+        x={0}
+        y={540}
+        width={840}
+        height={18}
+        strokeWeight={1.2}
+        strokeAlign="CENTER"
+        strokeCap="ROUND"
+        strokeJoin="ROUND"
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M0.0 0.0L0.0 18.0M0.0 9.0L840.0 9.0M840.0 0.0L840.0 18.0M306.0 0.0L306.0 18.0M576.0 0.0L576.0 18.0' }]}
+      />
+      <Text
+        name="size-0"
+        fills={[{ type: 'SOLID', color: '{color#signal}' }]}
+        x={129}
+        y={564}
+        characters="5,100"
+        textAutoResize="WIDTH_AND_HEIGHT"
+        fontSize={11}
+        fontWeight="REGULAR"
+      />
+      <Text
+        name="size-1"
+        fills={[{ type: 'SOLID', color: '{color#signal}' }]}
+        x={420}
+        y={564}
+        characters="4,500"
+        textAutoResize="WIDTH_AND_HEIGHT"
+        fontSize={11}
+        fontWeight="REGULAR"
+      />
+      <Text
+        name="size-2"
+        fills={[{ type: 'SOLID', color: '{color#signal}' }]}
+        x={681}
+        y={564}
+        characters="4,400"
+        textAutoResize="WIDTH_AND_HEIGHT"
+        fontSize={11}
+        fontWeight="REGULAR"
+      />
+    </Frame>
+    <Text
+      name="title"
+      fills={[{ type: 'SOLID', color: '{color#ink}' }]}
+      x={90}
+      y={48}
+      characters="Cove House, ground floor"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={20}
+      fontWeight="MEDIUM"
+    />
+    <Text
+      name="scale"
+      fills={[{ type: 'SOLID', color: '{color#stone}' }]}
+      x={968}
+      y={52}
+      characters="1:50"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={15}
+      fontWeight="REGULAR"
+    />
+  </Frame>
+</Page>
