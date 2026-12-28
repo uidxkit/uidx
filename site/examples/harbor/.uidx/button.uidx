@@ -1,0 +1,72 @@
+---
+id: button
+---
+
+## Core Intent
+
+Primary is for the one thing the screen is for. Everything else is quiet.
+
+## Visual Contract
+
+<Page>
+  <Component
+    name="Button"
+    x={80}
+    y={80}
+    props={{ label: { type: 'TEXT', default: 'Post a delay' } }}
+    variants={{ kind: ['primary', 'quiet'] }}
+  >
+    <Variant kind="primary">
+      <Frame
+        name="container"
+        layoutMode="HORIZONTAL"
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        primaryAxisAlignItems="CENTER"
+        counterAxisAlignItems="CENTER"
+        paddingLeft="{space#md}"
+        paddingRight="{space#md}"
+        paddingTop={10}
+        paddingBottom={10}
+        cornerRadius="{radius#sm}"
+        fills={[{ type: 'SOLID', color: '{theme#accent}' }]}
+      >
+        <Text
+          name="label"
+          characters="{label}"
+          textAutoResize="WIDTH_AND_HEIGHT"
+          fontSize={14}
+          fontWeight="SEMI_BOLD"
+          fills={[{ type: 'SOLID', color: '{theme#on-accent}' }]}
+        />
+      </Frame>
+    </Variant>
+    <Variant kind="quiet">
+      <Frame
+        name="container"
+        layoutMode="HORIZONTAL"
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        primaryAxisAlignItems="CENTER"
+        counterAxisAlignItems="CENTER"
+        paddingLeft="{space#md}"
+        paddingRight="{space#md}"
+        paddingTop={10}
+        paddingBottom={10}
+        cornerRadius="{radius#sm}"
+        fills={[{ type: 'SOLID', color: '{theme#surface}' }]}
+        strokes={[{ type: 'SOLID', color: '{theme#line}' }]}
+        strokeWeight={1}
+      >
+        <Text
+          name="label"
+          characters="{label}"
+          textAutoResize="WIDTH_AND_HEIGHT"
+          fontSize={14}
+          fontWeight="SEMI_BOLD"
+          fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+        />
+      </Frame>
+    </Variant>
+  </Component>
+</Page>

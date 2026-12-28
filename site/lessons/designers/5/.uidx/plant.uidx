@@ -1,0 +1,58 @@
+---
+id: "plant"
+---
+
+## Core Intent
+
+Describe what this page is for.
+
+## Visual Contract
+
+<Page>
+  <Component
+    name="Plant"
+    x={334}
+    y={235}
+    width={160}
+    height={160}
+    fills={[{ opacity: 1, visible: true, type: 'SOLID', color: '{palette#mist}' }]}
+  >
+    <Vector
+      name="leaf"
+      x={37.21}
+      y={25.88}
+      width={44.04}
+      height={74.12}
+      fills={[{ opacity: 1, visible: true, type: 'SOLID', color: { r: 0.4824, g: 0.6275, b: 0.3569, a: 1 } }]}
+      vectorPaths={[{ windingRule: 'NONZERO', data: 'M42.79 74.12C42.79 74.12 16.79 71.12 6.79 48.12C-3.21 25.12 -3.21 -5.88 -3.21 -5.88C-3.21 -5.88 27.79 -2.88 37.79 21.12C47.79 45.12 42.79 74.12 42.79 74.12Z' }]}
+    />
+    <Ellipse
+      name="dark-leaf"
+      x={85}
+      y={20}
+      width={28}
+      height={70}
+      fills={[{ opacity: 1, visible: true, type: 'SOLID', color: '{palette#leaf}' }]}
+      rotation={27.65}
+    />
+    <Rectangle
+      name="pot"
+      x={55}
+      y={101}
+      width={50}
+      height={44}
+      fills={[{ opacity: 1, visible: true, type: 'SOLID', color: '{palette#clay}' }]}
+      cornerRadius={8}
+    />
+    <Rectangle
+      name="rim"
+      x={49}
+      y={92}
+      width={62}
+      height={13}
+      fills={[{ opacity: 1, visible: true, type: 'SOLID', color: '{palette#clay}' }]}
+      cornerRadius={4}
+    />
+  </Component>
+
+</Page>

@@ -1,0 +1,44 @@
+---
+id: day-and-night
+---
+
+## Core Intent
+
+The board twice, from one component. Only the `modes` on the frame around it
+differ, which is how a review can catch a color that works by day and vanishes
+at night.
+
+## Visual Contract
+
+<Page>
+  <Frame
+    name="day"
+    x={80}
+    y={80}
+    layoutMode="VERTICAL"
+    primaryAxisSizingMode="AUTO"
+    counterAxisSizingMode="AUTO"
+    fills={[]}
+    modes={{ theme: 'light' }}
+  >
+    <Instance
+      name="day-board"
+      component="Board"
+    />
+  </Frame>
+  <Frame
+    name="night"
+    x={896}
+    y={80}
+    layoutMode="VERTICAL"
+    primaryAxisSizingMode="AUTO"
+    counterAxisSizingMode="AUTO"
+    fills={[]}
+    modes={{ theme: 'dark' }}
+  >
+    <Instance
+      name="night-board"
+      component="Board"
+    />
+  </Frame>
+</Page>

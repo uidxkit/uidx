@@ -1,0 +1,5 @@
+{
+  "id": "uidx-site",
+  "files": ["**/*.uidx"],
+  "assets": ["assets/**"]
+}

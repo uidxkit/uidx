@@ -1,0 +1,35 @@
+---
+id: tokens
+---
+
+## Visual Contract
+
+<Tokens>
+  <Collection name="palette" tier="primitive">
+    <Variable name="blue" type="COLOR" value={{ r: 0.145, g: 0.388, b: 0.922, a: 1 }} />
+    <Variable
+      name="ink"
+      type="COLOR"
+      value={{ r: 0.059, g: 0.09, b: 0.165, a: 1 }}
+    />
+    <Variable name="blue-dark" type="COLOR" value={{ r: 0.11, g: 0.3, b: 0.85, a: 1 }} />
+    <Variable name="gray" type="COLOR" value={{ r: 0.58, g: 0.64, b: 0.72, a: 1 }} />
+    <Variable name="white" type="COLOR" value={{ r: 1, g: 1, b: 1, a: 1 }} />
+  </Collection>
+  <Collection name="space" tier="primitive">
+    <Variable name="md" type="FLOAT" value={16} />
+    <Variable name="sm" type="FLOAT" value={8} />
+    <Variable name="lg" type="FLOAT" value={24} />
+  </Collection>
+  <Collection name="radius" tier="primitive">
+    <Variable name="md" type="FLOAT" value={12} />
+  </Collection>
+  <Collection name="color" tier="semantic">
+    <Variable name="action" type="COLOR" value="{palette#blue}" />
+    <Variable name="action-hover" type="COLOR" value="{palette#blue-dark}" />
+    <Variable name="disabled" type="COLOR" value="{palette#gray}" />
+    <Variable name="text" type="COLOR" value="{palette#ink}" />
+    <Variable name="on-action" type="COLOR" value="{palette#white}" />
+    <Variable name="surface" type="COLOR" value="{palette#white}" />
+  </Collection>
+</Tokens>

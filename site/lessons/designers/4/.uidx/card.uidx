@@ -1,0 +1,57 @@
+---
+id: "card"
+---
+
+## Core Intent
+
+Describe what this page is for.
+
+## Visual Contract
+
+<Page>
+  <Frame
+    name="card"
+    x={280}
+    y={110}
+    width={260}
+    height={247}
+    fills={[{ type: 'SOLID', color: '{color#surface}' }]}
+    layoutMode="VERTICAL"
+    paddingLeft="{space#md}"
+    paddingRight="{space#md}"
+    paddingTop="{space#md}"
+    paddingBottom="{space#md}"
+    itemSpacing="{space#sm}"
+    cornerRadius="{radius#soft}"
+    effects={[{ type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.25 }, offset: { x: 0, y: 4 }, radius: 4, spread: 0, visible: true }]}
+    primaryAxisSizingMode="AUTO"
+  >
+    <Frame
+      name="photo"
+      x={16}
+      y={16}
+      width={228}
+      height={160}
+      fills={[{ type: 'SOLID', color: '{palette#mist}' }]}
+      cornerRadius="{radius#soft}"
+    />
+    <Text
+      name="text-1"
+      x={20}
+      y={210}
+      characters="Rubber plant"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={18}
+      fontWeight="SEMI_BOLD"
+      fills={[{ opacity: 1, visible: true, type: 'SOLID', color: '{color#text}' }]}
+    />
+    <Text
+      name="text-2"
+      x={20}
+      y={260}
+      characters="$24"
+      textAutoResize="WIDTH_AND_HEIGHT"
+    />
+  </Frame>
+
+</Page>

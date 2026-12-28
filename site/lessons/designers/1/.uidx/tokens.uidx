@@ -1,0 +1,20 @@
+---
+id: tokens
+---
+
+## Visual Contract
+
+<Tokens>
+  <Collection name="palette" tier="primitive">
+    <Variable name="ink" type="COLOR" value={{ r: 0.122, g: 0.161, b: 0.137, a: 1 }} />
+  </Collection>
+  <Collection name="space" tier="primitive">
+    <Variable name="sm" type="FLOAT" value={8} />
+  </Collection>
+  <Collection name="radius" tier="primitive">
+    <Variable name="soft" type="FLOAT" value={12} />
+  </Collection>
+  <Collection name="color" tier="semantic">
+    <Variable name="text" type="COLOR" value="{palette#ink}" />
+  </Collection>
+</Tokens>

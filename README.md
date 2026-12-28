@@ -121,6 +121,9 @@ The CLI also supports reading, creating, editing, and rendering pages. See the
 
 ## Documentation
 
+Installation guides, tutorials and examples you can open in your browser are at
+[uidxkit.github.io/uidx](https://uidxkit.github.io/uidx/).
+
 - [Drawing icons and custom graphics](docs/graphics-tools.md)
 - [Fonts](docs/fonts.md)
 - [Property vocabulary](docs/property-vocabulary.md)

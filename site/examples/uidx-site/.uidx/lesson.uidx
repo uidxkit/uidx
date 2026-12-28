@@ -1,0 +1,47 @@
+---
+id: lesson
+---
+
+## Core Intent
+
+One lesson in a list. The number is there because the order matters.
+
+## Visual Contract
+
+<Page>
+  <Component
+    name="Lesson"
+    x={80}
+    y={80}
+    width={520}
+    layoutMode="HORIZONTAL"
+    counterAxisSizingMode="AUTO"
+    itemSpacing="{space#md}"
+    paddingTop={14}
+    paddingBottom={14}
+    fills={[{ type: 'SOLID', color: '{theme#background}' }]}
+    strokes={[{ type: 'SOLID', color: '{theme#line}' }]}
+    strokeTopWeight={0}
+    strokeRightWeight={0}
+    strokeBottomWeight={1}
+    strokeLeftWeight={0}
+    props={{ number: { type: 'TEXT', default: '1' }, title: { type: 'TEXT', default: 'Find your way around the canvas' } }}
+  >
+    <Text
+      name="number"
+      characters="{number}"
+      width={16}
+      textAutoResize="HEIGHT"
+      fontSize={17}
+      fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+    />
+    <Text
+      name="title"
+      characters="{title}"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={17}
+      fontWeight="MEDIUM"
+      fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+    />
+  </Component>
+</Page>

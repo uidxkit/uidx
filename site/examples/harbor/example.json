@@ -1,0 +1,19 @@
+{
+  "title": "Harbor departures",
+  "summary": "A ferry operator's departures board, by day and by night. One set of components, two color modes.",
+  "about": [
+    "The duty manager keeps this board open all morning. It has to answer two questions from across the room: what leaves next, and is anything wrong.",
+    "Look here for color modes, slots, and a component made of other components. The night board is not a second drawing. It's the same component inside a frame set to dark."
+  ],
+  "try": "Open the tokens page and change `buoy`. The main button follows by day but not by night, because the night board points at `buoy-light`.",
+  "cover": "board.uidx",
+  "pages": {
+    "day-and-night.uidx": "The same component twice, with a different mode on the frame around it.",
+    "board.uidx": "The whole screen, built from the parts below.",
+    "departure.uidx": "One sailing. The status at the end is a slot, so a row can hold any status.",
+    "status.uidx": "Three tones. The word carries the meaning, and the color repeats it.",
+    "metric.uidx": "A number, with one line that says whether to do anything about it.",
+    "button.uidx": "Primary and quiet.",
+    "tokens.uidx": "Raw colors in `palette`, and the names the screens use in `theme`, each with a light and a dark value."
+  }
+}

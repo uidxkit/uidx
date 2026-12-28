@@ -1,0 +1,17 @@
+{
+  "title": "Fern Shop",
+  "summary": "The plant shop page from the designer tutorials, finished.",
+  "about": [
+    "This is where the seven lessons for designers end up: a plant drawn with the pen, a card that contains it, a button with three states, and a page that uses them all.",
+    "It's the smallest complete design system here, so it's a good one to take apart."
+  ],
+  "try": "Open the tokens page and change `leaf` to `#8A3B4A`. Every button and every dark leaf turns berry red.",
+  "cover": "shop.uidx",
+  "pages": {
+    "shop.uidx": "The page. Three product cards on a shelf.",
+    "card.uidx": "The product card, with a name and a price each copy can change.",
+    "button.uidx": "Resting, hover and sold out.",
+    "plant.uidx": "The drawing: one pen path, one ellipse and two rectangles.",
+    "tokens.uidx": "Colors, three spaces and one corner radius."
+  }
+}

@@ -1,0 +1,58 @@
+---
+id: social
+---
+
+## Core Intent
+
+The picture shown when someone shares a link to the site.
+
+## Visual Contract
+
+<Page>
+  <Frame
+    name="social"
+    x={80}
+    y={80}
+    width={1200}
+    height={630}
+    modes={{ theme: 'dark' }}
+    fills={[{ type: 'SOLID', color: '{theme#background}' }]}
+  >
+    <Instance
+      name="logo"
+      component="Logo"
+      x={80}
+      y={80}
+    />
+    <Text
+      name="headline"
+      x={80}
+      y={250}
+      characters="Design in your repo."
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={104}
+      fontWeight="BOLD"
+      letterSpacing={-3}
+      fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+    />
+    <Text
+      name="lede"
+      x={80}
+      y={410}
+      characters="A design canvas that saves to text files next to your code."
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={34}
+      fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+    />
+    <Rectangle
+      name="selection"
+      x={64}
+      y={246}
+      width={1050}
+      height={136}
+      fills={[]}
+      strokes={[{ type: 'SOLID', color: '{theme#action}' }]}
+      strokeWeight={2}
+    />
+  </Frame>
+</Page>

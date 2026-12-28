@@ -1,0 +1,5 @@
+{
+  "id": "harbor",
+  "files": ["**/*.uidx"],
+  "assets": ["assets/**"]
+}

@@ -1,0 +1,254 @@
+---
+id: board
+---
+
+## Core Intent
+
+What the duty manager keeps open all morning. It answers two questions from
+across the room: what leaves next, and is anything wrong. The same board runs
+in dark mode on the night shift.
+
+## Visual Contract
+
+<Page>
+  <Component
+    name="Board"
+    x={80}
+    y={80}
+    width={768}
+    layoutMode="VERTICAL"
+    primaryAxisSizingMode="AUTO"
+    itemSpacing="{space#lg}"
+    paddingLeft="{space#xl}"
+    paddingRight="{space#xl}"
+    paddingTop="{space#xl}"
+    paddingBottom="{space#xl}"
+    fills={[{ type: 'SOLID', color: '{theme#background}' }]}
+  >
+    <Frame
+      name="header"
+      width={704}
+      layoutMode="HORIZONTAL"
+      counterAxisSizingMode="AUTO"
+      counterAxisAlignItems="CENTER"
+      primaryAxisAlignItems="SPACE_BETWEEN"
+      fills={[]}
+    >
+      <Frame
+        name="title"
+        layoutMode="VERTICAL"
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        itemSpacing="{space#xs}"
+        fills={[]}
+      >
+        <Text
+          name="heading"
+          characters="Morning departures"
+          textAutoResize="WIDTH_AND_HEIGHT"
+          fontSize={28}
+          fontWeight="BOLD"
+          fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+        />
+        <Text
+          name="date"
+          characters="Tuesday 14 May, West Pier"
+          textAutoResize="WIDTH_AND_HEIGHT"
+          fontSize={15}
+          fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+        />
+      </Frame>
+      <Frame
+        name="actions"
+        layoutMode="HORIZONTAL"
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        itemSpacing="{space#sm}"
+        fills={[]}
+      >
+        <Instance
+          name="print"
+          component="Button"
+          props={{ kind: 'quiet', label: 'Print the board' }}
+        />
+        <Instance
+          name="delay"
+          component="Button"
+        />
+      </Frame>
+    </Frame>
+    <Frame
+      name="metrics"
+      layoutMode="HORIZONTAL"
+      primaryAxisSizingMode="AUTO"
+      counterAxisSizingMode="AUTO"
+      itemSpacing="{space#md}"
+      fills={[]}
+    >
+      <Instance
+        name="on-time"
+        component="Metric"
+        width={224}
+      />
+      <Instance
+        name="passengers"
+        component="Metric"
+        width={224}
+        props={{ label: 'Passengers so far', value: '3,418', note: 'About usual for a Tuesday' }}
+      />
+      <Instance
+        name="wind"
+        component="Metric"
+        width={224}
+        props={{ label: 'Wind at the bar', value: '19 knots', note: 'Limit for Skerry is 25' }}
+      />
+    </Frame>
+    <Frame
+      name="departures"
+      width={704}
+      layoutMode="VERTICAL"
+      primaryAxisSizingMode="AUTO"
+      cornerRadius="{radius#md}"
+      clipsContent={true}
+      fills={[{ type: 'SOLID', color: '{theme#surface}' }]}
+      strokes={[{ type: 'SOLID', color: '{theme#line}' }]}
+      strokeWeight={1}
+      strokeAlign="OUTSIDE"
+    >
+      <Frame
+        name="columns"
+        width={704}
+        layoutMode="HORIZONTAL"
+        counterAxisSizingMode="AUTO"
+        paddingLeft="{space#lg}"
+        paddingTop={12}
+        paddingBottom={12}
+        fills={[]}
+      >
+        <Text
+          name="leaves"
+          characters="Leaves"
+          width={96}
+          textAutoResize="HEIGHT"
+          fontSize={13}
+          fontWeight="MEDIUM"
+          fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+        />
+        <Text
+          name="to"
+          characters="To"
+          width={200}
+          textAutoResize="HEIGHT"
+          fontSize={13}
+          fontWeight="MEDIUM"
+          fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+        />
+        <Text
+          name="ferry"
+          characters="Ferry"
+          width={168}
+          textAutoResize="HEIGHT"
+          fontSize={13}
+          fontWeight="MEDIUM"
+          fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+        />
+        <Text
+          name="berth"
+          characters="Berth"
+          width={72}
+          textAutoResize="HEIGHT"
+          fontSize={13}
+          fontWeight="MEDIUM"
+          fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+        />
+        <Text
+          name="status"
+          characters="Status"
+          width={100}
+          textAutoResize="HEIGHT"
+          fontSize={13}
+          fontWeight="MEDIUM"
+          fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+        />
+      </Frame>
+      <Instance
+        name="sailing-1"
+        component="Departure"
+        props={{ time: '07:40', route: 'Northgate', vessel: 'MV Curlew', berth: '2' }}
+      >
+        <Slot name="status">
+          <Instance
+            name="state"
+            component="Status"
+            props={{ tone: 'go', label: 'Boarding' }}
+          />
+        </Slot>
+      </Instance>
+      <Instance
+        name="sailing-2"
+        component="Departure"
+        props={{ time: '08:15', route: 'Sella Island', vessel: 'MV Tern', berth: '1' }}
+      >
+        <Slot name="status">
+          <Instance
+            name="state"
+            component="Status"
+            props={{ tone: 'go', label: 'On time' }}
+          />
+        </Slot>
+      </Instance>
+      <Instance
+        name="sailing-3"
+        component="Departure"
+        props={{ time: '08:30', route: 'Eastmole', vessel: 'MV Sandpiper', berth: '4' }}
+      >
+        <Slot name="status">
+          <Instance
+            name="state"
+            component="Status"
+            props={{ tone: 'wait', label: '20 min late' }}
+          />
+        </Slot>
+      </Instance>
+      <Instance
+        name="sailing-4"
+        component="Departure"
+        props={{ time: '09:05', route: 'Northgate', vessel: 'MV Avocet', berth: '2' }}
+      >
+        <Slot name="status">
+          <Instance
+            name="state"
+            component="Status"
+            props={{ tone: 'go', label: 'On time' }}
+          />
+        </Slot>
+      </Instance>
+      <Instance
+        name="sailing-5"
+        component="Departure"
+        props={{ time: '09:20', route: 'Outer Skerry', vessel: 'MV Dunlin', berth: '3' }}
+      >
+        <Slot name="status">
+          <Instance
+            name="state"
+            component="Status"
+            props={{ tone: 'stop', label: 'Cancelled' }}
+          />
+        </Slot>
+      </Instance>
+      <Instance
+        name="sailing-6"
+        component="Departure"
+        props={{ time: '09:45', route: 'Sella Island', vessel: 'MV Tern', berth: '1' }}
+      >
+        <Slot name="status">
+          <Instance
+            name="state"
+            component="Status"
+            props={{ tone: 'go', label: 'On time' }}
+          />
+        </Slot>
+      </Instance>
+    </Frame>
+  </Component>
+</Page>
