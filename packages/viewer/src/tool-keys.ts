@@ -57,14 +57,18 @@ export interface ToolKeyEvent {
  * *do* belong to the toolbar and put it back to selecting, where `undefined`
  * leaves the key for whatever else is listening.
  *
+ * Escape is the toolbar's only while something is `armed`. With nothing to put
+ * away it belongs to the canvas, which leaves a vector's points, steps out of a
+ * container or clears the selection; claiming it regardless disabled all three.
+ *
  * `event.code` rather than `event.key`, for the reason the zoom shortcuts give:
  * a letter is a different character on every layout, and a physical key is not.
  */
-export function toolFor(event: ToolKeyEvent): DrawingTool | null | undefined {
+export function toolFor(event: ToolKeyEvent, armed = true): DrawingTool | null | undefined {
   if (isTypingTarget(event)) return undefined
   // A modifier means the keystroke belongs to the platform or the browser.
   if (event.metaKey || event.ctrlKey || event.altKey) return undefined
-  if (event.code === 'Escape') return null
+  if (event.code === 'Escape') return armed ? null : undefined
   if (event.shiftKey && event.code === 'KeyP') return 'Pencil'
   if (event.shiftKey && event.code === 'KeyL') return 'Arrow'
   const tool = TOOL_KEYS[event.code]

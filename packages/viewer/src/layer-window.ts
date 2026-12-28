@@ -17,8 +17,21 @@
 /** The rail's `--row-h`, in CSS pixels. The stylesheet and this must agree. */
 export const ROW_HEIGHT = 24
 
-/** Rows rendered beyond each edge of the viewport, so a small scroll needs no re-render. */
-export const OVERSCAN = 8
+/**
+ * Rows rendered beyond each edge of the viewport.
+ *
+ * More than a wheel tick needs, because the browser scrolls the rail on its own
+ * while the page is busy drawing the canvas, and the rows it scrolls to can only
+ * be the ones already in the DOM. With a margin of eight, a scroll during a slow
+ * draw showed an empty rail.
+ */
+export const OVERSCAN = 60
+
+/**
+ * Up to this many rows the whole list is rendered, so no scroll can outrun it.
+ * A few hundred rows cost nothing measurable; the window is for the thousands.
+ */
+export const WHOLE_LIST = 400
 
 export interface RowWindow {
   /** Index of the first rendered row, inclusive. */

@@ -418,6 +418,8 @@ export function createCanvasController(
      */
     onVertexEdit?: (id: string | null) => void
     onVectorInfo?: (info: VectorEditInfo | null) => void
+    /** False while the canvas is kept off screen; its keys belong to what is on it. */
+    active?: () => boolean
     writable?: () => boolean
     onResize?: (
       id: string,
@@ -1581,6 +1583,7 @@ export function createCanvasController(
    * and something else again elsewhere.
    */
   const onKeyDown = (event: KeyboardEvent): void => {
+    if (options.active?.() === false) return
     if (event.defaultPrevented || isTypingTarget(event)) return
     if (
       (event.target as HTMLElement | null)?.tagName === 'BUTTON' &&
@@ -1881,6 +1884,8 @@ export function useCanvasControls(
      */
     onVertexEdit?: (id: string | null) => void
     onVectorInfo?: (info: VectorEditInfo | null) => void
+    /** False while the canvas is kept off screen; its keys belong to what is on it. */
+    active?: () => boolean
     writable?: () => boolean
     onResize?: (
       id: string,

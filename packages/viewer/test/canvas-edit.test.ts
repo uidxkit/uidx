@@ -38,7 +38,7 @@ class FakeTarget implements CanvasLike, KeyTarget {
 function harness(
   over: Partial<Record<string, Partial<EditableNode>>> = {},
   /** With `hooks`, the host commits moves and rotations, as `CanvasPane` does. */
-  options: { hooks?: boolean } = {},
+  options: { hooks?: boolean; active?: () => boolean } = {},
 ) {
   const nodes: Record<string, EditableNode> = {
     page: { id: 'page', x: 0, y: 0, width: 1000, height: 1000, layoutMode: 'NONE' },
@@ -299,6 +299,7 @@ function harness(
   let tool: string | null = null
   const controller = createCanvasController(canvas, editor, {
     keyTarget: keys,
+    active: options.active,
     ...(options.hooks
       ? {
           onMove: (id: string, at: { x: number; y: number }) => moves.push({ id, at }),
@@ -1279,6 +1280,15 @@ describe("editing a path's vertices (D12)", () => {
     h.keys.fire('keydown', { key: 'Escape', code: 'Escape' })
     expect(h.vertexEdits).toEqual(['vector', null])
     expect(h.vertexStates.at(-1)).toBeNull()
+  })
+
+  it('takes no keys while the canvas is kept behind another view', () => {
+    let active = true
+    const h = harness({}, { active: () => active })
+    enter(h)
+    active = false
+    h.keys.fire('keydown', { key: 'Escape', code: 'Escape' })
+    expect(h.vertexEdits).toEqual(['vector'])
   })
 
   it('does not step out of a container on the Escape that leaves', () => {

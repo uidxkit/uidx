@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onErrorCaptured, ref } from 'vue'
+import { onErrorCaptured, ref, watch } from 'vue'
 
 /**
  * Keeps one failing pane from taking the window with it (spec §11).
@@ -10,7 +10,14 @@ import { onErrorCaptured, ref } from 'vue'
  * those as well turns a rendering problem into a blank page, which is the one
  * outcome §11 rules out.
  */
-const props = defineProps<{ pane: string }>()
+const props = withDefaults(
+  defineProps<{
+    pane: string
+    /** False for a pane kept behind another view, where its error has no place. */
+    shown?: boolean
+  }>(),
+  { shown: true },
+)
 
 const error = ref<Error | null>(null)
 
@@ -23,11 +30,19 @@ onErrorCaptured((caught) => {
 function retry(): void {
   error.value = null
 }
+
+// Coming back to the pane is another try, as it is for one that was removed.
+watch(
+  () => props.shown,
+  (shown) => {
+    if (shown) retry()
+  },
+)
 </script>
 
 <template>
   <slot v-if="!error" />
-  <div v-else class="boundary" role="alert">
+  <div v-else-if="shown" class="boundary" role="alert">
     <h3>{{ props.pane }} failed to render</h3>
     <p class="message">{{ error.message }}</p>
     <p class="hint">

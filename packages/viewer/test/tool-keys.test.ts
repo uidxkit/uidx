@@ -22,6 +22,12 @@ describe('toolFor', () => {
    * to selecting; `undefined` means the key was never the toolbar's, and
    * whatever else is listening should still see it.
    */
+  it('leaves Escape to the canvas when nothing is armed', () => {
+    expect(toolFor(press('Escape'), false)).toBeUndefined()
+    expect(toolFor(press('Escape'), true)).toBeNull()
+    expect(toolFor(press('KeyV'), false)).toBeNull()
+  })
+
   it('disarms on V and Escape, and says so distinctly from ignoring a key', () => {
     expect(toolFor(press('KeyV'))).toBeNull()
     expect(toolFor(press('Escape'))).toBeNull()

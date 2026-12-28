@@ -6,6 +6,18 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+## 0.1.11 — 2026-12-29
+
+- Esc works on the canvas again: it leaves a vector's points, steps out of a
+  container and clears the selection. The toolbar was taking the key even with no
+  tool to put away.
+- Switching between Elements, Tokens and Fonts no longer rebuilds the canvas. Coming
+  back to Elements used to block the browser for about 0.8s, even on a small page.
+  It now takes a frame or two, and keeps the zoom and position.
+- The layers list no longer goes empty when it is scrolled while the page is busy
+  drawing. Lists of up to 400 rows are always complete, and longer ones keep more
+  rows ready.
+
 ## 0.1.10 — 2026-12-28
 
 - The canvas engine is now OpenPencil 0.19.0 (from 0.14.0). It draws in tiles and

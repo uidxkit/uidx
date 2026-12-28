@@ -88,7 +88,10 @@ function boundaryBottom(el: HTMLElement): number {
  * toggle, and closing here first would let its own click reopen the dialog.
  */
 function onDocumentKey(event: KeyboardEvent): void {
-  if (event.key === 'Escape') emit('close')
+  if (event.key !== 'Escape') return
+  // Claimed, or the canvas would clear the selection this dialog belongs to.
+  event.preventDefault()
+  emit('close')
 }
 function onDocumentPointer(event: Event): void {
   const target = event.target as HTMLElement | null

@@ -588,6 +588,16 @@ function adoptPage(file: string): boolean {
  */
 const view = ref<View>(HOME)
 
+/** Whether any page has been shown yet: until then there is no canvas to keep. */
+const canvasOpened = ref(false)
+watch(
+  () => view.value.kind === 'page',
+  (shown) => {
+    if (shown) canvasOpened.value = true
+  },
+  { immediate: true, flush: 'sync' },
+)
+
 /** A project always has an overview, including before its second page exists. */
 const canGoHome = computed(() => documentId.value !== null)
 
@@ -1443,7 +1453,7 @@ function onKeyDown(event: KeyboardEvent): void {
   }
   if (event.defaultPrevented) return
   if (connection.value !== 'open') return
-  const next = toolFor(event)
+  const next = toolFor(event, tool.value !== null || placing.value !== null)
   if (next !== undefined) {
     event.preventDefault()
     armTool(next)
@@ -1607,6 +1617,58 @@ onUnmounted(() => socket.close())
       </aside>
 
       <!--
+        Kept once opened, behind whatever other view is on screen. Its two WebGL
+        contexts are most of what opening a page costs, and removing the element
+        threw them away: every trip to the tokens and back compiled the shaders
+        and drew the page from nothing. `v-memo` stops the hidden canvas from
+        following edits made elsewhere (a fresh object never matches, `null`
+        always does); it takes all of them at once when it is shown again.
+      -->
+      <ErrorBoundary v-if="canvasOpened" pane="Canvas" :shown="view.kind === 'page'">
+        <CanvasPane
+          ref="canvasPane"
+          v-memo="[view.kind === 'page' ? {} : null]"
+          :class="{ stowed: view.kind !== 'page' }"
+          :stowed="view.kind !== 'page'"
+          :doc="sceneDoc"
+          :page="entry"
+          :diagnostics="diagnostics"
+          :tokens="tokens"
+          :scene-tokens="sceneTokens"
+          :selection="selection"
+          :tool="tool"
+          :placing="placing"
+          :writable="connection === 'open'"
+          :components="components"
+          :syncing="syncing"
+          @selection="selection = $event"
+          @patches="onCanvasPatches"
+          @moved="onMoved"
+          @notice="editorNotice = $event || null"
+          @vertex-edit="vertexEditing = $event"
+          @vector-info="vectorInfo = $event"
+          @drawing-done="armTool(null)"
+        >
+          <template #tools>
+            <EditToolbar
+              :tool="tool"
+              :can-delete="deletable !== null"
+              :can-make-component="componentSource !== null"
+              :placing="placing"
+              :can-place-instance="components.size > 0"
+              :can-add-slot="slotTarget !== null"
+              :writable="connection === 'open' && sceneDoc !== null"
+              @tool="armTool"
+              @remove="removeSelection"
+              @make-component="startMakeComponent"
+              @place-instance="picking = true"
+              @add-slot="addSlot"
+            />
+          </template>
+        </CanvasPane>
+      </ErrorBoundary>
+
+      <!--
         The dashboard takes the whole width rather than sitting in the canvas
         column. The three panes answer questions about one page — what is on it,
         what a node's properties are — and none of them has an answer while the
@@ -1668,46 +1730,6 @@ onUnmounted(() => socket.close())
       </template>
 
       <template v-else>
-        <ErrorBoundary pane="Canvas">
-          <CanvasPane
-            ref="canvasPane"
-            :doc="sceneDoc"
-            :page="entry"
-            :diagnostics="diagnostics"
-            :tokens="tokens"
-            :scene-tokens="sceneTokens"
-            :selection="selection"
-            :tool="tool"
-            :placing="placing"
-            :writable="connection === 'open'"
-            :components="components"
-            :syncing="syncing"
-            @selection="selection = $event"
-            @patches="onCanvasPatches"
-            @moved="onMoved"
-            @notice="editorNotice = $event || null"
-            @vertex-edit="vertexEditing = $event"
-            @vector-info="vectorInfo = $event"
-            @drawing-done="armTool(null)"
-          >
-            <template #tools>
-              <EditToolbar
-                :tool="tool"
-                :can-delete="deletable !== null"
-                :can-make-component="componentSource !== null"
-                :placing="placing"
-                :can-place-instance="components.size > 0"
-                :can-add-slot="slotTarget !== null"
-                :writable="connection === 'open' && sceneDoc !== null"
-                @tool="armTool"
-                @remove="removeSelection"
-                @make-component="startMakeComponent"
-                @place-instance="picking = true"
-                @add-slot="addSlot"
-              />
-            </template>
-          </CanvasPane>
-        </ErrorBoundary>
         <ErrorBoundary pane="Inspector">
           <PropertiesPane
             :doc="sceneDoc"
@@ -1788,6 +1810,7 @@ onUnmounted(() => socket.close())
   cursor: pointer;
 }
 .panes {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
@@ -1802,6 +1825,15 @@ onUnmounted(() => socket.close())
 }
 .panes.without-inspector {
   grid-template-columns: var(--rail-w) minmax(0, 1fr);
+}
+/*
+ * Out of the grid but exactly where and as big as it was, so that neither
+ * hiding nor showing the canvas resizes it, which would redraw it.
+ */
+.panes > .stowed {
+  position: absolute;
+  inset: 0 var(--inspector-w) 0 var(--rail-w);
+  visibility: hidden;
 }
 /* The rail owns navigation and session status, leaving the canvas full height. */
 .rail {
