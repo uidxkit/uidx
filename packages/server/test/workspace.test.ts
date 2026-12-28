@@ -176,6 +176,33 @@ describe('Workspace', () => {
     expect(files).toHaveLength(3)
   })
 
+  it('sends the page the client has open first, after what it is drawn from', async () => {
+    const page = (id: string, body: string) =>
+      `---\nid: ${id}\n---\n\n## Visual Contract\n\n<Page>\n${body}\n</Page>\n`
+    const use = (name: string) => `  <Instance name="use" component="${name}" />`
+    const define = (name: string, inside = '') =>
+      `  <Component name="${name}">\n    <Frame name="root">\n  ${inside}\n    </Frame>\n  </Component>`
+    await write('a-screen.uidx', page('a-screen', use('Card')))
+    await write('y-card.uidx', page('y-card', define('Card', `  ${use('Icon')}`)))
+    await write('z-icon.uidx', page('z-icon', define('Icon')))
+    const ws = await open()
+    const files = (opened?: string) =>
+      ws
+        .snapshot('loose.uidx', opened)
+        .slice(1)
+        .map((m) => (m as { file: string }).file)
+
+    expect(files('a-screen.uidx').slice(0, 4)).toEqual([
+      'tokens.uidx',
+      'y-card.uidx',
+      'z-icon.uidx',
+      'a-screen.uidx',
+    ])
+    // A page this document does not have leaves the entry page leading.
+    expect(files('gone.uidx').slice(0, 2)).toEqual(['tokens.uidx', 'loose.uidx'])
+    expect(files().slice(0, 2)).toEqual(['tokens.uidx', 'loose.uidx'])
+  })
+
   it('re-sends a page that binds to a token whose file changed', async () => {
     const ws = await open()
     expect(ws.dependentsOf('tokens.uidx')).toEqual(['bound.uidx'])

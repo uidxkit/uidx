@@ -1,4 +1,4 @@
-import { FLOW_MODES, fnv1a, Lowerer, parse, parseFragmentRoot, resolve } from './parse.js'
+import { FLOW_MODES, fnv1a, isWithin, Lowerer, parse, parseFragmentRoot, resolve } from './parse.js'
 import { applyPatch, applyPatches, PatchError } from './patch.js'
 import { componentVariants } from './variants.js'
 import { isAlias } from './alias.js'
@@ -79,7 +79,7 @@ const WRAP_CLOSE = '\n</Page>\n'
  * tens of milliseconds.
  *
  * Falls back to the full parse whenever the fast path cannot vouch for the
- * result: a change at the root or outside the tree, a fragment that does not
+ * result: a change to the root itself or outside the tree, a fragment that does not
  * lower cleanly, a sibling-name collision. Throws `PatchError` when even the
  * full parse refuses, exactly as `applyPatch`'s validation does.
  */
@@ -88,9 +88,9 @@ export function applyPatchesIncremental(
   patches: readonly UidxPatch[],
 ): IncrementalResult {
   // Plain attribute values first, one op at a time: the tree takes the new
-  // value and every offset after it moves, no parsing at all. What is left —
-  // structural ops, names, anything a check reads — goes through the
-  // re-lowering below in one batch.
+  // value and every offset after it moves, no parsing at all. A node added,
+  // removed or moved parses that node alone. What is left — names, anything a
+  // check reads — goes through the re-lowering below in one batch.
   let current = doc
   const rest: UidxPatch[] = []
   const changed: string[] = []
@@ -100,6 +100,14 @@ export function applyPatchesIncremental(
       if (next) {
         current = next
         if (!changed.includes(patch.address)) changed.push(patch.address)
+        continue
+      }
+    }
+    if (rest.length === 0 && isStructural(patch)) {
+      const next = takeStructure(current, patch)
+      if (next) {
+        current = next.doc
+        if (next.address !== null && !changed.includes(next.address)) changed.push(next.address)
         continue
       }
     }
@@ -229,6 +237,163 @@ function moveAfter(
     children: node.children.map((c) => moveAfter(c, from, delta, target, attrs)),
   }
   return moved
+}
+
+type StructuralPatch = Extract<UidxPatch, { op: 'insert-node' | 'remove-node' | 'move-node' }>
+
+const isStructural = (patch: UidxPatch): patch is StructuralPatch =>
+  patch.op === 'insert-node' || patch.op === 'remove-node' || patch.op === 'move-node'
+
+/** A document whose `sourceHash` is stale; the caller hashes once, at the end. */
+interface Step {
+  doc: UidxDocument
+  /** What was re-lowered or lost a child. */
+  address: string
+}
+
+/**
+ * One node inserted, removed or moved, without re-lowering its siblings.
+ *
+ * Re-lowering the parent is the honest general answer, and for a child of the
+ * page the parent *is* the page: adding one rectangle re-parsed the whole file,
+ * 2 s on a 24k-layer page. A parent that is not `SHAPED` checks nothing about its
+ * children but that their names differ, so only the node that arrived needs
+ * lowering. Returns null when that cannot be vouched for, and the caller
+ * re-lowers instead.
+ */
+function takeStructure(
+  doc: UidxDocument,
+  patch: StructuralPatch,
+): { doc: UidxDocument; address: string | null } | null {
+  let source: string
+  try {
+    source = applyPatch(doc.source, patch, { document: doc, validate: false }).source
+  } catch {
+    return null
+  }
+  if (source === doc.source) return { doc, address: null }
+  if (patch.op === 'insert-node') return insertedChild(doc, source, patch.parent, patch.index)
+  if (patch.op === 'remove-node') return removedChild(doc, source, patch.address)
+
+  // A move is the removal and then the insertion, each on its own terms: the
+  // two parents may be at opposite ends of the page.
+  let without: string
+  try {
+    const removal: UidxPatch = { op: 'remove-node', address: patch.address }
+    without = applyPatch(doc.source, removal, { document: doc, validate: false }).source
+  } catch {
+    return null
+  }
+  const removed = removedChild(doc, without, patch.address)
+  return removed && insertedChild(removed.doc, source, patch.newParent, patch.index)
+}
+
+/** The path from the root to `address`, root first. */
+function pathTo(doc: UidxDocument, address: string): UidxNode[] | null {
+  const node = resolve(doc.tree, address)
+  if (!node) return null
+  const path = [doc.tree]
+  let at = doc.tree
+  while (at !== node) {
+    const next = at.children.find((c) => c === node || isWithin(c.address, address))
+    if (!next) return null
+    path.push(next)
+    at = next
+  }
+  return path
+}
+
+const onlySpace = (text: string): boolean => /^[ \t\r]*$/.test(text)
+
+/** Whether nothing but whitespace follows the offset on its line. */
+function lineEndsAt(source: string, offset: number): boolean {
+  const newline = source.indexOf('\n', offset)
+  return onlySpace(source.slice(offset, newline === -1 ? source.length : newline))
+}
+
+function removedChild(doc: UidxDocument, source: string, address: string): Step | null {
+  const path = pathTo(doc, address)
+  if (!path || path.length < 2) return null
+  const node = path[path.length - 1]!
+  const ancestors = path.slice(0, -1)
+  const parent = ancestors[ancestors.length - 1]!
+  if (parent.synthetic) return null
+  if (SHAPED.has(parent.element)) {
+    // The parent's own checks read its children, so the parent is re-lowered.
+    return relower(doc, source, node.loc, true)
+  }
+  // Something else on the node's line would join another line once it is gone.
+  if (!onlySpace(doc.source.slice(lineStartOf(doc.source, node.loc.start), node.loc.start))) {
+    return null
+  }
+  if (!lineEndsAt(doc.source, node.loc.end)) return null
+  const delta = source.length - doc.source.length
+  const tree = respliced(ancestors, node.loc.end, delta, (children) =>
+    children.filter((_, i) => parent.children[i] !== node),
+  )
+  return { doc: { ...doc, tree, source }, address: parent.address }
+}
+
+function insertedChild(
+  doc: UidxDocument,
+  source: string,
+  parentAddress: string,
+  index: number,
+): Step | null {
+  const ancestors = pathTo(doc, parentAddress)
+  if (!ancestors) return null
+  const parent = ancestors[ancestors.length - 1]!
+  if (parent.synthetic) return null
+  // An empty parent changes its own tags to take a child, and is cheap to
+  // re-lower for the same reason.
+  if (SHAPED.has(parent.element) || parent.children.length === 0) {
+    return relower(doc, source, parent.loc, false)
+  }
+
+  const slot = Math.max(0, Math.min(index, parent.children.length))
+  const at = slot === 0 ? parent.openTagLoc.end : parent.children[slot - 1]!.loc.end
+  const delta = source.length - doc.source.length
+  // The splice has to be exactly one block, here, on lines of its own.
+  if (delta <= 0 || source.slice(0, at) !== doc.source.slice(0, at)) return null
+  if (source.slice(at + delta) !== doc.source.slice(at)) return null
+  if (!lineEndsAt(doc.source, at)) return null
+  const newline = source.indexOf('\n', at)
+  if (newline === -1 || newline >= at + delta || !onlySpace(source.slice(at, newline))) return null
+
+  const fresh = lowerAt(doc, ancestors, source, newline + 1, at + delta)
+  if (!fresh || parent.children.some((c) => c.name === fresh.name)) return null
+  const tree = respliced(ancestors, at, delta, (children) => [
+    ...children.slice(0, slot),
+    fresh,
+    ...children.slice(slot),
+  ])
+  return { doc: { ...doc, tree, source }, address: fresh.address }
+}
+
+/**
+ * The spine rebuilt around an edit to the last ancestor's children: every
+ * ancestor grows by `delta`, everything at or after `end` moves by it, and what
+ * comes before is shared.
+ */
+function respliced(
+  ancestors: readonly UidxNode[],
+  end: number,
+  delta: number,
+  place: (children: UidxNode[]) => UidxNode[],
+): UidxNode {
+  const rebuild = (depth: number): UidxNode => {
+    const here = ancestors[depth]!
+    const next = ancestors[depth + 1]
+    const children = here.children.map((c) =>
+      c === next ? rebuild(depth + 1) : c.loc.start >= end ? shifted(c, delta) : c,
+    )
+    return {
+      ...here,
+      loc: { start: here.loc.start, end: here.loc.end + delta },
+      children: next ? children : place(children),
+    }
+  }
+  return rebuild(0)
 }
 
 function relowerBatch(doc: UidxDocument, patches: readonly UidxPatch[]): IncrementalResult {
@@ -402,29 +567,28 @@ function contextFor(ancestors: readonly UidxNode[]): {
   }
 }
 
-function relower(
+/**
+ * The one element between `lineStart` and `end` of `source`, lowered as a child
+ * of the last ancestor, or null when that text is not exactly one clean element.
+ *
+ * From the start of its line so `indent` reads the same whitespace the full
+ * parse reads, wrapped as a page's only child.
+ */
+function lowerAt(
   doc: UidxDocument,
-  nextSource: string,
-  changed: Range,
-  reshape: boolean,
-): { doc: UidxDocument; address: string } | null {
-  const found = locate(doc, changed, reshape)
-  if (!found) return null
-  const { ancestors, node: old, index } = found
-  const parent = ancestors[ancestors.length - 1]!
-  const delta = nextSource.length - doc.source.length
-
-  // The element's new text, from the start of its line so `indent` reads the
-  // same whitespace the full parse reads, wrapped as a page's only child.
-  const lineStart = lineStartOf(doc.source, old.loc.start)
-  const newEnd = old.loc.end + delta
-  if (newEnd < lineStart || newEnd > nextSource.length) return null
-  const wrapped = `${WRAP_OPEN}${nextSource.slice(lineStart, newEnd)}${WRAP_CLOSE}`
+  ancestors: readonly UidxNode[],
+  source: string,
+  lineStart: number,
+  end: number,
+): UidxNode | null {
+  if (end < lineStart || end > source.length) return null
+  const wrapped = `${WRAP_OPEN}${source.slice(lineStart, end)}${WRAP_CLOSE}`
   const root = parseFragmentRoot(wrapped)
   const page = root?.children?.find((c: { type: string }) => c.type === 'mdxJsxFlowElement')
   const el = page?.children?.find((c: { type: string }) => c.type === 'mdxJsxFlowElement')
   if (!el) return null
 
+  const parent = ancestors[ancestors.length - 1]!
   const ctx = contextFor(ancestors)
   const lowerer = new Lowerer(wrapped)
   const fresh = lowerer.element(
@@ -442,31 +606,36 @@ function relower(
   // The fragment must be exactly the element — a splice that broke its close
   // tag would lower as a different span.
   const by = lineStart - WRAP_OPEN.length
-  if (fresh.loc.end + by !== newEnd) return null
-  const replacement = shifted(fresh, by)
+  if (fresh.loc.end + by !== end) return null
+  return shifted(fresh, by)
+}
+
+function relower(
+  doc: UidxDocument,
+  nextSource: string,
+  changed: Range,
+  reshape: boolean,
+): { doc: UidxDocument; address: string } | null {
+  const found = locate(doc, changed, reshape)
+  if (!found) return null
+  const { ancestors, node: old, index } = found
+  const parent = ancestors[ancestors.length - 1]!
+  const delta = nextSource.length - doc.source.length
+
+  const replacement = lowerAt(
+    doc,
+    ancestors,
+    nextSource,
+    lineStartOf(doc.source, old.loc.start),
+    old.loc.end + delta,
+  )
+  if (!replacement) return null
 
   if (parent.children.some((c, i) => i !== index && c.name === replacement.name)) return null
 
-  // Rebuild the spine: ancestors extend by the delta, later siblings move.
-  const oldEnd = old.loc.end
-  const rebuild = (depth: number): UidxNode => {
-    const here = ancestors[depth]!
-    const isParent = depth === ancestors.length - 1
-    const children = here.children.map((c, i) => {
-      if (isParent && i === index) return replacement
-      if (!isParent && c === ancestors[depth + 1]) return rebuild(depth + 1)
-      return c.loc.start >= oldEnd ? shifted(c, delta) : c
-    })
-    return {
-      ...here,
-      loc: { start: here.loc.start, end: here.loc.end + delta },
-      openTagLoc:
-        here.openTagLoc.start >= oldEnd ? shiftRange(here.openTagLoc, delta) : here.openTagLoc,
-      attrs: here.loc.start >= oldEnd ? shiftAttrs(here.attrs, delta) : here.attrs,
-      children,
-    }
-  }
-  const tree = rebuild(0)
+  const tree = respliced(ancestors, old.loc.end, delta, (children) =>
+    children.map((c, i) => (i === index ? replacement : c)),
+  )
   const next: UidxDocument = {
     ...doc,
     tree,

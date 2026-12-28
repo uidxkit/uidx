@@ -157,14 +157,34 @@ index 10d42408bb0f1beb718a19060b0f196ff3ac254e..35f2690ba7887dff6c85eb635e8e56d6
  }
  function drawMultiSelectionSize(r, canvas, nodes, minX, minY, maxX, maxY, sizeFont) {
  	const sizeText = `${Math.round(maxX - minX)} × ${Math.round(maxY - minY)}`;
+diff --git a/dist/canvas/renderer/lifecycle.js b/dist/canvas/renderer/lifecycle.js
+index 7fc0f8ff6c5cb959af9343526e024aba6ed1017f..029ee950143e0b829ab2fc6e3652246524a1d5e7 100644
+--- a/dist/canvas/renderer/lifecycle.js
++++ b/dist/canvas/renderer/lifecycle.js
+@@ -1,5 +1,5 @@
+ import { fontManager } from "../../text/fonts.js";
+-import { clearSubtreePictureCache } from "./state.js";
++import { clearSubtreePictureCache, disposeVolatilePictures } from "./state.js";
+ //#region src/canvas/renderer/lifecycle.ts
+ function clearRetainedSceneState(r) {
+ 	r.scenePicture?.delete();
+@@ -61,6 +61,7 @@ function destroyRenderer(r) {
+ 	for (const pic of r.nodePictureCache.values()) pic?.delete();
+ 	r.nodePictureCache.clear();
+ 	clearSubtreePictureCache(r);
++	disposeVolatilePictures(r);
+ 	clearRetainedSceneState(r);
+ 	r._flashPaint?.delete();
+ 	r.profiler.destroy();
 diff --git a/dist/canvas/renderer/pipeline.js b/dist/canvas/renderer/pipeline.js
-index 4f4527571976b996d7697a9557cc4c84e31370e3..79fb5f5d944469180801d42a453d8019537797d1 100644
+index 4f4527571976b996d7697a9557cc4c84e31370e3..fdc5fe28d415f8bea433bf09dbd9ba86c31a6260 100644
 --- a/dist/canvas/renderer/pipeline.js
 +++ b/dist/canvas/renderer/pipeline.js
 @@ -1,9 +1,12 @@
  import { drawPageGuides } from "../page-guides.js";
+-import { renderSceneBacking, updateSceneBackingPreviewState } from "./retained-backing.js";
 +import { drawComponentSetOutlines } from "../component-set-outlines.js";
- import { renderSceneBacking, updateSceneBackingPreviewState } from "./retained-backing.js";
++import { renderSceneBacking, renderVolatilePageChildren, updateSceneBackingPreviewState } from "./retained-backing.js";
  import { computeDescendantVisualBounds } from "@open-pencil/scene-graph/geometry";
  //#region src/canvas/renderer/pipeline.ts
  function renderSceneToCanvas(r, canvas, graph, pageId) {
@@ -199,13 +219,28 @@ index 4f4527571976b996d7697a9557cc4c84e31370e3..79fb5f5d944469180801d42a453d8019
  		r.drawHoverHighlight(canvas, graph, overlays.hoveredNodeId === overlays.nodeEditState?.nodeId ? null : overlays.hoveredNodeId);
  		r.drawEnteredContainer(canvas, graph, overlays.enteredContainerId);
  		p.beginPhase("render:selection");
+@@ -160,7 +167,8 @@ function renderSceneContent(r, canvas, graph, overlays, sceneVersion, canUsePict
+ 		r._nodeCount = 0;
+ 		r._culledCount = 0;
+ 		p.beginPhase("render:volatile");
+-		renderPageChildren(r, canvas, graph, overlays);
++		// Patched (uidx): only what the preview or overlay touches is drawn live.
++		renderVolatilePageChildren(r, canvas, graph, overlays, sceneVersion);
+ 		p.endPhase("render:volatile");
+ 	} else {
+ 		p.setScenePictureMode("record", cacheMissReason);
 diff --git a/dist/canvas/renderer/retained-backing.js b/dist/canvas/renderer/retained-backing.js
-index f3aa9dce7360483533ae6e3ee37ab35d0f6b1c65..cfa3ff5acce5568fda6ee4c1ebc47814267bde3d 100644
+index f3aa9dce7360483533ae6e3ee37ab35d0f6b1c65..531a1ac197005e1e2fb75d52ec1f7d155ea3ffd1 100644
 --- a/dist/canvas/renderer/retained-backing.js
 +++ b/dist/canvas/renderer/retained-backing.js
-@@ -1,4 +1,11 @@
- import { clearSubtreePictureCache } from "./state.js";
+@@ -1,4 +1,15 @@
+-import { clearSubtreePictureCache } from "./state.js";
++import { clearSubtreePictureCache, clearVolatilePictures, disposeVolatilePictures } from "./state.js";
 +import { applyNodeTransforms, renderNodeContent } from "../scene.js";
++import { drawLayoutGrids } from "../layout-grids.js";
++import { needsIsolatedBlendLayer } from "../blend.js";
++import { nodeHasRadius, nodeHasSmoothCorners } from "../shapes.js";
++import { fontManager } from "../../text/fonts.js";
 +/**
 +* Patched (uidx): a page child with more descendants than this is drawn as its
 +* own content plus one cached picture per child, so an edit re-records one
@@ -215,7 +250,7 @@ index f3aa9dce7360483533ae6e3ee37ab35d0f6b1c65..cfa3ff5acce5568fda6ee4c1ebc47814
  import { TransformMatrix, getWorldMatrix } from "@open-pencil/scene-graph";
  import { computeDescendantVisualBounds, effectOverflow, strokeOverflow, unionVisualBounds } from "@open-pencil/scene-graph/geometry";
  //#region src/canvas/renderer/retained-backing.ts
-@@ -127,9 +134,52 @@ function createSceneBackingSurface(r, width, height) {
+@@ -127,9 +138,52 @@ function createSceneBackingSurface(r, width, height) {
  		return null;
  	}
  }
@@ -270,7 +305,7 @@ index f3aa9dce7360483533ae6e3ee37ab35d0f6b1c65..cfa3ff5acce5568fda6ee4c1ebc47814
  	r.subtreePictureCachePageId = r.pageId;
  	r.subtreePictureCacheSceneVersion = sceneVersion;
  	r.subtreePictureCachePositionPreviewVersion = graph.positionPreviewVersion;
-@@ -184,15 +234,25 @@ function computeRetainedSubtreeBounds(graph, childId) {
+@@ -184,15 +238,25 @@ function computeRetainedSubtreeBounds(graph, childId) {
  	}
  	return unionVisualBounds(visualBounds, transformedBounds);
  }
@@ -299,7 +334,7 @@ index f3aa9dce7360483533ae6e3ee37ab35d0f6b1c65..cfa3ff5acce5568fda6ee4c1ebc47814
  	const prevViewport = r.worldViewport;
  	r.worldViewport = {
  		x: bounds.minX,
-@@ -200,7 +260,8 @@ function cachedSubtreePicture(r, graph, childId, sceneVersion) {
+@@ -200,7 +264,8 @@ function cachedSubtreePicture(r, graph, childId, sceneVersion) {
  		w: bounds.maxX - bounds.minX,
  		h: bounds.maxY - bounds.minY
  	};
@@ -309,7 +344,191 @@ index f3aa9dce7360483533ae6e3ee37ab35d0f6b1c65..cfa3ff5acce5568fda6ee4c1ebc47814
  	r.worldViewport = prevViewport;
  	const picture = recorder.finishRecordingAsPicture();
  	recorder.delete();
-@@ -226,12 +287,71 @@ function renderBackingChild(r, graph, surface, childId, backing, sceneVersion) {
+@@ -213,6 +278,183 @@ function cachedSubtreePicture(r, graph, childId, sceneVersion) {
+ 	});
+ 	return picture;
+ }
++/**
++* Patched (uidx): pictures for the volatile path. A frame with a position
++* preview (dragging a layer, reordering inside auto layout) or a volatile
++* overlay (drop target, text edit, rotation) used to draw every node on the
++* page directly, shaping every text again on every frame. Now only the chain of
++* nodes the preview or overlay touches is drawn live; every other subtree is
++* drawn from a picture recorded in its own local space, so it stays valid when
++* an ancestor moves. A picture is dropped as soon as a preview lands anywhere
++* inside it, and all of them when the scene version, page or font generation
++* changes. Pictures are only recorded from the second volatile frame at the same
++* scene version on, so a one-off volatile frame (a keystroke while editing text)
++* costs no more than before.
++*/
++function volatilePictureScope(r, graph, sceneVersion) {
++	let scope = r.volatilePictures;
++	if (scope && scope.graph !== graph) {
++		disposeVolatilePictures(r);
++		scope = null;
++	}
++	if (!scope) {
++		const created = {
++			graph,
++			cache: new Map(),
++			touched: new Set(),
++			sceneVersion,
++			pageId: r.pageId,
++			fontGeneration: r.fontGeneration,
++			frames: 0,
++			unbind: () => {}
++		};
++		created.unbind = graph.emitter.on("node:previewUpdated", (id) => {
++			let node = graph.getNode(id);
++			if (!node) {
++				clearVolatilePictures(r);
++				return;
++			}
++			while (node) {
++				created.touched.add(node.id);
++				const entry = created.cache.get(node.id);
++				if (entry) {
++					entry.picture.delete();
++					created.cache.delete(node.id);
++				}
++				node = node.parentId ? graph.getNode(node.parentId) : null;
++			}
++		});
++		r.volatilePictures = scope = created;
++	}
++	if (scope.sceneVersion !== sceneVersion || scope.pageId !== r.pageId || scope.fontGeneration !== r.fontGeneration) {
++		clearVolatilePictures(r);
++		scope.sceneVersion = sceneVersion;
++		scope.pageId = r.pageId;
++		scope.fontGeneration = r.fontGeneration;
++		scope.frames = 0;
++	}
++	scope.frames++;
++	return scope;
++}
++function overlayLiveIds(graph, overlays) {
++	const live = new Set();
++	for (const id of [overlays.dropTargetId, overlays.editingTextId, overlays.rotationPreview?.nodeId, overlays.nodeEditState?.nodeId]) {
++		let node = id != null ? graph.getNode(id) : null;
++		while (node) {
++			live.add(node.id);
++			node = node.parentId ? graph.getNode(node.parentId) : null;
++		}
++	}
++	return live;
++}
++function hasMaskChild(graph, childIds) {
++	for (const id of childIds) if (graph.getNode(id)?.isMask) return true;
++	return false;
++}
++/** Whether a live node can be drawn as its own content plus separately drawn children. */
++function canDrawVolatileSplit(graph, node, overlays) {
++	if (node.childIds.length === 0 || node.type === "BOOLEAN_OPERATION") return false;
++	if (node.opacity < 1 || needsIsolatedBlendLayer(node.blendMode)) return false;
++	if ((node.rotation ?? 0) !== 0 || node.flipX || node.flipY || overlays.rotationPreview?.nodeId === node.id) return false;
++	if (node.effects?.some((e) => e.visible && (e.type === "LAYER_BLUR" || e.type === "FOREGROUND_BLUR"))) return false;
++	if (isClippingContainer(node) && nodeHasSmoothCorners(node)) return false;
++	return !hasMaskChild(graph, node.childIds);
++}
++function isClippingContainer(node) {
++	return (node.type === "FRAME" || node.type === "COMPONENT" || node.type === "INSTANCE") && node.clipsContent && node.childIds.length > 0;
++}
++function renderVolatilePageChildren(r, canvas, graph, overlays, sceneVersion) {
++	const pageNode = graph.getNode(r.pageId ?? graph.rootId);
++	if (!pageNode) return;
++	if (hasMaskChild(graph, pageNode.childIds)) {
++		for (const childId of pageNode.childIds) r.renderNode(canvas, graph, childId, overlays);
++		return;
++	}
++	const scope = volatilePictureScope(r, graph, sceneVersion);
++	renderVolatileChildIds(r, canvas, graph, pageNode.childIds, overlays, scope, overlayLiveIds(graph, overlays), 0, 0);
++}
++function renderVolatileChildIds(r, canvas, graph, childIds, overlays, scope, overlayLive, absX, absY) {
++	for (const childId of childIds) {
++		const child = graph.getNode(childId);
++		if (!child) continue;
++		if (scope.touched.has(childId) || overlayLive.has(childId)) {
++			if (canDrawVolatileSplit(graph, child, overlays)) renderVolatileSplit(r, canvas, graph, child, overlays, scope, overlayLive, absX, absY);
++			else r.renderNode(canvas, graph, childId, overlays, absX, absY);
++		} else drawVolatileChunk(r, canvas, graph, child, overlays, scope, absX, absY);
++	}
++}
++/** Mirrors `renderNode` for an untransformed node, with its children drawn through the volatile path. */
++function renderVolatileSplit(r, canvas, graph, node, overlays, scope, overlayLive, absX, absY) {
++	if (node.internalOnly || !node.visible || node.isMask || fontManager.isNodeBlocked(node.id)) return;
++	if (overlays.nodeEditState?.nodeId === node.id) return;
++	r._nodeCount++;
++	canvas.save();
++	canvas.translate(node.x, node.y);
++	applyNodeTransforms(r, canvas, node, node.id, overlays);
++	renderNodeContent(r, canvas, graph, node, node.id, overlays);
++	drawLayoutGrids(r, canvas, node);
++	if (isClippingContainer(node)) {
++		if (nodeHasRadius(node)) canvas.clipRRect(r.makeRRect(node), r.ck.ClipOp.Intersect, true);
++		else canvas.clipRect(r.ck.LTRBRect(0, 0, node.width, node.height), r.ck.ClipOp.Intersect, true);
++	}
++	renderVolatileChildIds(r, canvas, graph, node.childIds, overlays, scope, overlayLive, absX + node.x, absY + node.y);
++	canvas.restore();
++}
++function drawVolatileChunk(r, canvas, graph, child, overlays, scope, absX, absY) {
++	if (child.internalOnly || !child.visible) return;
++	let entry = scope.cache.get(child.id);
++	if (!entry && scope.frames >= 2) {
++		entry = recordVolatileChunk(r, graph, child, absX, absY);
++		if (entry) scope.cache.set(child.id, entry);
++	}
++	if (!entry) {
++		r.renderNode(canvas, graph, child.id, overlays, absX, absY);
++		return;
++	}
++	r._nodeCount++;
++	const ox = absX + child.x;
++	const oy = absY + child.y;
++	const vp = r.worldViewport;
++	if (ox + entry.minX > vp.x + vp.w || oy + entry.minY > vp.y + vp.h || ox + entry.maxX < vp.x || oy + entry.maxY < vp.y) {
++		r._culledCount++;
++		return;
++	}
++	canvas.save();
++	canvas.translate(child.x, child.y);
++	canvas.drawPicture(entry.picture);
++	canvas.restore();
++}
++function recordVolatileChunk(r, graph, child, absX, absY) {
++	const bounds = computeRetainedSubtreeBounds(graph, child.id);
++	if (!bounds) return null;
++	const originX = absX + child.x;
++	const originY = absY + child.y;
++	const recorder = new r.ck.PictureRecorder();
++	const recCanvas = recorder.beginRecording(r.ck.LTRBRect(bounds.minX - originX, bounds.minY - originY, bounds.maxX - originX, bounds.maxY - originY));
++	const prevViewport = r.worldViewport;
++	const prevNodeCount = r._nodeCount;
++	const prevCulledCount = r._culledCount;
++	r.worldViewport = {
++		x: bounds.minX,
++		y: bounds.minY,
++		w: bounds.maxX - bounds.minX,
++		h: bounds.maxY - bounds.minY
++	};
++	recCanvas.translate(-child.x, -child.y);
++	r.renderNode(recCanvas, graph, child.id, {}, absX, absY);
++	r.worldViewport = prevViewport;
++	r._nodeCount = prevNodeCount;
++	r._culledCount = prevCulledCount;
++	const picture = recorder.finishRecordingAsPicture();
++	recorder.delete();
++	return {
++		picture,
++		minX: bounds.minX - originX,
++		minY: bounds.minY - originY,
++		maxX: bounds.maxX - originX,
++		maxY: bounds.maxY - originY
++	};
++}
+ function renderBackingChild(r, graph, surface, childId, backing, sceneVersion) {
+ 	const canvas = surface.getCanvas();
+ 	const prevViewport = r.worldViewport;
+@@ -226,12 +468,71 @@ function renderBackingChild(r, graph, surface, childId, backing, sceneVersion) {
  	canvas.scale(r.dpr, r.dpr);
  	canvas.translate(backing.panX, backing.panY);
  	canvas.scale(r.zoom, r.zoom);
@@ -384,6 +603,15 @@ index f3aa9dce7360483533ae6e3ee37ab35d0f6b1c65..cfa3ff5acce5568fda6ee4c1ebc47814
  function sceneBackingMetrics(backing) {
  	return {
  		panX: backing.panX,
+@@ -359,6 +660,6 @@ function renderSceneBacking(r, canvas, graph, sceneVersion) {
+ 	return drawSceneBacking(r, canvas, sceneVersion, allowStaleZoom || !!r.sceneBackingBuild, positionPreviewVersion);
+ }
+ //#endregion
+-export { computeRetainedSubtreeBounds, renderSceneBacking, updateSceneBackingPreviewState };
++export { computeRetainedSubtreeBounds, renderSceneBacking, renderVolatilePageChildren, updateSceneBackingPreviewState };
+ 
+ //# sourceMappingURL=retained-backing.js.map
+\ No newline at end of file
 diff --git a/dist/canvas/renderer.js b/dist/canvas/renderer.js
 index f8ab380eff823a1ee86efcd9688e94ac89267a34..dcfd42cd6acc178bf39231aff9d9a597cd130467 100644
 --- a/dist/canvas/renderer.js
@@ -412,6 +640,55 @@ index f8ab380eff823a1ee86efcd9688e94ac89267a34..dcfd42cd6acc178bf39231aff9d9a597
  	subtreePictureCachePageId = null;
  	subtreePictureCacheSceneVersion = -1;
  	subtreePictureCachePositionPreviewVersion = -1;
+diff --git a/dist/canvas/renderer/state.js b/dist/canvas/renderer/state.js
+index ba88b8d3d2336239ba410bb8cceaa3bcaa07a18f..e5a8749df8db9da78701b13ee1386c53359a1045 100644
+--- a/dist/canvas/renderer/state.js
++++ b/dist/canvas/renderer/state.js
+@@ -17,8 +17,27 @@ function clearSubtreePictureCache(r) {
+ 	r.subtreePictureCachePositionPreviewVersion = -1;
+ 	r.subtreePictureCacheFontGeneration = -1;
+ }
++/**
++* Patched (uidx): drops the pictures the volatile path keeps for the subtrees a
++* drag or overlay does not touch (see `renderVolatilePageChildren`).
++*/
++function clearVolatilePictures(r) {
++	const scope = r.volatilePictures;
++	if (!scope) return;
++	for (const entry of scope.cache.values()) entry.picture.delete();
++	scope.cache.clear();
++	scope.touched.clear();
++}
++function disposeVolatilePictures(r) {
++	const scope = r.volatilePictures;
++	if (!scope) return;
++	clearVolatilePictures(r);
++	scope.unbind();
++	r.volatilePictures = null;
++}
+ function invalidateAllPictures(r) {
+ 	invalidateScenePicture(r);
++	clearVolatilePictures(r);
+ 	for (const pic of r.nodePictureCache.values()) pic?.delete();
+ 	r.nodePictureCache.clear();
+ 	r.nodePictureCacheGenerations.clear();
+@@ -31,6 +50,7 @@ function invalidateNodePicture(r, nodeId) {
+ 		r.nodePictureCache.delete(nodeId);
+ 		r.nodePictureCacheGenerations.delete(nodeId);
+ 	}
++	clearVolatilePictures(r);
+ 	const subtree = r.subtreePictureCache.get(nodeId);
+ 	if (subtree) {
+ 		subtree.picture.delete();
+@@ -71,6 +91,6 @@ function hasActiveFlashes(r) {
+ 	return r._flashes.length > 0 || r._aiActiveNodes.size > 0 || r._aiDoneFlashes.length > 0;
+ }
+ //#endregion
+-export { aiClearActive, aiClearAll, aiFlashDone, aiMarkActive, aiMarkDone, clearSubtreePictureCache, flashNode, hasActiveFlashes, invalidateAllPictures, invalidateNodePicture, invalidateScenePicture };
++export { aiClearActive, aiClearAll, aiFlashDone, aiMarkActive, aiMarkDone, clearSubtreePictureCache, clearVolatilePictures, disposeVolatilePictures, flashNode, hasActiveFlashes, invalidateAllPictures, invalidateNodePicture, invalidateScenePicture };
+ 
+ //# sourceMappingURL=state.js.map
+\ No newline at end of file
 diff --git a/dist/canvas/scene.js b/dist/canvas/scene.js
 index 3dde731c3c5da72761f19eb8f4d0014a3e142a42..c9b81213626bf0b3c6ea23a915c50e1c9b4e10c3 100644
 --- a/dist/canvas/scene.js

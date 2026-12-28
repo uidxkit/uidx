@@ -204,6 +204,12 @@ const panelTokens = computed(() => {
  * this is what lets the canvas and the rail agree about what it holds.
  */
 const components = computed(() => componentIndex(pages.value.values()))
+/**
+ * True from connect until every page the server announced has arrived, parsed
+ * or not. The canvas holds a page's first build until then if its instances
+ * use a definition that is still on its way (see CanvasPane's `syncing`).
+ */
+const syncing = computed(() => announced.value.some((file) => !revisions.value.has(file)))
 
 /**
  * The document as a list of pages, for the rail (the page switcher).
@@ -1675,6 +1681,7 @@ onUnmounted(() => socket.close())
             :placing="placing"
             :writable="connection === 'open'"
             :components="components"
+            :syncing="syncing"
             @selection="selection = $event"
             @patches="onCanvasPatches"
             @moved="onMoved"

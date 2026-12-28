@@ -1,4 +1,5 @@
 import { WS_PATH, type ClientMessage, type ServerMessage } from '@uidx/server/protocol'
+import { pageInUrl } from './page-url'
 
 export type ConnectionState = 'connecting' | 'open' | 'reconnecting' | 'closed'
 
@@ -48,9 +49,14 @@ export interface UidxSocket {
 
 const DEFAULT_BACKOFF = [250, 500, 1000, 2000, 5000] as const
 
-export function defaultUrl(location = globalThis.location): string {
+/** Names the page in the address bar, so the server can send that one first. */
+export function defaultUrl(
+  location: Pick<Location, 'protocol' | 'host' | 'href'> = globalThis.location,
+): string {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-  return `${protocol}//${location.host}${WS_PATH}`
+  const page = pageInUrl(location.href)
+  const query = page === null ? '' : `?page=${encodeURIComponent(page)}`
+  return `${protocol}//${location.host}${WS_PATH}${query}`
 }
 
 /**
@@ -61,7 +67,6 @@ export function defaultUrl(location = globalThis.location): string {
  * whatever arrives next is authoritative.
  */
 export function createUidxSocket(options: SocketOptions): UidxSocket {
-  const url = options.url ?? defaultUrl()
   const factory = options.factory ?? ((u: string) => new WebSocket(u) as unknown as WebSocketLike)
   const backoff = options.backoff ?? DEFAULT_BACKOFF
   const setTimer = options.setTimeoutFn ?? ((fn, ms) => setTimeout(fn, ms))
@@ -77,7 +82,7 @@ export function createUidxSocket(options: SocketOptions): UidxSocket {
   const connect = (state: ConnectionState): void => {
     if (disposed) return
     options.onState(state)
-    const current = factory(url)
+    const current = factory(options.url ?? defaultUrl())
     socket = current
     const clearHandshake = (): void => {
       if (handshake !== null) clearTimer(handshake)

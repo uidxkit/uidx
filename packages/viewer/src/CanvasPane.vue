@@ -122,6 +122,13 @@ const props = defineProps<{
    * a node under `modes={{ … }}` resolves to.
    */
   sceneTokens?: { resolver: TokenResolver; index: TokenIndex }
+  /**
+   * True while the pages the server announced are still arriving after a
+   * connect. A page's instances can name definitions that live on a page that
+   * has not arrived yet, and a page built before them is built again the moment
+   * they land, so the first build waits for them while this is set.
+   */
+  syncing?: boolean
 }>()
 
 const resolveAlias = (address: string): JsonValue | undefined => props.tokens?.get(address)
@@ -1043,15 +1050,55 @@ function watchFontSettle(): void {
       if (!lastBuildEstimated) return
       // The document as it is *now*, not the one that was estimated: a save or a
       // page switch may have landed since, and that build is already correct.
-      void renderWithAssets(props.doc, true)
+      requestRebuild()
     }
     settleHooks.add(hook)
     renderer.onFontResolutionSettled = hook
   }
 }
 
+/**
+ * Asks for one full rebuild of the open page, soon, rather than one per reason.
+ *
+ * Opening a page raises several reasons at once: the definitions its instances
+ * use arrive with other pages, which the server sends one after another, and
+ * every face the first build asked for settles on each layer's renderer. Each
+ * used to rebuild the whole page on its own. On the site's Meridian dashboard
+ * copied fifty times on one page that was six builds of one to two seconds
+ * each, back to back. The reasons that are already queued when the first
+ * request lands are served by a single build, which reads the document and
+ * definitions as they are by then; and a request that a full build has already
+ * caught up with, because the build started after it, is dropped.
+ */
+let rebuildQueued = false
+/** Full builds so far, and the count at the latest request. */
+let builds = 0
+let requestedAt = 0
+function requestRebuild(): void {
+  requestedAt = builds
+  if (rebuildQueued) return
+  rebuildQueued = true
+  setTimeout(() => {
+    rebuildQueued = false
+    if (builds > requestedAt) return
+    void renderWithAssets(props.doc, true)
+  }, 0)
+}
+
+/** Whether this page instances a definition another page holds that has not arrived. */
+function awaitingDefinitions(doc: UidxDocument): boolean {
+  if (!props.syncing || scene.value) return false
+  const declared = declaredComponents(doc)
+  for (const name of instancedComponents(doc))
+    if (!declared.has(name) && !props.components?.has(name)) return true
+  return false
+}
+
 function render(doc: UidxDocument | null, rebuild = false): void {
   if (!doc || !ready.value) return
+  // Built now, the page would be built again as soon as the definitions came;
+  // the `syncing` watch below renders it once they have.
+  if (awaitingDefinitions(doc)) return
 
   // Another page is not a change to this one: nothing on it survives, so there
   // is nothing for the diff to express and the camera has no reason to stay
@@ -1090,6 +1137,8 @@ function render(doc: UidxDocument | null, rebuild = false): void {
         // The renderer re-records only the chunks holding these (viewer-at-scale
         // spec §4); an unexplained version bump re-records the whole page.
         markDirty(applied.touched)
+        // Something inserted may ask for a face nothing here used before.
+        if (applied.unmeasuredText > 0) lastBuildEstimated = true
         current = doc
         // This render accounted for the index as it stands — including any
         // same-page definition the diff just pushed into its copies — so the
@@ -1122,6 +1171,7 @@ function render(doc: UidxDocument | null, rebuild = false): void {
     // as already drawn, and the rebuild that the definition needed never ran.
     renderedWith = props.components
 
+    builds += 1
     const next = toSceneGraph(doc, {
       resolveAlias,
       resolveAsset,
@@ -1864,13 +1914,20 @@ watch(
       renderedWith = next
       return
     }
-    void renderWithAssets(props.doc, true)
+    requestRebuild()
+  },
+)
+
+watch(
+  () => props.syncing,
+  (syncing) => {
+    if (!syncing && !scene.value) void renderWithAssets(props.doc)
   },
 )
 
 /** Importing a face changes text metrics even when the document did not change. */
 watch(fontGeneration, () => {
-  void renderWithAssets(props.doc, true)
+  requestRebuild()
 })
 
 const unrenderable = computed<{ address: string; characters: string[] }[]>(() => {
@@ -1939,7 +1996,7 @@ watch(
     const signature = tokenSignature(next)
     if (signature === lastTokens) return
     lastTokens = signature
-    void renderWithAssets(props.doc, true)
+    requestRebuild()
   },
 )
 onUnmounted(() => unwatchGraph?.())

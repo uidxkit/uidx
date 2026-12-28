@@ -211,16 +211,18 @@ describe('createUidxSocket', () => {
 })
 
 describe('defaultUrl', () => {
-  it('uses ws for http', () => {
-    expect(defaultUrl({ protocol: 'http:', host: 'localhost:4400' } as Location)).toBe(
-      'ws://localhost:4400/__uidx',
+  it('names the page in the address bar, escaped', () => {
+    expect(defaultUrl(new URL('http://localhost:4400/?page=a%2Fb.uidx&view=tokens'))).toBe(
+      'ws://localhost:4400/__uidx?page=a%2Fb.uidx',
     )
   })
 
+  it('uses ws for http', () => {
+    expect(defaultUrl(new URL('http://localhost:4400/'))).toBe('ws://localhost:4400/__uidx')
+  })
+
   it('uses wss for https', () => {
-    expect(defaultUrl({ protocol: 'https:', host: 'example.com' } as Location)).toBe(
-      'wss://example.com/__uidx',
-    )
+    expect(defaultUrl(new URL('https://example.com/'))).toBe('wss://example.com/__uidx')
   })
 })
 

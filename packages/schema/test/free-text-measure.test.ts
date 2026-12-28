@@ -190,3 +190,44 @@ describe('a build that could only estimate', () => {
     }
   })
 })
+
+/**
+ * Yoga asks about the same text with the same constraint several times in one
+ * pass, and every answer shapes a paragraph. One pass answers each question
+ * once; a later build asks again, because the fonts may have changed since.
+ */
+describe('measuring during one layout pass', () => {
+  const NAV = `---\nid: nav\n---\n## Visual Contract\n<Page><Frame name="sidebar" width={216} height={400} layoutMode="VERTICAL" paddingLeft={20} paddingRight={20} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED"><Frame name="links" layoutMode="VERTICAL" itemSpacing={4} primaryAxisSizingMode="AUTO" counterAxisSizingMode="AUTO"><Frame name="nav-0" width={176} height={36} layoutMode="HORIZONTAL" paddingLeft={12} paddingRight={12} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER"><Text name="label" characters="Overview" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} /></Frame><Frame name="nav-1" width={176} height={36} layoutMode="HORIZONTAL" paddingLeft={12} paddingRight={12} primaryAxisSizingMode="FIXED" counterAxisSizingMode="FIXED" counterAxisAlignItems="CENTER"><Text name="label" characters="Runway" textAutoResize="WIDTH_AND_HEIGHT" fontSize={14} /></Frame></Frame></Frame></Page>`
+
+  it('measures each text once per constraint, and again on the next build', () => {
+    const asked: string[] = []
+    setTextMeasurer((node, maxWidth) => {
+      asked.push(`${node.id}|${maxWidth}|${node.width}|${node.height}`)
+      return { width: node.text.length * 7, height: node.fontSize }
+    })
+    try {
+      const doc = parseOrThrow(NAV)
+      const first = toSceneGraph(doc)
+      expect(first.unmeasuredText).toBe(0)
+      // Each label sits in a fixed-width row in a hugging column, which Yoga
+      // measures twice with the same constraint.
+      expect(asked.length).toBeGreaterThan(0)
+      expect(new Set(asked).size).toBe(asked.length)
+      expect(first.graph.getNode('sidebar#links/nav-1/label')?.width).toBe('Runway'.length * 7)
+      const once = asked.length
+      toSceneGraph(doc)
+      expect(asked.length).toBe(once * 2)
+    } finally {
+      setTextMeasurer(null)
+    }
+  })
+
+  it('still counts a declined text as unmeasured when the answer is reused', () => {
+    setTextMeasurer((node) => (node.text === 'Runway' ? null : { width: 40, height: 12 }))
+    try {
+      expect(toSceneGraph(parseOrThrow(NAV)).unmeasuredText).toBe(1)
+    } finally {
+      setTextMeasurer(null)
+    }
+  })
+})

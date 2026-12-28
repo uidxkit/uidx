@@ -4,6 +4,23 @@ User-visible changes are recorded here. Versions follow semantic versioning;
 pre-1.0 releases may change the design format or public APIs. Release notes must
 describe migrations when an existing document or integration is affected.
 
+## Unreleased
+
+- Dragging a layer on a large page no longer redraws the whole page on every
+  frame. Only the layers the drag touches are drawn again; everything else is
+  reused from a cached drawing. On an 8,000-layer page, reordering a card's
+  layer went from about 220ms of work per frame to about 17ms.
+- Opening a large page is faster. Tokens and the components a page uses now
+  arrive before the page itself, the page you opened arrives before the others,
+  and it is built once; it used to be rebuilt up to six times as the rest of the
+  workspace loaded. A page with 150 copies of the Meridian example dashboard
+  went from about 27 seconds to 6, and the example itself from 2.2 to 1.7.
+- Adding, deleting, moving and reordering layers on a large page is faster. Only
+  the layer that changed is read and laid out again, not the whole page. On a
+  page with 50 dashboards, adding a rectangle went from about 1.3 seconds of
+  frozen app to 0.5, and deleting it from 2.1 to 0.2.
+- Adding or deleting a component instance no longer rebuilds the page.
+
 ## 0.1.8 — 2026-12-15
 
 - Large pages stay responsive. Hovering, clicking, dragging and box-selecting
