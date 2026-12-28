@@ -685,6 +685,17 @@ it('sets a heading in the same cut as body text, not the font’s display one', 
   expect(toSceneGraph(doc).graph.getNode('big')).toMatchObject({ opticalSizeFromFontSize: false })
 })
 
+it('keeps a text layer’s name when its words change', () => {
+  const doc = parseOrThrow(
+    '---\nid: t\n---\n\n## Visual Contract\n\n<Page>\n  <Text name="text-1" characters="Old" />\n  <Text name="Hello" characters="Hello" />\n</Page>\n',
+  )
+  const { graph } = toSceneGraph(doc)
+  for (const name of ['text-1', 'Hello']) {
+    graph.updateNode(name, { text: 'New words' })
+    expect(graph.getNode(name)).toMatchObject({ name, text: 'New words' })
+  }
+})
+
 describe('component metadata (ADR 0003 §3)', () => {
   it('never reaches the scene node, and never warns', () => {
     const doc = parseOrThrow(`---

@@ -8,6 +8,9 @@ describe migrations when an existing document or integration is affected.
 
 ## 0.1.11 — 2026-12-29
 
+- Changing a text layer's words no longer renames the layer in the file, which
+  0.1.10 did, and undo brings the old words back. A name that 0.1.10 already
+  changed stays as it is; rename the layer if something else refers to it.
 - Esc works on the canvas again: it leaves a vector's points, steps out of a
   container and clears the selection. The toolbar was taking the key even with no
   tool to put away.
