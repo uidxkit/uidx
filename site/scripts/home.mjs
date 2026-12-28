@@ -1,110 +1,172 @@
 import { escape } from './markdown.mjs'
+import { createDrawing } from './svg.mjs'
 
-/**
- * The two files at the top of the front page. Each line names the part of the
- * drawing it describes, so pointing at one side can light up the other.
- */
-const TOKENS = [
-  ['', '<Collection name="palette">'],
-  ['leaf', '  <Variable name="leaf" type="COLOR" value={{ r: 0.247, g: 0.42, b: 0.29, a: 1 }} />'],
-  ['', '</Collection>'],
-  ['', '<Collection name="space">'],
-  ['md', '  <Variable name="md" type="FLOAT" value={16} />'],
-  ['', '</Collection>'],
-]
-const CARD = [
-  ['card', '<Component name="ProductCard" itemSpacing="{space#md}">'],
-  ['photo', '  <Frame name="photo" cornerRadius="{radius#soft}">'],
-  ['plant', '    <Instance name="plant-1" component="Plant" />'],
-  ['photo', '  </Frame>'],
-  ['name', '  <Text name="name" characters="{name}" fontSize={18} />'],
-  ['price', '  <Text name="price" characters="{price}" />'],
-  ['button', '  <Instance name="button-1" component="Button" />'],
-  ['card', '</Component>'],
-]
-const COLORS = [
-  ['Leaf', '#3f6b4a'],
-  ['Berry', '#8a3b4a'],
-  ['Clay', '#a4532f'],
-  ['Harbor', '#2f5d8a'],
-]
+const QUILT = 'quilt.uidx/quilt'
+const TILE = 120
 
-const file = (md, name, lines) => {
-  let index = 0
-  const html = md
-    .code(lines.map(([, text]) => text).join('\n'), 'uidx')
-    .replace(/<button class="copy".*?<\/button>/, '')
-    .replaceAll('<span class="line">', () => {
-      const [part] = lines[index++]
-      return `<span class="line"${part ? ` data-line="${part}"` : ''}>`
-    })
-  return `<div class="pair-file"><p>${name}</p>${html}</div>`
+export const lessonCards = (t, track) =>
+  `<ol class="lesson-cards">${track.lessons
+    .map(
+      (lesson) =>
+        `<li><a href="${t.url(lesson.path)}">${lesson.art}<span><small>Lesson ${lesson.number}, ${lesson.minutes} min</small><strong>${escape(lesson.title)}</strong></span></a></li>`,
+    )
+    .join('')}</ol>`
+
+/** Every example on its own color. The covers decide how much room each one gets. */
+export async function gallery({ t, examples, picture }) {
+  const items = await Promise.all(
+    examples.map(async (item) => {
+      const image = await picture(item.id, item.cover, `${item.title}, designed in uidx`)
+      return `<article data-example="${item.id}"><a class="picture" href="${t.url(`examples/${item.id}/`)}" style="background:var(--art-${item.field})">${image}</a><h2><a href="${t.url(`examples/${item.id}/`)}">${escape(item.title)}</a></h2><p>${escape(item.summary)}</p><p class="actions"><a href="${t.play(item.id, item.cover)}">Open in the canvas</a></p></article>`
+    }),
+  )
+  return `<div class="gallery">${items.join('')}</div>`
 }
 
-const plant = `<svg viewBox="0 0 160 160" data-part="plant" aria-hidden="true"><path fill="#7ba05b" transform="translate(37.21 25.88)" d="M42.79 74.12C42.79 74.12 16.79 71.12 6.79 48.12C-3.21 25.12 -3.21 -5.88 -3.21 -5.88C-3.21 -5.88 27.79 -2.88 37.79 21.12C47.79 45.12 42.79 74.12 42.79 74.12Z"/><ellipse class="leaf" cx="99" cy="55" rx="14" ry="35" transform="rotate(27.65 99 55)"/><rect x="55" y="101" width="50" height="44" rx="8" fill="#c8744f"/><rect x="49" y="92" width="62" height="13" rx="4" fill="#c8744f"/></svg>`
+const variables = (colors) =>
+  Object.entries(colors)
+    .map(([name, color]) => `--${name}:${color}`)
+    .join(';')
 
-const pair = (
-  md,
-) => `<section class="pair" data-pair aria-label="One design, as a file and as a drawing">
-<div class="pair-source">${file(md, 'tokens.uidx', TOKENS)}${file(md, 'card.uidx', CARD)}</div>
-<div class="pair-canvas">
-<div class="pair-stage"><div class="card" data-part="card"><div class="photo" data-part="photo">${plant}</div><span class="name" data-part="name">Rubber plant</span><span class="price" data-part="price">$24</span><span class="buy" data-part="button">Add to cart</span></div></div>
-<form class="pair-controls">
-<fieldset><legend>Change <code>leaf</code></legend>${COLORS.map(
-  ([name, color], index) =>
-    `<label><input type="radio" name="leaf" value="${color}"${index === 0 ? ' checked' : ''}><span class="swatch" style="background:${color}"></span><span class="hidden">${name}</span></label>`,
-).join('')}</fieldset>
-<fieldset><legend>Change <code>md</code></legend>${[8, 16, 28]
-  .map(
-    (size) =>
-      `<label><input type="radio" name="md" value="${size}"${size === 16 ? ' checked' : ''}><span class="size">${size}</span></label>`,
+/** The festival on a canvas. `client/board.ts` makes it move and change color. */
+function board(files) {
+  const drawing = createDrawing(files)
+  const piece = (x, y, scale, art) =>
+    `<g data-piece transform="translate(${x} ${y}) scale(${scale})">${art}</g>`
+  const food = ['Noodles', 'Skewer', 'Ice']
+    .map((name, i) => piece(560 + i * 122, 360, 1.05, drawing.component(name, `board-${name}`)))
+    .join('')
+  return `<div class="board" data-board style="${variables(drawing.colors)}">
+<svg viewBox="0 0 1240 660" role="img" aria-label="A festival poster, a ticket and three food icons on a canvas">
+${piece(130, 34, 0.61, drawing.frame('poster.uidx/poster', 'board-poster'))}
+${piece(560, 140, 0.6, drawing.frame('ticket.uidx/ticket', 'board-ticket'))}
+${food}
+<g data-selection></g>
+</svg>
+<form class="colors" data-colors><h2>Colors</h2><small>Pick a color, or drag a shape.</small>${Object.entries(
+    drawing.colors,
   )
-  .join('')}</fieldset>
-</form>
-</div>
-</section>`
-
-const DIFF = `   <Component
-     name="ProductCard"
-     layoutMode="VERTICAL"
--    itemSpacing="{space#md}"
-+    itemSpacing="{space#lg}"
-     cornerRadius="{radius#soft}"`
-
-export async function homePage({ t, md, tracks, examples, picture }) {
-  const [lead, ...others] = examples
-  const example = async (item, file, className) =>
-    `<article class="${className}"><a class="picture" href="${t.url(`examples/${item.id}/`)}">${await picture(item.id, file, `${item.title}, drawn by uidx`)}</a><h3><a href="${t.url(`examples/${item.id}/`)}">${escape(item.title)}</a></h3><p>${escape(item.summary)}</p></article>`
-
-  return `<section class="hero">
-<h1>Design in your repo.</h1>
-<div class="hero-intro">
-<p class="lede">uidx is a design canvas that saves to text files next to your code. Edit the drawing or edit the file, and the other follows.</p>
-<div><div class="command"><code>npm install --save-dev @uidxkit/uidx</code><button type="button" class="copy" data-copy>Copy</button></div>
-<p class="actions"><a class="button primary" href="${t.url('install/')}">Install uidx</a><a class="button" href="${t.play(examples[1].id, examples[1].cover)}">Try it in your browser</a></p></div>
-</div>
-</section>
-${pair(md)}
-<section class="band">
-<header><h2>Open a real project</h2><p>These pictures were drawn by uidx from the files in its repository. Open one in the canvas and change it. It runs in your browser, with nothing to install.</p></header>
-<div class="gallery">${await example(lead, 'day-and-night.uidx', 'lead')}${(await Promise.all(others.map((item) => example(item, item.cover, 'other')))).join('')}</div>
-</section>
-<section class="band">
-<header><h2>Learn it step by step</h2><p>Two courses with pictures. Lessons take five to ten minutes, and each one starts from a project you can open.</p></header>
-<div class="tracks">${tracks
     .map(
-      (track) =>
-        `<section class="track"><h3><a href="${t.url(track.lessons[0].path)}">${track.title}</a></h3><p>${track.summary}</p><ol class="lessons short">${track.lessons
-          .map(
-            (lesson) =>
-              `<li><a href="${t.url(lesson.path)}"><strong>${escape(lesson.title)}</strong></a></li>`,
-          )
-          .join('')}</ol></section>`,
+      ([name, color]) =>
+        `<label><input type="color" name="${name}" value="${color}"><span>${name}</span></label>`,
     )
-    .join('')}</div>
+    .join('')}<p><button type="button" data-season>Try another season</button></p></form>
+</div>`
+}
+
+/** Six tiles and their forty copies. Every copy is a <use> of the tile, so one change shows in all. */
+function quilt(files) {
+  const drawing = createDrawing(files)
+  const placed = drawing.placed(QUILT)
+  const names = [...new Set(placed.map((tile) => tile.component))]
+  const copies = placed
+    .map(
+      ({ component, x, y, turn }) =>
+        `<use href="#tile-${component}" data-copy-of="${component}" transform="translate(${x} ${y})${turn ? ` rotate(${turn} ${TILE / 2} ${TILE / 2})` : ''}"/>`,
+    )
+    .join('')
+  return `<section class="quilt" data-quilt style="${variables(drawing.colors)}">
+<div class="quilt-text"><h2>Change one piece and every copy follows</h2><p>These six tiles are components. The quilt is forty copies of them. Click a tile to recolor it.</p>
+<div class="tiles">${names
+    .map(
+      (name) =>
+        `<button type="button" data-tile="${name}"><svg viewBox="0 0 ${TILE} ${TILE}" aria-hidden="true"><use href="#tile-${name}"/></svg><span>${name}</span></button>`,
+    )
+    .join('')}</div></div>
+<svg class="quilt-picture" viewBox="0 0 960 600" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A quilt made from forty copies of the six tiles"><defs>${names
+    .map((name) => `<g id="tile-${name}">${drawing.component(name, `tile-${name}`)}</g>`)
+    .join('')}</defs>${copies}</svg>
+</section>`
+}
+
+const handle = (x, y) =>
+  `<rect x="${x - 5}" y="${y - 5}" width="10" height="10" fill="#fff" stroke="var(--art-cobalt)" stroke-width="2.5"/>`
+
+/** What the canvas can do, each shown at work on a piece of a design. */
+const tools = (t, { day }) => {
+  const tool = (field, art, title, text) =>
+    `<li><div class="tool" style="background:var(--art-${field})">${art}</div><h3>${title}</h3><p>${text}</p></li>`
+  const svg = (inside) => `<svg viewBox="0 0 400 400" aria-hidden="true">${inside}</svg>`
+  return `<ul class="tools">
+${tool(
+  'pine',
+  svg(
+    `<path d="M70 70C230 70 330 170 330 330C170 330 70 230 70 70Z" fill="var(--art-butter)"/><path d="M70 70C230 70 330 170 330 330C170 330 70 230 70 70Z" fill="none" stroke="var(--art-milk)" stroke-width="3"/><path d="M70 70H230M330 330V170" stroke="var(--art-milk)" stroke-width="2.5"/><circle cx="230" cy="70" r="8" fill="var(--art-milk)"/><circle cx="330" cy="170" r="8" fill="var(--art-milk)"/>${handle(70, 70)}${handle(330, 330)}`,
+  ),
+  'Draw any shape',
+  'A pen, a pencil and basic shapes, for icons and illustrations.',
+)}
+${tool(
+  'blush',
+  svg(
+    `<rect x="80" y="50" width="240" height="300" rx="24" fill="var(--art-milk)"/><rect x="104" y="74" width="192" height="116" rx="12" fill="var(--art-cobalt)"/><rect x="104" y="190" width="192" height="30" fill="var(--art-coral)"/><rect x="104" y="220" width="140" height="22" rx="11" fill="var(--art-night)"/><rect x="104" y="242" width="192" height="30" fill="var(--art-coral)"/><rect x="104" y="272" width="110" height="52" rx="26" fill="var(--art-pine)"/><g font-size="19" font-weight="600" fill="var(--art-night)" text-anchor="middle"><text x="200" y="212">24</text><text x="200" y="264">24</text></g>`,
+  ),
+  'Let the spacing take care of itself',
+  'Auto layout keeps every gap even when the words change.',
+)}
+${tool(
+  'butter',
+  `<div class="names">${[
+    ['cobalt', 'action'],
+    ['coral', 'highlight'],
+    ['pine', 'heading'],
+    ['blush', 'surface'],
+  ]
+    .map(([color, name]) => `<span><i style="background:var(--art-${color})"></i>${name}</span>`)
+    .join('')}</div>`,
+  'Give colors a name',
+  'Pick a color once, name it, and change it everywhere later.',
+)}
+${tool(
+  'lilac',
+  `<div class="states"><span>Save my spot</span><span>Save my spot</span><span>Spot saved</span></div>`,
+  'Keep every state together',
+  'Resting, pressed and done live in one component.',
+)}
+${tool(
+  'sky',
+  `<div class="day">${day}</div>`,
+  'Switch from day to night',
+  'One drawing holds a light and a dark set of colors.',
+)}
+${tool(
+  'coral',
+  `<div class="type"><span>Ag</span><span>أبجد</span></div>`,
+  'Bring your own type',
+  'Upload a font or add one from Google Fonts. Right-to-left works too.',
+)}
+</ul>
+<p class="actions"><a href="${t.url('reference/shortcuts/')}">See the keyboard shortcuts</a></p>`
+}
+
+export async function homePage({ t, tracks, examples, picture }) {
+  const of = (id) => examples.find((example) => example.id === id)
+  const [designers] = tracks
+  return `<section class="hero">
+<h1>Design where your product lives</h1>
+<p class="lede">uidx is a free, open source design canvas. Draw with frames, components and named colors, and keep the work in the same place as the product.</p>
+<p class="actions"><a class="button primary" href="${t.play('night-market', 'poster.uidx')}">Try it in your browser</a><a class="button" href="${t.url('install/')}">Install uidx</a></p>
 </section>
-<section class="band split">
-<div><h2>Review design like code</h2><p>A change on the canvas edits only the lines it touches. Commit it, open a pull request, and anyone can see what moved.</p><p>Coding agents work on the same files. Ask one to change the card you've selected, and watch the canvas update.</p><p class="actions"><a href="${t.url('install/team/')}">Set up for a team</a><a href="${t.url('install/agents/')}">Connect a coding agent</a></p></div>
-${md.code(DIFF, 'diff')}
+${board(of('night-market').files)}
+<section class="band">
+<header><h2>The tools you reach for every day</h2><p>If you've used Figma or Penpot, you already know where to look.</p></header>
+${tools(t, { day: await picture('harbor', 'day-and-night.uidx', 'A departures board in light and dark colors') })}
+</section>
+${quilt(of('quilt').files)}
+<section class="band">
+<header><h2>A real canvas, not a mockup of one</h2><p>Layers on the left, properties on the right, your work in the middle. This is the bird guide, open in uidx. You can open it too, without an account.</p></header>
+<a class="window" href="${t.play('roost', 'guide.uidx')}"><img src="${t.url('assets/canvas.webp')}" alt="The bird guide open on the uidx canvas, with its layers on the left and its properties on the right" width="1440" height="860" loading="lazy"></a>
+<p class="actions"><a class="button primary" href="${t.play('roost', 'guide.uidx')}">Open the bird guide</a></p>
+</section>
+<section class="band">
+<header><h2>Made in uidx</h2><p>Open any of these and pull it apart.</p></header>
+${await gallery({ t, examples: examples.filter(({ id }) => id !== 'uidx-site' && id !== 'quilt'), picture })}
+</section>
+<section class="band">
+<header><h2>Go from a leaf to a finished shop</h2><p>Seven short lessons for designers. You draw a plant, and by the end it's a product page. No code.</p></header>
+${lessonCards(t, designers)}
+</section>
+<section class="band handoff">
+<div><h2>Your developers open the same file</h2><p>There's no handoff document to write. The design sits in the project beside the code, so when you change a color, they see exactly what changed.</p><p class="actions"><a href="${t.url('developers/')}">Show this to a developer</a></p></div>
 </section>`
 }

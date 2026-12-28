@@ -1,0 +1,142 @@
+---
+id: food
+---
+
+## Core Intent
+
+The menu in pictures. Every stall borrows one of these.
+
+## Visual Contract
+
+<Page>
+  <Component
+    name="Noodles"
+    fills={[{ type: 'SOLID', color: '{color#pink}' }]}
+    x={0}
+    y={0}
+    width={88}
+    height={88}
+    cornerRadius="{radius#card}"
+  >
+    <Ellipse
+      name="plate"
+      fills={[{ type: 'SOLID', color: '{color#butter}' }]}
+      x={10}
+      y={10}
+      width={68}
+      height={68}
+    />
+    <Vector
+      name="bowl"
+      fills={[{ type: 'SOLID', color: '{color#tomato}' }]}
+      x={18}
+      y={42}
+      width={52}
+      height={28}
+      vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 0L52 0C52 16 40 28 26 28C12 28 0 16 0 0Z' }]}
+    />
+    <Vector
+      name="noodle"
+      fills={[]}
+      strokes={[{ type: 'SOLID', color: '{color#cream}' }]}
+      x={24}
+      y={24}
+      width={40}
+      height={18}
+      strokeWeight={5}
+      strokeAlign="CENTER"
+      strokeCap="ROUND"
+      strokeJoin="ROUND"
+      vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 18C0 -4 14 -4 14 9C14 22 28 22 28 9C28 0 40 0 40 12' }]}
+    />
+  </Component>
+  <Component
+    name="Skewer"
+    fills={[{ type: 'SOLID', color: '{color#mint}' }]}
+    x={120}
+    y={0}
+    width={88}
+    height={88}
+    cornerRadius="{radius#card}"
+  >
+    <Rectangle
+      name="stick"
+      fills={[{ type: 'SOLID', color: '{color#night}' }]}
+      x={42}
+      y={8}
+      width={4}
+      height={72}
+      cornerRadius={2}
+    />
+    <Rectangle
+      name="bite-1"
+      fills={[{ type: 'SOLID', color: '{color#tomato}' }]}
+      x={28}
+      y={14}
+      width={32}
+      height={16}
+      cornerRadius={8}
+    />
+    <Rectangle
+      name="bite-2"
+      fills={[{ type: 'SOLID', color: '{color#cream}' }]}
+      x={28}
+      y={34}
+      width={32}
+      height={16}
+      cornerRadius={8}
+    />
+    <Rectangle
+      name="bite-3"
+      fills={[{ type: 'SOLID', color: '{color#tomato}' }]}
+      x={28}
+      y={54}
+      width={32}
+      height={16}
+      cornerRadius={8}
+    />
+  </Component>
+  <Component
+    name="Ice"
+    fills={[{ type: 'SOLID', color: '{color#pink}' }]}
+    x={240}
+    y={0}
+    width={88}
+    height={88}
+    cornerRadius="{radius#card}"
+  >
+    <Vector
+      name="cone"
+      fills={[{ type: 'SOLID', color: '{color#butter}' }]}
+      x={26}
+      y={42}
+      width={36}
+      height={38}
+      vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 0L36 0L18 38Z' }]}
+    />
+    <Ellipse
+      name="scoop-1"
+      fills={[{ type: 'SOLID', color: '{color#cream}' }]}
+      x={20}
+      y={20}
+      width={28}
+      height={28}
+    />
+    <Ellipse
+      name="scoop-2"
+      fills={[{ type: 'SOLID', color: '{color#tomato}' }]}
+      x={40}
+      y={20}
+      width={28}
+      height={28}
+    />
+    <Ellipse
+      name="scoop-3"
+      fills={[{ type: 'SOLID', color: '{color#mint}' }]}
+      x={30}
+      y={8}
+      width={28}
+      height={28}
+    />
+  </Component>
+</Page>

@@ -15,5 +15,6 @@
     "metric.uidx": "A number, with one line that says whether to do anything about it.",
     "button.uidx": "Primary and quiet.",
     "tokens.uidx": "Raw colors in `palette`, and the names the screens use in `theme`, each with a light and a dark value."
-  }
+  },
+  "field": "sky"
 }

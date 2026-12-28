@@ -1,0 +1,9 @@
+{
+  "id": "night-market",
+  "files": [
+    "**/*.uidx"
+  ],
+  "assets": [
+    "assets/**"
+  ]
+}

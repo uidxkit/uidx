@@ -1,3 +1,5 @@
+import { startBoard, startQuilt } from './board'
+
 const root = document.documentElement
 
 // Light and dark.
@@ -79,7 +81,7 @@ for (const [group, tabs] of [...document.querySelectorAll<HTMLElement>('[data-ta
   show(0)
 }
 
-// The file and the drawing on the front page.
+// The file and the drawing on the page for developers.
 const pair = document.querySelector<HTMLElement>('[data-pair]')
 if (pair) {
   const line = (name: string): HTMLElement | null => pair.querySelector(`[data-line="${name}"]`)
@@ -129,3 +131,6 @@ if (pair) {
     }
   })
 }
+
+startBoard()
+startQuilt()

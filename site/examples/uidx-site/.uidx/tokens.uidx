@@ -7,7 +7,8 @@ id: tokens
 The tokens behind the uidx website. The site's build reads this file and writes
 its colors, spacing and corners as CSS, so this page is the only place they are
 set. `ink` and the blue come from the logo. `component` is the purple the
-canvas uses for components.
+canvas uses for components. `art` colors the lesson covers and the fields behind
+the examples.
 
 ## Visual Contract
 
@@ -69,7 +70,7 @@ canvas uses for components.
     <Variable
       name="signal"
       type="COLOR"
-      value={{ r: 0.11, g: 0.357, b: 0.816, a: 1 }}
+      value={{ r: 0.141, g: 0.278, b: 0.847, a: 1 }}
     />
     <Variable
       name="signal-light"
@@ -356,5 +357,70 @@ canvas uses for components.
         value="{palette#brick-dark}"
       />
     </Variable>
+  </Collection>
+  <Collection
+    name="art"
+    tier="primitive"
+  >
+    <Variable
+      name="cobalt"
+      type="COLOR"
+      value={{ r: 0.141, g: 0.278, b: 0.847, a: 1 }}
+    />
+    <Variable
+      name="coral"
+      type="COLOR"
+      value={{ r: 1, g: 0.435, b: 0.349, a: 1 }}
+    />
+    <Variable
+      name="butter"
+      type="COLOR"
+      value={{ r: 1, g: 0.816, b: 0.357, a: 1 }}
+    />
+    <Variable
+      name="blush"
+      type="COLOR"
+      value={{ r: 1, g: 0.788, b: 0.839, a: 1 }}
+    />
+    <Variable
+      name="pine"
+      type="COLOR"
+      value={{ r: 0.059, g: 0.361, b: 0.29, a: 1 }}
+    />
+    <Variable
+      name="mint"
+      type="COLOR"
+      value={{ r: 0.561, g: 0.863, b: 0.753, a: 1 }}
+    />
+    <Variable
+      name="lilac"
+      type="COLOR"
+      value={{ r: 0.804, g: 0.737, b: 0.957, a: 1 }}
+    />
+    <Variable
+      name="sky"
+      type="COLOR"
+      value={{ r: 0.655, g: 0.827, b: 0.949, a: 1 }}
+    />
+    <Variable
+      name="grass"
+      type="COLOR"
+      value={{ r: 0.663, g: 0.82, b: 0.557, a: 1 }}
+    />
+    <Variable
+      name="cream"
+      type="COLOR"
+      value={{ r: 0.953, g: 0.918, b: 0.851, a: 1 }}
+    />
+    <Variable
+      name="milk"
+      type="COLOR"
+      value={{ r: 1, g: 0.98, b: 0.941, a: 1 }}
+    />
+    <Variable
+      name="night"
+      type="COLOR"
+      value={{ r: 0.106, g: 0.145, b: 0.349, a: 1 }}
+    />
   </Collection>
 </Tokens>

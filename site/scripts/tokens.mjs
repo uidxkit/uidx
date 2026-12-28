@@ -7,7 +7,8 @@ const channel = (value) => Math.round(value * 255)
  * The site's CSS variables, read from its own design file.
  *
  * `theme` has a value per mode; each becomes `--name` under that mode. The
- * numbers become `--space-md` and `--radius-md`. `palette` stays private: the
+ * numbers become `--space-md` and `--radius-md`, and the illustration colors
+ * become `--art-coral`. `palette` stays private: the
  * stylesheet can only use a color that has been given a job.
  */
 export async function tokensCss(file) {
@@ -39,7 +40,7 @@ export async function tokensCss(file) {
       .map(([address, value]) => `  --${address.slice(6)}: ${css(value.modes[mode], mode)};`)
       .join('\n')
   const sizes = [...values]
-    .filter(([address]) => /^(space|radius)#/.test(address))
+    .filter(([address]) => /^(space|radius|art)#/.test(address))
     .map(([address, value]) => `  --${address.replace('#', '-')}: ${css(value.single)};`)
     .join('\n')
 

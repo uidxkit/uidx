@@ -1,0 +1,161 @@
+---
+id: guide
+---
+
+## Core Intent
+
+A spread from the guide. Six birds, one component.
+
+## Visual Contract
+
+<Page>
+  <Frame
+    name="spread"
+    fills={[{ type: 'SOLID', color: '{color#bone}' }]}
+    x={0}
+    y={0}
+    width={928}
+    height={900}
+    layoutMode="VERTICAL"
+    itemSpacing={40}
+    paddingTop={48}
+    paddingBottom={48}
+    paddingLeft={48}
+    paddingRight={48}
+    primaryAxisSizingMode="AUTO"
+    counterAxisSizingMode="AUTO"
+  >
+    <Frame
+      name="heading"
+      fills={[]}
+      width={832}
+      height={64}
+      layoutMode="HORIZONTAL"
+      itemSpacing={0}
+      paddingTop={0}
+      paddingBottom={0}
+      paddingLeft={0}
+      paddingRight={0}
+      primaryAxisSizingMode="FIXED"
+      counterAxisSizingMode="AUTO"
+      primaryAxisAlignItems="SPACE_BETWEEN"
+      counterAxisAlignItems="CENTER"
+    >
+      <Text
+        name="title"
+        fills={[{ type: 'SOLID', color: '{color#coal}' }]}
+        characters="Birds you’ll meet this week"
+        textAutoResize="WIDTH_AND_HEIGHT"
+        fontSize={52}
+        fontWeight="BOLD"
+        letterSpacing={-1.5}
+      />
+      <Text
+        name="count"
+        fills={[{ type: 'SOLID', color: '{color#moss}' }]}
+        characters="6 of 42"
+        textAutoResize="WIDTH_AND_HEIGHT"
+        fontSize={20}
+        fontWeight="MEDIUM"
+      />
+    </Frame>
+    <Frame
+      name="row-1"
+      fills={[]}
+      layoutMode="HORIZONTAL"
+      itemSpacing={32}
+      paddingTop={0}
+      paddingBottom={0}
+      paddingLeft={0}
+      paddingRight={0}
+      primaryAxisSizingMode="AUTO"
+      counterAxisSizingMode="AUTO"
+    >
+      <Instance
+        name="entry-0"
+        component="Entry"
+        props={{ name: 'Robin', where: 'Garden fences' }}
+      >
+        <Slot name="picture">
+          <Instance
+            name="bird"
+            component="Robin"
+          />
+        </Slot>
+      </Instance>
+      <Instance
+        name="entry-1"
+        component="Entry"
+        props={{ name: 'Kingfisher', where: 'Slow rivers' }}
+      >
+        <Slot name="picture">
+          <Instance
+            name="bird"
+            component="Kingfisher"
+          />
+        </Slot>
+      </Instance>
+      <Instance
+        name="entry-2"
+        component="Entry"
+        props={{ name: 'Magpie', where: 'Rooftops, in pairs' }}
+      >
+        <Slot name="picture">
+          <Instance
+            name="bird"
+            component="Magpie"
+          />
+        </Slot>
+      </Instance>
+    </Frame>
+    <Frame
+      name="row-2"
+      fills={[]}
+      layoutMode="HORIZONTAL"
+      itemSpacing={32}
+      paddingTop={0}
+      paddingBottom={0}
+      paddingLeft={0}
+      paddingRight={0}
+      primaryAxisSizingMode="AUTO"
+      counterAxisSizingMode="AUTO"
+    >
+      <Instance
+        name="entry-3"
+        component="Entry"
+        props={{ name: 'Owl', where: 'Old barns, at dusk' }}
+      >
+        <Slot name="picture">
+          <Instance
+            name="bird"
+            component="Owl"
+          />
+        </Slot>
+      </Instance>
+      <Instance
+        name="entry-4"
+        component="Entry"
+        props={{ name: 'Heron', where: 'Standing very still' }}
+      >
+        <Slot name="picture">
+          <Instance
+            name="bird"
+            component="Heron"
+          />
+        </Slot>
+      </Instance>
+      <Instance
+        name="entry-5"
+        component="Entry"
+        props={{ name: 'Finch', where: 'Seed heads' }}
+      >
+        <Slot name="picture">
+          <Instance
+            name="bird"
+            component="Finch"
+          />
+        </Slot>
+      </Instance>
+    </Frame>
+  </Frame>
+</Page>

@@ -40,5 +40,14 @@ The site's colors, spacing and corners come from
 the file, and rebuild.
 
 To add an example, make a folder in `examples/` with a `.uidx/` project and an
-`example.json` like the others. The build draws its pictures and packs its
-download.
+`example.json` like the others, and add its name to `EXAMPLES` in
+`scripts/build.mjs`. `field` is the color behind its picture, one of the `art`
+colors. The build draws its pictures and packs its download.
+
+`uidx render` doesn't load a project's own fonts yet, so display lettering in the
+examples is drawn as shapes.
+
+The poster and the quilt on the front page are made from the example files by
+`scripts/svg.mjs`. The pictures on the lesson cards are in `scripts/covers.mjs`.
+`assets/canvas.webp` is a screenshot of the canvas with the Roost example open,
+1440 by 860 pixels at double density. Take a new one when the canvas changes.

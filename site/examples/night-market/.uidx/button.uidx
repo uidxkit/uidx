@@ -1,0 +1,104 @@
+---
+id: button
+---
+
+## Core Intent
+
+One pill, three states. It stays readable at arm’s length.
+
+## Visual Contract
+
+<Page>
+  <Component
+    name="Button"
+    x={0}
+    y={0}
+    props={{ label: { type: 'TEXT', default: 'Save' } }}
+    variants={{ state: ['default', 'pressed', 'saved'] }}
+  >
+    <Variant state="default">
+      <Frame
+        name="pill"
+        fills={[{ type: 'SOLID', color: '{color#tomato}' }]}
+        width={130}
+        height={44}
+        cornerRadius="{radius#pill}"
+        layoutMode="HORIZONTAL"
+        itemSpacing={8}
+        paddingTop={13}
+        paddingBottom={13}
+        paddingLeft={22}
+        paddingRight={22}
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        primaryAxisAlignItems="CENTER"
+        counterAxisAlignItems="CENTER"
+      >
+        <Text
+          name="label"
+          fills={[{ type: 'SOLID', color: '{color#cream}' }]}
+          characters="{label}"
+          textAutoResize="WIDTH_AND_HEIGHT"
+          fontSize={15}
+          fontWeight="BOLD"
+        />
+      </Frame>
+    </Variant>
+    <Variant state="pressed">
+      <Frame
+        name="pill"
+        fills={[{ type: 'SOLID', color: '{color#night}' }]}
+        width={130}
+        height={44}
+        cornerRadius="{radius#pill}"
+        layoutMode="HORIZONTAL"
+        itemSpacing={8}
+        paddingTop={13}
+        paddingBottom={13}
+        paddingLeft={22}
+        paddingRight={22}
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        primaryAxisAlignItems="CENTER"
+        counterAxisAlignItems="CENTER"
+      >
+        <Text
+          name="label"
+          fills={[{ type: 'SOLID', color: '{color#cream}' }]}
+          characters="{label}"
+          textAutoResize="WIDTH_AND_HEIGHT"
+          fontSize={15}
+          fontWeight="BOLD"
+        />
+      </Frame>
+    </Variant>
+    <Variant state="saved">
+      <Frame
+        name="pill"
+        fills={[{ type: 'SOLID', color: '{color#mint}' }]}
+        width={130}
+        height={44}
+        cornerRadius="{radius#pill}"
+        layoutMode="HORIZONTAL"
+        itemSpacing={8}
+        paddingTop={13}
+        paddingBottom={13}
+        paddingLeft={22}
+        paddingRight={22}
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+        primaryAxisAlignItems="CENTER"
+        counterAxisAlignItems="CENTER"
+      >
+        <Text
+          name="label"
+          fills={[{ type: 'SOLID', color: '{color#night}' }]}
+          characters="{label}"
+          textAutoResize="WIDTH_AND_HEIGHT"
+          fontSize={15}
+          fontWeight="BOLD"
+        />
+      </Frame>
+    </Variant>
+  </Component>
+</Page>

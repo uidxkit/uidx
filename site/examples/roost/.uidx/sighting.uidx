@@ -1,0 +1,99 @@
+---
+id: sighting
+---
+
+## Core Intent
+
+The screen you open when something lands on the fence.
+
+## Visual Contract
+
+<Page>
+  <Frame
+    name="screen"
+    fills={[{ type: 'SOLID', color: '{color#bone}' }]}
+    x={0}
+    y={0}
+    width={368}
+    height={650}
+    cornerRadius={36}
+    clipsContent={true}
+    layoutMode="VERTICAL"
+    itemSpacing={0}
+    paddingTop={0}
+    paddingBottom={0}
+    paddingLeft={0}
+    paddingRight={0}
+    primaryAxisSizingMode="FIXED"
+    counterAxisSizingMode="FIXED"
+  >
+    <Frame
+      name="sky"
+      fills={[{ type: 'SOLID', color: '{color#sun}' }]}
+      width={368}
+      height={360}
+      clipsContent={true}
+    >
+      <Instance
+        name="bird"
+        component="Kingfisher"
+        x={56}
+        y={70}
+      />
+    </Frame>
+    <Frame
+      name="words"
+      fills={[]}
+      layoutMode="VERTICAL"
+      itemSpacing="{space#md}"
+      paddingTop={28}
+      paddingBottom={28}
+      paddingLeft={24}
+      paddingRight={24}
+      primaryAxisSizingMode="AUTO"
+      counterAxisSizingMode="AUTO"
+    >
+      <Text
+        name="name"
+        fills={[{ type: 'SOLID', color: '{color#coal}' }]}
+        characters="Kingfisher"
+        textAutoResize="WIDTH_AND_HEIGHT"
+        fontSize={40}
+        fontWeight="BOLD"
+        letterSpacing={-1}
+      />
+      <Text
+        name="note"
+        fills={[{ type: 'SOLID', color: '{color#coal}' }]}
+        characters="A flash of blue, low over the water. Wait by a branch that hangs over the river."
+        textAutoResize="HEIGHT"
+        width={320}
+        fontSize={17}
+        lineHeight={26}
+      />
+      <Frame
+        name="actions"
+        fills={[]}
+        layoutMode="HORIZONTAL"
+        itemSpacing={12}
+        paddingTop={12}
+        paddingBottom={12}
+        paddingLeft={0}
+        paddingRight={0}
+        primaryAxisSizingMode="AUTO"
+        counterAxisSizingMode="AUTO"
+      >
+        <Instance
+          name="found"
+          component="Button"
+          props={{ label: 'I saw one', state: 'default' }}
+        />
+        <Instance
+          name="later"
+          component="Button"
+          props={{ label: 'Remind me', state: 'found' }}
+        />
+      </Frame>
+    </Frame>
+  </Frame>
+</Page>

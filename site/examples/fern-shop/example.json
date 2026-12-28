@@ -13,5 +13,6 @@
     "button.uidx": "Resting, hover and sold out.",
     "plant.uidx": "The drawing: one pen path, one ellipse and two rectangles.",
     "tokens.uidx": "Colors, three spaces and one corner radius."
-  }
+  },
+  "field": "lilac"
 }

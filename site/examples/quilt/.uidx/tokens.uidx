@@ -1,0 +1,47 @@
+---
+id: tokens
+---
+
+## Core Intent
+
+Six colors. Change one and the whole quilt is a different quilt.
+
+## Visual Contract
+
+<Tokens>
+  <Collection
+    name="color"
+    tier="primitive"
+  >
+    <Variable
+      name="cobalt"
+      type="COLOR"
+      value={{ r: 0.141, g: 0.278, b: 0.847, a: 1 }}
+    />
+    <Variable
+      name="coral"
+      type="COLOR"
+      value={{ r: 1, g: 0.435, b: 0.349, a: 1 }}
+    />
+    <Variable
+      name="lemon"
+      type="COLOR"
+      value={{ r: 1, g: 0.847, b: 0.31, a: 1 }}
+    />
+    <Variable
+      name="blush"
+      type="COLOR"
+      value={{ r: 1, g: 0.788, b: 0.839, a: 1 }}
+    />
+    <Variable
+      name="pine"
+      type="COLOR"
+      value={{ r: 0.059, g: 0.361, b: 0.29, a: 1 }}
+    />
+    <Variable
+      name="milk"
+      type="COLOR"
+      value={{ r: 1, g: 0.98, b: 0.941, a: 1 }}
+    />
+  </Collection>
+</Tokens>

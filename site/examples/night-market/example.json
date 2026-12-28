@@ -1,0 +1,20 @@
+{
+  "title": "Night Market",
+  "summary": "A summer food festival: the poster, the ticket and the app.",
+  "about": [
+    "Three very different things that have to look like one event. They share six colors, a round moon and a string of lanterns, and the app builds its list from one `Stall` component.",
+    "The big lettering is Bagel Fat One, turned into shapes so the poster looks the same on every computer."
+  ],
+  "try": "Open the tokens page and change `night` to a dark green. The poster, the ticket and the app all move to a new season.",
+  "cover": "poster.uidx",
+  "field": "butter",
+  "pages": {
+    "poster.uidx": "The poster. Circles, halves and a few pen strokes.",
+    "app.uidx": "The app on the night, with three copies of the same stall.",
+    "ticket.uidx": "The ticket, with a tear-off stub.",
+    "stall.uidx": "One stall in the list. The picture is a slot, so any food fits.",
+    "food.uidx": "Three pieces of food, each a component.",
+    "button.uidx": "Resting, pressed and saved.",
+    "tokens.uidx": "Six colors, three spaces and two corners."
+  }
+}

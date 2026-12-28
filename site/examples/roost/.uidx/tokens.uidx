@@ -1,0 +1,93 @@
+---
+id: tokens
+---
+
+## Core Intent
+
+A field guide needs colors that sit well together outdoors. Each bird borrows
+three of these.
+
+## Visual Contract
+
+<Tokens>
+  <Collection
+    name="color"
+    tier="primitive"
+  >
+    <Variable
+      name="moss"
+      type="COLOR"
+      value={{ r: 0.122, g: 0.302, b: 0.228, a: 1 }}
+    />
+    <Variable
+      name="grass"
+      type="COLOR"
+      value={{ r: 0.663, g: 0.82, b: 0.557, a: 1 }}
+    />
+    <Variable
+      name="sky"
+      type="COLOR"
+      value={{ r: 0.655, g: 0.828, b: 0.949, a: 1 }}
+    />
+    <Variable
+      name="berry"
+      type="COLOR"
+      value={{ r: 0.886, g: 0.314, b: 0.247, a: 1 }}
+    />
+    <Variable
+      name="sun"
+      type="COLOR"
+      value={{ r: 0.969, g: 0.772, b: 0.282, a: 1 }}
+    />
+    <Variable
+      name="lilac"
+      type="COLOR"
+      value={{ r: 0.804, g: 0.737, b: 0.957, a: 1 }}
+    />
+    <Variable
+      name="bone"
+      type="COLOR"
+      value={{ r: 0.973, g: 0.953, b: 0.91, a: 1 }}
+    />
+    <Variable
+      name="coal"
+      type="COLOR"
+      value={{ r: 0.137, g: 0.149, b: 0.169, a: 1 }}
+    />
+  </Collection>
+  <Collection
+    name="space"
+    tier="primitive"
+  >
+    <Variable
+      name="sm"
+      type="FLOAT"
+      value={8}
+    />
+    <Variable
+      name="md"
+      type="FLOAT"
+      value={16}
+    />
+    <Variable
+      name="lg"
+      type="FLOAT"
+      value={24}
+    />
+  </Collection>
+  <Collection
+    name="radius"
+    tier="primitive"
+  >
+    <Variable
+      name="card"
+      type="FLOAT"
+      value={28}
+    />
+    <Variable
+      name="pill"
+      type="FLOAT"
+      value={999}
+    />
+  </Collection>
+</Tokens>

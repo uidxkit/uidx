@@ -1,0 +1,5 @@
+{
+  "id": "roost",
+  "files": ["**/*.uidx"],
+  "assets": ["assets/**"]
+}

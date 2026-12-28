@@ -11,48 +11,325 @@ The picture shown when someone shares a link to the site.
 <Page>
   <Frame
     name="social"
-    x={80}
-    y={80}
+    fills={[{ type: 'SOLID', color: '{theme#background}' }]}
+    x={0}
+    y={0}
     width={1200}
     height={630}
-    modes={{ theme: 'dark' }}
-    fills={[{ type: 'SOLID', color: '{theme#background}' }]}
+    modes={{ theme: 'light' }}
+    clipsContent={true}
   >
     <Instance
       name="logo"
       component="Logo"
-      x={80}
-      y={80}
+      x={72}
+      y={64}
     />
     <Text
-      name="headline"
-      x={80}
-      y={250}
-      characters="Design in your repo."
-      textAutoResize="WIDTH_AND_HEIGHT"
-      fontSize={104}
-      fontWeight="BOLD"
-      letterSpacing={-3}
+      name="line-1"
       fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+      x={72}
+      y={196}
+      characters="Design where"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={88}
+      fontWeight="SEMI_BOLD"
+      letterSpacing={-3}
+    />
+    <Text
+      name="line-2"
+      fills={[{ type: 'SOLID', color: '{theme#text}' }]}
+      x={72}
+      y={296}
+      characters="your product lives"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={88}
+      fontWeight="SEMI_BOLD"
+      letterSpacing={-3}
     />
     <Text
       name="lede"
-      x={80}
-      y={410}
-      characters="A design canvas that saves to text files next to your code."
-      textAutoResize="WIDTH_AND_HEIGHT"
-      fontSize={34}
       fills={[{ type: 'SOLID', color: '{theme#muted}' }]}
+      x={76}
+      y={426}
+      characters="A free, open source design canvas"
+      textAutoResize="WIDTH_AND_HEIGHT"
+      fontSize={32}
+      fontWeight="REGULAR"
     />
-    <Rectangle
-      name="selection"
-      x={64}
-      y={246}
-      width={1050}
-      height={136}
-      fills={[]}
-      strokes={[{ type: 'SOLID', color: '{theme#action}' }]}
-      strokeWeight={2}
-    />
+    <Frame
+      name="tile-0"
+      fills={[{ type: 'SOLID', color: '{art#cobalt}' }]}
+      x={948}
+      y={0}
+      width={126}
+      height={126}
+      clipsContent={true}
+    >
+      <Ellipse
+        name="ring"
+        fills={[{ type: 'SOLID', color: '{art#butter}' }]}
+        x={15}
+        y={15}
+        width={96}
+        height={96}
+      />
+      <Ellipse
+        name="core"
+        fills={[{ type: 'SOLID', color: '{art#coral}' }]}
+        x={41}
+        y={41}
+        width={44}
+        height={44}
+      />
+    </Frame>
+    <Frame
+      name="tile-1"
+      fills={[{ type: 'SOLID', color: '{art#blush}' }]}
+      x={1074}
+      y={0}
+      width={126}
+      height={126}
+      clipsContent={true}
+    >
+      <Vector
+        name="petal"
+        fills={[{ type: 'SOLID', color: '{art#coral}' }]}
+        x={0}
+        y={0}
+        width={126}
+        height={126}
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M126 126L0 126C0 56.41 56.41 0 126 0Z' }]}
+      />
+      <Vector
+        name="spot"
+        fills={[{ type: 'SOLID', color: '{art#cobalt}' }]}
+        x={0}
+        y={0}
+        width={63}
+        height={63}
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 0L63 0C63 34.79 34.79 63 0 63Z' }]}
+      />
+    </Frame>
+    <Frame
+      name="tile-2"
+      fills={[{ type: 'SOLID', color: '{art#coral}' }]}
+      x={948}
+      y={126}
+      width={126}
+      height={126}
+      clipsContent={true}
+    >
+      <Vector
+        name="hill-1"
+        fills={[{ type: 'SOLID', color: '{art#milk}' }]}
+        x={0}
+        y={63}
+        width={126}
+        height={63}
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 63C0 28.21 28.21 0 63 0C97.79 0 126 28.21 126 63Z' }]}
+      />
+      <Vector
+        name="hill-2"
+        fills={[{ type: 'SOLID', color: '{art#cobalt}' }]}
+        x={0}
+        y={0}
+        width={126}
+        height={63}
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 63C0 28.21 28.21 0 63 0C97.79 0 126 28.21 126 63Z' }]}
+      />
+    </Frame>
+    <Frame
+      name="tile-3"
+      fills={[{ type: 'SOLID', color: '{art#pine}' }]}
+      x={1074}
+      y={126}
+      width={126}
+      height={126}
+      clipsContent={true}
+    >
+      <Vector
+        name="bow-1"
+        fills={[{ type: 'SOLID', color: '{art#butter}' }]}
+        x={0}
+        y={0}
+        width={126}
+        height={63}
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 0L126 0L63 63Z' }]}
+      />
+      <Vector
+        name="bow-2"
+        fills={[{ type: 'SOLID', color: '{art#blush}' }]}
+        x={0}
+        y={63}
+        width={126}
+        height={63}
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M63 0L126 63L0 63Z' }]}
+      />
+    </Frame>
+    <Frame
+      name="tile-4"
+      fills={[{ type: 'SOLID', color: '{art#milk}' }]}
+      x={948}
+      y={252}
+      width={126}
+      height={126}
+      clipsContent={true}
+    >
+      <Vector
+        name="leaf"
+        fills={[{ type: 'SOLID', color: '{art#pine}' }]}
+        x={0}
+        y={0}
+        width={126}
+        height={126}
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 0C69.6 0 126 56.4 126 126C56.4 126 0 69.6 0 0Z' }]}
+      />
+    </Frame>
+    <Frame
+      name="tile-5"
+      fills={[{ type: 'SOLID', color: '{art#cobalt}' }]}
+      x={1074}
+      y={252}
+      width={126}
+      height={126}
+      clipsContent={true}
+    >
+      <Ellipse
+        name="ring"
+        fills={[{ type: 'SOLID', color: '{art#butter}' }]}
+        x={15}
+        y={15}
+        width={96}
+        height={96}
+      />
+      <Ellipse
+        name="core"
+        fills={[{ type: 'SOLID', color: '{art#coral}' }]}
+        x={41}
+        y={41}
+        width={44}
+        height={44}
+      />
+    </Frame>
+    <Frame
+      name="tile-6"
+      fills={[{ type: 'SOLID', color: '{art#butter}' }]}
+      x={948}
+      y={378}
+      width={126}
+      height={126}
+      clipsContent={true}
+    >
+      <Vector
+        name="arch"
+        fills={[{ type: 'SOLID', color: '{art#pine}' }]}
+        x={0}
+        y={0}
+        width={126}
+        height={63}
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 63C0 28.21 28.21 0 63 0C97.79 0 126 28.21 126 63Z' }]}
+      />
+      <Rectangle
+        name="arch-foot"
+        fills={[{ type: 'SOLID', color: '{art#pine}' }]}
+        x={0}
+        y={63}
+        width={126}
+        height={63}
+      />
+      <Vector
+        name="door"
+        fills={[{ type: 'SOLID', color: '{art#blush}' }]}
+        x={31.5}
+        y={31.5}
+        width={63}
+        height={31.5}
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 31.5C0 14.10 14.10 0 31.5 0C48.90 0 63.0 14.10 63.0 31.5Z' }]}
+      />
+      <Rectangle
+        name="door-foot"
+        fills={[{ type: 'SOLID', color: '{art#blush}' }]}
+        x={31.5}
+        y={63}
+        width={63}
+        height={63}
+      />
+    </Frame>
+    <Frame
+      name="tile-7"
+      fills={[{ type: 'SOLID', color: '{art#milk}' }]}
+      x={1074}
+      y={378}
+      width={126}
+      height={126}
+      clipsContent={true}
+    >
+      <Vector
+        name="leaf"
+        fills={[{ type: 'SOLID', color: '{art#pine}' }]}
+        x={0}
+        y={0}
+        width={126}
+        height={126}
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M126 0C126 69.6 69.6 126 0 126C0 56.4 56.4 0 126 0Z' }]}
+      />
+    </Frame>
+    <Frame
+      name="tile-8"
+      fills={[{ type: 'SOLID', color: '{art#blush}' }]}
+      x={948}
+      y={504}
+      width={126}
+      height={126}
+      clipsContent={true}
+    >
+      <Vector
+        name="petal"
+        fills={[{ type: 'SOLID', color: '{art#coral}' }]}
+        x={0}
+        y={0}
+        width={126}
+        height={126}
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 0L126 0C126 69.59 69.59 126 0 126Z' }]}
+      />
+      <Vector
+        name="spot"
+        fills={[{ type: 'SOLID', color: '{art#cobalt}' }]}
+        x={63}
+        y={63}
+        width={63}
+        height={63}
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M63 63L0 63C0 28.21 28.21 0 63 0Z' }]}
+      />
+    </Frame>
+    <Frame
+      name="tile-9"
+      fills={[{ type: 'SOLID', color: '{art#coral}' }]}
+      x={1074}
+      y={504}
+      width={126}
+      height={126}
+      clipsContent={true}
+    >
+      <Vector
+        name="hill-1"
+        fills={[{ type: 'SOLID', color: '{art#milk}' }]}
+        x={0}
+        y={63}
+        width={126}
+        height={63}
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 63C0 28.21 28.21 0 63 0C97.79 0 126 28.21 126 63Z' }]}
+      />
+      <Vector
+        name="hill-2"
+        fills={[{ type: 'SOLID', color: '{art#cobalt}' }]}
+        x={0}
+        y={0}
+        width={126}
+        height={63}
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M0 63C0 28.21 28.21 0 63 0C97.79 0 126 28.21 126 63Z' }]}
+      />
+    </Frame>
   </Frame>
 </Page>

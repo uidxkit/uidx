@@ -1,0 +1,206 @@
+---
+id: app
+---
+
+## Core Intent
+
+What’s cooking tonight, and how far away it is.
+
+## Visual Contract
+
+<Page>
+  <Frame
+    name="screen"
+    fills={[{ type: 'SOLID', color: '{color#night}' }]}
+    x={0}
+    y={0}
+    width={368}
+    height={650}
+    cornerRadius={36}
+    clipsContent={true}
+    layoutMode="VERTICAL"
+    itemSpacing={0}
+    paddingTop={0}
+    paddingBottom={0}
+    paddingLeft={0}
+    paddingRight={0}
+    primaryAxisSizingMode="FIXED"
+    counterAxisSizingMode="FIXED"
+  >
+    <Frame
+      name="top"
+      fills={[]}
+      width={368}
+      height={178}
+      clipsContent={true}
+    >
+      <Ellipse
+        name="moon"
+        fills={[{ type: 'SOLID', color: '{color#pink}' }]}
+        x={216}
+        y={26}
+        width={168}
+        height={168}
+      />
+      <Vector
+        name="tonight"
+        fills={[{ type: 'SOLID', color: '{color#butter}' }]}
+        x={26}
+        y={62}
+        width={188.136}
+        height={50.804}
+        vectorPaths={[{ windingRule: 'NONZERO', data: 'M5.9 13.8Q3.3 13.8 1.6 12.3Q0 10.8 0 8.1Q0 5.5 1.5 3.9Q3 2.3 5.9 2.3H28.3Q31.2 2.3 32.7 3.9Q34.2 5.5 34.2 8.1Q34.2 10.8 32.5 12.3Q30.9 13.8 28.3 13.8Q26.5 13.8 25.5 13.4Q24.4 13 23.7 12.5Q23 11.9 22.4 11.5Q21.8 11.1 20.9 11.1L20.4 12.1Q20.6 12.5 21.1 13.4Q21.6 14.2 22.1 15.8Q22.6 17.4 22.6 20.1V35.2Q22.6 37.3 21 38.7Q19.4 40.1 17.1 40.1Q14.8 40.1 13.2 38.7Q11.6 37.3 11.6 35.2V20.1Q11.6 17.4 12.1 15.8Q12.5 14.2 13.1 13.4Q13.6 12.5 13.8 12.1L13.3 11.1Q12.4 11.1 11.8 11.5Q11.1 11.9 10.5 12.5Q9.8 13 8.7 13.4Q7.7 13.8 5.9 13.8ZM49.1 40.2Q43.1 40.2 39.4 36.6Q35.8 33 35.8 26.4Q35.8 22.3 37.5 19.2Q39.2 16.2 42.1 14.4Q45.1 12.7 49.1 12.7Q53.6 12.7 56.6 14.4Q59.5 16.2 61 19.2Q62.5 22.3 62.5 26.4Q62.5 33 59.2 36.6Q55.9 40.2 49.1 40.2ZM42 25.5Q42 27.1 43.6 27.7Q45.2 28.4 49.1 28.4Q53 28.4 54.7 27.7Q56.3 27.1 56.3 25.5Q56.3 23.9 54.7 23.3Q53 22.7 49.1 22.7Q45.2 22.7 43.6 23.3Q42 23.9 42 25.5ZM70.1 40.1Q67.8 40.1 66.4 38.7Q65.1 37.3 65.1 35.3V18.1Q65.1 15.9 66.4 14.4Q67.7 12.9 70.1 12.9Q72.5 12.9 73.7 14.4Q75 15.9 75 18.2V20.8H75.9Q75.9 17.8 77 16.1Q78.1 14.4 79.7 13.7Q81.4 12.9 83 12.9Q87 12.9 88.9 15.8Q90.8 18.7 90.8 24V35.3Q90.8 37.3 89.4 38.7Q88.1 40.1 85.8 40.1Q83.5 40.1 82.1 38.7Q80.7 37.3 80.7 35.3V26.1Q80.7 24.2 80 23.2Q79.3 22.2 77.9 22.2Q76.4 22.2 75.7 23.3Q75 24.4 75 26.2V35.3Q75 37.3 73.7 38.7Q72.4 40.1 70.1 40.1ZM93.3 6.9Q93.3 4.6 94.7 3.2Q96 1.9 98.5 1.9Q101.1 1.9 102.4 3.2Q103.6 4.6 103.6 6.8Q103.6 9 102.4 10.3Q101.1 11.6 98.5 11.6Q95.9 11.6 94.6 10.3Q93.3 9 93.3 6.9ZM98.5 40.1Q96 40.1 94.8 38.7Q93.7 37.4 93.7 35.4V17.6Q93.7 15.3 94.8 14Q96 12.7 98.5 12.7Q100.9 12.7 102.2 14Q103.4 15.3 103.4 17.5V35.4Q103.4 37.4 102.1 38.7Q100.8 40.1 98.5 40.1ZM118.4 50.8Q115.2 50.8 113 50.1Q110.8 49.5 108.7 48Q107 46.8 106.2 44.6Q105.5 42.3 107 40Q107.9 38.6 109.1 38.1Q110.2 37.6 111.4 37.7Q112.5 37.8 113.3 38.2Q115.1 39.1 116.1 39.4Q117.2 39.8 118.5 39.8Q120.4 39.8 121.7 38.5Q123 37.1 123 34.7V30.5H122.1Q121.7 33.2 120 34.8Q118.2 36.4 115.2 36.4Q112.9 36.4 110.8 35.3Q108.6 34.1 107.2 31.6Q105.8 29.1 105.8 25Q105.8 19 108.4 16Q111.1 13.1 115.3 13.1Q118.2 13.1 120.3 15Q122.4 17 122.4 20.4L122.5 20.4V17.5Q122.5 15.7 123.7 14.3Q124.9 12.9 127.3 12.9Q130 12.9 131.2 14.3Q132.3 15.7 132.3 17.5L132.4 33.9Q132.4 39.3 131.1 43.1Q129.7 46.9 126.6 48.8Q123.5 50.8 118.4 50.8ZM114.5 24.1Q114.5 26.9 118.2 26.9Q120.7 26.9 121.7 26.3Q122.7 25.6 122.7 24.1Q122.7 22.6 121.7 22Q120.6 21.5 118.2 21.5Q116.4 21.5 115.5 22Q114.5 22.6 114.5 24.1ZM140 40.1Q137.7 40.1 136.4 38.7Q135 37.3 135 35.3V5.2Q135 3 136.4 1.5Q137.7 0 140.1 0Q142.5 0 143.8 1.5Q145 3 145 5.3V20.8H145.9Q145.9 17.8 147 16.1Q148 14.4 149.7 13.7Q151.4 12.9 153.2 12.9Q156.3 12.9 158 14.4Q159.6 16 160.2 18.5Q160.8 21.1 160.8 24.1V35.3Q160.8 37.4 159.4 38.8Q158 40.1 155.7 40.1Q153.4 40.1 152 38.8Q150.7 37.4 150.7 35.3V26.1Q150.7 24.2 150 23.2Q149.2 22.2 147.8 22.2Q146.4 22.2 145.7 23.3Q145 24.4 145 26.2V35.3Q145 37.3 143.7 38.7Q142.3 40.1 140 40.1ZM178.6 40.2Q175.8 40.2 173.6 39Q171.4 37.8 170.1 35.4Q168.9 33.1 168.9 30V20.9L167 21.1Q165.4 21.3 164.2 20Q163 18.7 163 16.7Q163 14.8 164.2 13.5Q165.4 12.2 167 12.4L168.9 12.7L168.8 9.2Q168.8 7.1 170 5.9Q171.3 4.6 173.7 4.6Q176.1 4.6 177.4 5.9Q178.7 7.1 178.6 9.2L178.5 12.7L181.2 12.3Q184 11.9 185.5 13.3Q186.9 14.8 186.9 16.7Q186.9 18.7 185.5 20.1Q184.1 21.6 181.4 21.2L178.5 20.9V28.6Q178.5 29.3 178.9 29.8Q179.4 30.4 180.1 30.2Q180.9 30 181.7 29.3Q182.6 28.6 183.9 28.6Q186 28.6 187 30.1Q188.1 31.5 188.1 33.6Q188.1 35.3 187 36.8Q185.8 38.4 183.7 39.3Q181.5 40.2 178.6 40.2Z' }]}
+      />
+      <Text
+        name="count"
+        fills={[{ type: 'SOLID', color: '{color#cream}' }]}
+        x={26}
+        y={124}
+        characters="14 stalls are open"
+        textAutoResize="WIDTH_AND_HEIGHT"
+        fontSize={16}
+        fontWeight="MEDIUM"
+      />
+      <Rectangle
+        name="lantern-1-cord"
+        fills={[{ type: 'SOLID', color: '{color#cream}' }]}
+        x={260.5}
+        y={-18}
+        width={3}
+        height={21.6}
+      />
+      <Ellipse
+        name="lantern-1"
+        fills={[{ type: 'SOLID', color: '{color#tomato}' }]}
+        x={235}
+        y={1.8}
+        width={54}
+        height={50.4}
+      />
+      <Rectangle
+        name="lantern-1-top"
+        fills={[{ type: 'SOLID', color: '{color#butter}' }]}
+        x={250.3}
+        y={-1.8}
+        width={23.4}
+        height={7.2}
+        cornerRadius={3}
+      />
+      <Rectangle
+        name="lantern-1-bottom"
+        fills={[{ type: 'SOLID', color: '{color#butter}' }]}
+        x={250.3}
+        y={48.6}
+        width={23.4}
+        height={7.2}
+        cornerRadius={3}
+      />
+      <Rectangle
+        name="lantern-2-cord"
+        fills={[{ type: 'SOLID', color: '{color#cream}' }]}
+        x={324.5}
+        y={-2}
+        width={3}
+        height={19.2}
+      />
+      <Ellipse
+        name="lantern-2"
+        fills={[{ type: 'SOLID', color: '{color#mint}' }]}
+        x={302}
+        y={15.6}
+        width={48}
+        height={44.8}
+      />
+      <Rectangle
+        name="lantern-2-top"
+        fills={[{ type: 'SOLID', color: '{color#butter}' }]}
+        x={315.6}
+        y={12.4}
+        width={20.8}
+        height={6.4}
+        cornerRadius={3}
+      />
+      <Rectangle
+        name="lantern-2-bottom"
+        fills={[{ type: 'SOLID', color: '{color#butter}' }]}
+        x={315.6}
+        y={57.2}
+        width={20.8}
+        height={6.4}
+        cornerRadius={3}
+      />
+    </Frame>
+    <Frame
+      name="list"
+      fills={[]}
+      layoutMode="VERTICAL"
+      itemSpacing="{space#md}"
+      paddingTop={0}
+      paddingBottom={0}
+      paddingLeft={24}
+      paddingRight={24}
+      primaryAxisSizingMode="AUTO"
+      counterAxisSizingMode="AUTO"
+    >
+      <Instance
+        name="stall-1"
+        component="Stall"
+        props={{ name: 'Slurp', note: 'Hand-pulled noodles' }}
+      >
+        <Slot name="picture">
+          <Instance
+            name="food"
+            component="Noodles"
+          />
+        </Slot>
+      </Instance>
+      <Instance
+        name="stall-2"
+        component="Stall"
+        props={{ name: 'Stick & Co', note: 'Skewers over charcoal' }}
+      >
+        <Slot name="picture">
+          <Instance
+            name="food"
+            component="Skewer"
+          />
+        </Slot>
+      </Instance>
+      <Instance
+        name="stall-3"
+        component="Stall"
+        props={{ name: 'Two Scoops', note: 'Black sesame, plum, mint' }}
+      >
+        <Slot name="picture">
+          <Instance
+            name="food"
+            component="Ice"
+          />
+        </Slot>
+      </Instance>
+    </Frame>
+    <Frame
+      name="foot"
+      fills={[]}
+      layoutMode="HORIZONTAL"
+      itemSpacing={12}
+      paddingTop={24}
+      paddingBottom={24}
+      paddingLeft={24}
+      paddingRight={24}
+      primaryAxisSizingMode="AUTO"
+      counterAxisSizingMode="AUTO"
+    >
+      <Instance
+        name="save"
+        component="Button"
+        props={{ label: 'Save my spot', state: 'default' }}
+      />
+      <Instance
+        name="map"
+        component="Button"
+        props={{ label: 'Map', state: 'saved' }}
+      />
+    </Frame>
+  </Frame>
+</Page>

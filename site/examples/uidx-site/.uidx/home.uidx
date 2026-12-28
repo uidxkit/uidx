@@ -35,16 +35,16 @@ is, and how to try it, before they scroll.
     >
       <Text
         name="headline"
-        characters="Design in your repo."
+        characters="Design where your product lives."
         textAutoResize="WIDTH_AND_HEIGHT"
-        fontSize={68}
+        fontSize={48}
         fontWeight="BOLD"
         fills={[{ type: 'SOLID', color: '{theme#text}' }]}
         letterSpacing={-2}
       />
       <Text
         name="lede"
-        characters="uidx is a design canvas that saves to text files next to your code. Edit the drawing or edit the file, and the other follows."
+        characters="uidx is a free, open source design canvas. Draw with frames, components and named colors, and keep the work in the same place as the product."
         width={600}
         textAutoResize="HEIGHT"
         fontSize={20}
@@ -132,16 +132,16 @@ is, and how to try it, before they scroll.
     >
       <Text
         name="headline"
-        characters="Design in your repo."
+        characters="Design where your product lives."
         textAutoResize="WIDTH_AND_HEIGHT"
-        fontSize={68}
+        fontSize={48}
         fontWeight="BOLD"
         fills={[{ type: 'SOLID', color: '{theme#text}' }]}
         letterSpacing={-2}
       />
       <Text
         name="lede"
-        characters="uidx is a design canvas that saves to text files next to your code. Edit the drawing or edit the file, and the other follows."
+        characters="uidx is a free, open source design canvas. Draw with frames, components and named colors, and keep the work in the same place as the product."
         width={600}
         textAutoResize="HEIGHT"
         fontSize={20}
