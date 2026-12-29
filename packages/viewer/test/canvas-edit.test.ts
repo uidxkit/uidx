@@ -679,6 +679,15 @@ describe('draw to create', () => {
     ])
   })
 
+  it('rounds to whole pixels, edge by edge', () => {
+    const h = harness()
+    h.arm('Rectangle')
+    h.drag([200.4, 300.6], [280.7, 340.2])
+    expect(h.creations).toEqual([
+      { element: 'Rectangle', at: { x: 200, y: 301 }, size: { width: 81, height: 39 } },
+    ])
+  })
+
   it('normalises a rect swept up and to the left', () => {
     const h = harness()
     h.arm('Frame')

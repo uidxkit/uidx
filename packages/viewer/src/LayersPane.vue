@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { addressOf, resolve, type UidxDocument, type UidxNode, type UidxPatch } from '@uidx/format'
+import { type UidxDocument, type UidxNode, type UidxPatch } from '@uidx/format'
 
 import { keyIntent } from './layer-keys'
 import { LAYER_ICONS, STROKE_ICONS } from './layer-icons'
 import {
   canContainChildren,
-  moveFor,
+  landingFor,
   remapAddress,
   renameFor,
   type DropInstruction,
@@ -456,20 +456,20 @@ function onDragOver(event: DragEvent, row: LayerRow): void {
 
   const el = event.currentTarget as HTMLElement
   let instruction = bandFor(event, el)
-  let patch = moveFor(props.doc, dragging.value, row.address, instruction)
+  let patch = landingFor(props.doc, dragging.value, row.address, instruction)
 
   // A row that cannot take a child has no business owning a reparent band: it
   // would be half the row's height, refusing silently. Fall back to the nearer
   // edge so the whole row reorders, which is what a leaf row means.
   //
   // Gated on the target's own element rather than on `!patch`, because an
-  // `into` that a real container refuses — a duplicate sibling name, say — is a
+  // `into` that a real container refuses — a full `<Variant>`, say — is a
   // refusal the author meant to hit. Turning that into a reorder elsewhere
   // performs a gesture nobody asked for.
   if (!patch && instruction === 'into' && !canContainChildren(props.doc, row.address)) {
     const box = el.getBoundingClientRect()
     instruction = event.clientY - box.top < box.height / 2 ? 'above' : 'below'
-    patch = moveFor(props.doc, dragging.value, row.address, instruction)
+    patch = landingFor(props.doc, dragging.value, row.address, instruction)
   }
 
   dropTarget.value = row.address
@@ -509,21 +509,11 @@ function onDragLeave(event: DragEvent, row: LayerRow): void {
 function onDrop(row: LayerRow): void {
   const dragged = dragging.value
   if (!props.doc || !dragged || dropAt.value === 'none') return reset()
-  const patch = moveFor(props.doc, dragged, row.address, dropAt.value)
-  if (patch?.op === 'move-node') {
-    // The name comes from the document `moveFor` just resolved against, not
-    // from a row lookup — a non-null patch implies the node resolves, so this
-    // cannot miss, where a miss in the row list would have discarded the
-    // author's edit silently. The patch is emitted regardless: whether the
-    // rail can keep its own bookkeeping must never decide whether an edit
-    // reaches the file.
-    const name = resolve(props.doc.tree, dragged)?.name
-    if (name !== undefined) {
-      const newAddress = addressOf(patch.newParent, name)
-      remapCollapsed(dragged, newAddress)
-      emit('moved', dragged, newAddress)
-    }
-    emit('patches', [patch])
+  const landing = landingFor(props.doc, dragged, row.address, dropAt.value)
+  if (landing) {
+    remapCollapsed(dragged, landing.address)
+    emit('moved', dragged, landing.address)
+    emit('patches', [...landing.rename, landing.move])
   }
   reset()
 }

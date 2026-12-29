@@ -131,22 +131,62 @@ describe('patch channel', () => {
     expect(channel.pending).toBe(1)
   })
 
-  it('keeps concurrent patches apart', () => {
-    const { channel, rollbacks } = harness()
-    const first = channel.dispatch('page.uidx', 1, [PATCH])!
-    const second = channel.dispatch('page.uidx', 1, [PATCH])!
-    expect(first).not.toBe(second)
-    expect(channel.pending).toBe(2)
+  /**
+   * Holding ⌘Z sends edits faster than the file answers. Sent together they
+   * are all written against one revision, so each landing outdates the rest.
+   */
+  it('sends one envelope per page at a time, each on the revision before it', () => {
+    const { channel, sent, rollbacks } = harness(true, () => null)
+    const ids = Array.from({ length: 12 }, () => channel.dispatch('page.uidx', 1, [PATCH])!)
+    expect(new Set(ids).size).toBe(12)
+    expect(sent).toHaveLength(1)
+    expect(channel.pending).toBe(12)
 
-    channel.accept({
-      type: 'patch:applied',
-      file: 'page.uidx',
-      patchId: second,
-      revision: 2,
-    } as ServerMessage)
-    expect(channel.isPending(first)).toBe(true)
-    expect(channel.isPending(second)).toBe(false)
+    ids.forEach((patchId, i) => {
+      expect(sent.at(-1)).toMatchObject({ patchId, baseRevision: i + 1 })
+      channel.accept({
+        type: 'patch:applied',
+        file: 'page.uidx',
+        patchId,
+        revision: i + 2,
+      } as ServerMessage)
+    })
+    expect(channel.pending).toBe(0)
     expect(rollbacks).toEqual([])
+  })
+
+  it('does not hold one page back for another', () => {
+    const { channel, sent } = harness()
+    channel.dispatch('a.uidx', 1, [PATCH])
+    channel.dispatch('b.uidx', 1, [PATCH])
+    expect(sent).toHaveLength(2)
+  })
+
+  it('goes on with the next edit when one is refused', () => {
+    const { channel, sent } = harness()
+    const first = channel.dispatch('page.uidx', 4, [PATCH])!
+    const second = channel.dispatch('page.uidx', 4, [PATCH])!
+    channel.accept({
+      type: 'patch:rejected',
+      file: 'page.uidx',
+      patchId: first,
+      revision: 4,
+      reason: 'no',
+    } as ServerMessage)
+    expect(sent.at(-1)).toMatchObject({ patchId: second, baseRevision: 4 })
+  })
+
+  it('lets go of everything unanswered when the connection drops', () => {
+    const { channel, sent, rollbacks, notices } = harness()
+    channel.dispatch('page.uidx', 1, [PATCH])
+    channel.dispatch('page.uidx', 1, [PATCH])
+    channel.disconnected()
+    expect(channel.pending).toBe(0)
+    expect(rollbacks.map((r) => r.outcome)).toEqual(['dropped', 'dropped'])
+    expect(notices.at(-1)!.message).toMatch(/connection/)
+
+    channel.dispatch('page.uidx', 2, [PATCH])
+    expect(sent.at(-1)).toMatchObject({ baseRevision: 2 })
   })
 
   /**

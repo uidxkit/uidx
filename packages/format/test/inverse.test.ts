@@ -48,6 +48,25 @@ describe('inversePatches (spec §5)', () => {
     ).toEqual([{ op: 'set', address: 'doc#cover', prop: 'width', value: 10 }])
   })
 
+  it('undoes a rename at the address the rename made', () => {
+    const patches: UidxPatch[] = [
+      { op: 'set', address: 'doc#group', prop: 'name', value: 'footer' },
+    ]
+    expect(inversePatches(parseOrThrow(SRC), patches)).toEqual([
+      { op: 'set', address: 'doc#footer', prop: 'name', value: 'group' },
+    ])
+    roundTrips(patches)
+  })
+
+  it('refuses a rename with more edits behind it rather than guessing', () => {
+    expect(() =>
+      inversePatches(parseOrThrow(SRC), [
+        { op: 'set', address: 'doc#cover', prop: 'name', value: 'cover-2' },
+        { op: 'move-node', address: 'doc#cover-2', newParent: 'doc#group', index: 0 },
+      ]),
+    ).toThrow(/up front/)
+  })
+
   it('add → remove, remove → add old', () => {
     const doc = parseOrThrow(SRC)
     expect(

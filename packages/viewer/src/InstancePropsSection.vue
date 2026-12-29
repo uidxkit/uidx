@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { leaveField } from './tool-keys'
 import type { JsonValue, UidxDocument, UidxNode, UidxPatch } from '@uidx/format'
 import {
   clearInstanceProp,
@@ -132,6 +133,7 @@ function reset(name: string): void {
         :value="row.resolved"
         :disabled="!writable"
         :aria-label="row.name"
+        @keydown.esc="leaveField"
         @change="assign(row.name, ($event.target as HTMLInputElement).value)"
       />
 

@@ -197,4 +197,12 @@ describe('an envelope whose later patches name what an earlier one creates', () 
     const out = rebasePatches(DROP, doc(WITH_LOOSE), next)
     expect(out?.map((p) => p.op)).toEqual(['move-node', 'set', 'add'])
   })
+
+  it('follows a rename at the head of an envelope to the edits behind it', () => {
+    const patches: UidxPatch[] = [
+      { op: 'set', address: 'Card#root/label', prop: 'name', value: 'label-2' },
+      { op: 'set', address: 'Card#root/label-2', prop: 'fontSize', value: 20 },
+    ]
+    expect(rebasePatches(patches, BASE, BASE)).toEqual(patches)
+  })
 })

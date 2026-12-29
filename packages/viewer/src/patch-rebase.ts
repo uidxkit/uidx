@@ -1,4 +1,4 @@
-import { addressOf, resolve, type UidxDocument, type UidxPatch } from '@uidx/format'
+import { addressOf, resolve, resolveParent, type UidxDocument, type UidxPatch } from '@uidx/format'
 
 import { remapAddress } from './layer-moves'
 
@@ -75,6 +75,14 @@ export function rebasePatches(
           if (has) rebased.push(patch)
         } else {
           rebased.push({ ...patch, op: has ? 'set' : 'add' })
+          // A rename moves the address too, and a drop into a frame that has a
+          // layer of the same name opens with one.
+          if (patch.prop === 'name' && typeof patch.value === 'string') {
+            const parent = resolveParent(next.tree, asFiled(patch.address))
+            if (parent) {
+              pending.push({ from: patch.address, to: addressOf(parent.address, patch.value) })
+            }
+          }
         }
         break
       }

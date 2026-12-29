@@ -141,6 +141,8 @@ export function moveFor(
   dragged: string,
   target: string,
   instruction: DropInstruction,
+  /** Set by `landingFor`, which renames the node out of the way instead. */
+  allowTakenName = false,
 ): UidxPatch | null {
   if (dragged === '') return null
 
@@ -180,7 +182,8 @@ export function moveFor(
   // same-parent reorder arithmetic fall out rather than needing correction.
   const siblings = newParent.children.filter((c) => c.address !== dragged)
   if (newParent.element === 'Variant' && siblings.length >= 1) return null
-  if (newParent !== oldParent && siblings.some((c) => c.name === node.name)) return null
+  if (!allowTakenName && newParent !== oldParent && siblings.some((c) => c.name === node.name))
+    return null
 
   let index: number
   if (instruction === 'into') {
@@ -192,6 +195,66 @@ export function moveFor(
   }
 
   return { op: 'move-node', address: dragged, newParent: newParent.address, index }
+}
+
+export interface Landing {
+  /** The container it lands in. */
+  parent: string
+  /** What the node answers to once `patches` have run. */
+  address: string
+  /** What it answers to after `rename` and before the move. */
+  from: string
+  /** One `set name` when the container already has a layer of this name. */
+  rename: UidxPatch[]
+  move: UidxPatch
+}
+
+/** Names that something else refers to, so a drop must not change them. */
+const NAMED_BY_OTHERS = new Set(['Component', 'Variant', 'Slot'])
+
+/**
+ * A drop, with the layer renamed when the container already has its name.
+ *
+ * The file needs sibling names to differ, but the author mostly did not choose
+ * them: every rectangle drawn on a page starts at `rectangle-1`, and so does
+ * every one drawn in a frame. Refusing the drop made dragging the one into the
+ * other do nothing, without a word. `rectangle-1` becomes `rectangle-2`, or the
+ * first number free in both the old home and the new one, since the rename runs
+ * while the node is still in the old one.
+ */
+export function landingFor(
+  doc: UidxDocument,
+  dragged: string,
+  target: string,
+  instruction: DropInstruction,
+): Landing | null {
+  const move = moveFor(doc, dragged, target, instruction, true)
+  if (move?.op !== 'move-node') return null
+  const node = resolve(doc.tree, dragged)
+  const newParent = resolve(doc.tree, move.newParent)
+  const oldParent = parentOf(doc, dragged)
+  if (!node || !newParent || !oldParent) return null
+
+  const others = newParent.children.filter((c) => c.address !== dragged)
+  if (!others.some((c) => c.name === node.name)) {
+    const address = addressOf(move.newParent, node.name)
+    return { parent: move.newParent, address, from: dragged, rename: [], move }
+  }
+  if (NAMED_BY_OTHERS.has(node.element)) return null
+
+  const base = node.name.replace(/-\d+$/, '') || node.name
+  const taken = new Set([...others, ...oldParent.children].map((c) => c.name))
+  let n = 2
+  while (taken.has(`${base}-${n}`)) n += 1
+  const name = `${base}-${n}`
+  const from = addressOf(oldParent.address, name)
+  return {
+    parent: move.newParent,
+    address: addressOf(move.newParent, name),
+    from,
+    rename: [{ op: node.attrs.name ? 'set' : 'add', address: dragged, prop: 'name', value: name }],
+    move: { ...move, address: from },
+  }
 }
 
 /**

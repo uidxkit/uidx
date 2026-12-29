@@ -23,6 +23,24 @@ export function isTypingTarget(event: { target?: unknown }): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
 }
 
+/** Inputs that hold no text, so there is nothing in them for a key to edit. */
+const TEXTLESS_INPUTS = new Set(['checkbox', 'radio', 'range', 'button', 'color', 'file'])
+
+/**
+ * Whether the keystroke would edit text where it lands.
+ *
+ * Narrower than `isTypingTarget`. A dropdown keeps the focus after a choice is
+ * made, and it does want letters and arrows, but undo, Delete and Escape mean
+ * nothing to it. Giving it those as well left all three dead on the canvas
+ * until the author clicked somewhere else.
+ */
+export function isTextTarget(event: { target?: unknown }): boolean {
+  if (!isTypingTarget(event)) return false
+  const target = event.target as { tagName?: string; type?: string }
+  if (target.tagName === 'SELECT') return false
+  return !(target.tagName === 'INPUT' && TEXTLESS_INPUTS.has(target.type ?? 'text'))
+}
+
 /**
  * Figma's letters, which is the whole reason to have them: an author who knows
  * one tool already knows this one. `V` is the move tool, spelled here as "no
@@ -65,10 +83,11 @@ export interface ToolKeyEvent {
  * a letter is a different character on every layout, and a physical key is not.
  */
 export function toolFor(event: ToolKeyEvent, armed = true): DrawingTool | null | undefined {
-  if (isTypingTarget(event)) return undefined
+  if (isTextTarget(event)) return undefined
   // A modifier means the keystroke belongs to the platform or the browser.
   if (event.metaKey || event.ctrlKey || event.altKey) return undefined
   if (event.code === 'Escape') return armed ? null : undefined
+  if (isTypingTarget(event)) return undefined
   if (event.shiftKey && event.code === 'KeyP') return 'Pencil'
   if (event.shiftKey && event.code === 'KeyL') return 'Arrow'
   const tool = TOOL_KEYS[event.code]
@@ -76,9 +95,21 @@ export function toolFor(event: ToolKeyEvent, armed = true): DrawingTool | null |
   return tool === 'move' ? null : isDrawingTool(tool) ? tool : undefined
 }
 
+/**
+ * Escape inside a panel field: keep what was typed and hand the keys back.
+ *
+ * Losing the focus is what commits a field, so this is Enter by another name,
+ * which is what Escape does to a text in Figma. The press is spent here; the
+ * next one is the canvas's.
+ */
+export function leaveField(event: KeyboardEvent): void {
+  event.stopPropagation()
+  ;(event.target as HTMLElement).blur()
+}
+
 /** Delete and Backspace both remove the selection, as they do everywhere else. */
 export function isDeleteKey(event: ToolKeyEvent): boolean {
-  if (isTypingTarget(event)) return false
+  if (isTextTarget(event)) return false
   if (event.metaKey || event.ctrlKey || event.altKey) return false
   return event.code === 'Delete' || event.code === 'Backspace'
 }
