@@ -6,6 +6,8 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+## 0.1.12 — 2026-12-29
+
 - Pressing undo several times quickly, or holding it down, no longer loses steps.
   Edits are now sent to the file one after another; sent together, some were
   refused as out of date and could not be undone afterwards.
