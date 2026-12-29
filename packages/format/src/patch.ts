@@ -1,5 +1,6 @@
 import MagicString from 'magic-string'
 
+import { positionAt } from './diagnostics.js'
 import { autoName, emitTree, INDENT_UNIT } from './emit.js'
 import { isWithin, parse, parseOrThrow, resolve, resolveParent } from './parse.js'
 import { serializeValue } from './values.js'
@@ -695,19 +696,18 @@ function isMultilineTag(source: string, node: UidxNode): boolean {
   const attrs = Object.values(node.attrs)
   if (attrs.length === 0) return false
   const last = attrs.reduce((a, b) => (a.loc.end > b.loc.end ? a : b))
-  return lineOf(source, last.loc.start) !== lineOf(source, node.loc.start)
-}
-
-function lineOf(source: string, offset: number): number {
-  let line = 0
-  for (let i = 0; i < offset; i++) if (source.charCodeAt(i) === 10) line++
-  return line
+  // `positionAt` searches a per-source line index; counting newlines from
+  // index 0 here made every patch on a large page scan the whole file twice.
+  return positionAt(source, last.loc.start).line !== positionAt(source, node.loc.start).line
 }
 
 function indentOfLine(source: string, offset: number): string {
   const start = source.lastIndexOf('\n', offset - 1) + 1
-  const match = /^[ \t]*/.exec(source.slice(start))
-  return match ? match[0] : ''
+  // Walk the whitespace run rather than slicing from `start`: the slice ran
+  // to the end of the file, copying megabytes to read a few spaces.
+  let end = start
+  while (source[end] === ' ' || source[end] === '\t') end++
+  return source.slice(start, end)
 }
 
 /**

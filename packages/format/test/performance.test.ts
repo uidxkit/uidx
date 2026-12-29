@@ -176,6 +176,38 @@ describe('parse budget (spec §5)', () => {
     expect(largeMs / Math.max(smallMs, 0.001)).toBeLessThan(20)
   })
 
+  /**
+   * A page written as one long line — generated, minified, or pasted without
+   * formatting — must cost what the same page formatted costs.
+   *
+   * The indent recorded for each element used to be found by searching back
+   * to the previous newline, so on a single-line page every element
+   * re-scanned everything before it: quadratic in page size, and two thirds
+   * of `uidx check` on a 20,000-node page. Same guard shape as `positionAt`
+   * above: eight times the nodes must not cost sixty-four times the time.
+   */
+  it('parses a single-line page without rescanning the line per element', () => {
+    const singleLine = (children: number): string => {
+      const nodes = Array.from(
+        { length: children },
+        (_, i) =>
+          `<Frame name="card-${i}" width={120} height={90} layoutMode="VERTICAL">` +
+          `<Text name="label" characters="Card number ${i}" fontSize={13} /></Frame>`,
+      ).join('')
+      return `---\nid: single-line\n---\n\n## Core Intent\n\nA stress fixture.\n\n## Visual Contract\n\n<Page><Frame name="root" layoutMode="VERTICAL">${nodes}</Frame></Page>\n`
+    }
+    const small = singleLine(500)
+    const large = singleLine(4000)
+    parse(small)
+    parse(large)
+    const smallMs = median(() => parse(small), 5)
+    const largeMs = median(() => parse(large), 5)
+    console.log(
+      `    single-line parse: ${smallMs.toFixed(2)}ms / ${largeMs.toFixed(2)}ms (500 / 4000 cards)`,
+    )
+    expect(largeMs / Math.max(smallMs, 0.01)).toBeLessThan(20)
+  })
+
   it('scales roughly linearly, not quadratically', () => {
     const small = generate(30)
     const large = generate(120)

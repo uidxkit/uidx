@@ -77,11 +77,21 @@ export function findOpenTagEnd(source: string, start: number): number {
   return -1
 }
 
-/** Leading whitespace of the line that `offset` sits on. */
+/**
+ * Leading whitespace of the line that `offset` sits on, when `offset` is the
+ * first non-whitespace on it; `''` otherwise.
+ *
+ * Scans back over the whitespace run only, never to the start of the line.
+ * Asked once per element, so the distance it walks is the cost of parsing:
+ * searching for the previous newline made a document written as one long
+ * line — a generated or minified page — quadratic, because every element
+ * re-scanned everything before it on that line. Measured on a 20,000-node
+ * single-line page, that search was two thirds of `uidx check`.
+ */
 function indentAt(source: string, offset: number): string {
-  const lineStart = source.lastIndexOf('\n', offset - 1) + 1
-  const slice = source.slice(lineStart, offset)
-  return /^[ \t]*$/.test(slice) ? slice : ''
+  let start = offset
+  while (start > 0 && (source[start - 1] === ' ' || source[start - 1] === '\t')) start--
+  return start === 0 || source[start - 1] === '\n' ? source.slice(start, offset) : ''
 }
 
 export function fnv1a(s: string): string {
