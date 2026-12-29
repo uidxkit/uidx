@@ -19,7 +19,7 @@ A frame is a box that holds other things. Press <kbd>F</kbd> and drag out a rect
 
 ## Add the text
 
-Press <kbd>T</kbd>, click inside the frame and type `Invite your team`. The words go into the **Content** box in the design panel. Press <kbd>Esc</kbd> to leave it. Then press <kbd>T</kbd> again, click a little lower, and type `They can start editing right away.`
+Press <kbd>T</kbd>, click inside the frame and type `Invite your team`. The words go into the **Content** box in the design panel, and show on the canvas as you type. Press <kbd>Esc</kbd> to leave it. Then press <kbd>T</kbd> again, click a little lower, and type `They can start editing right away.`
 
 ![Two lines of text in the card](/assets/tutorials/developers/3/03.webp)
 
