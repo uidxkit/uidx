@@ -618,6 +618,9 @@ function lowerAt(
     ctx.inFill,
     ctx.inComponent,
     ctx.parentFlows,
+    // The fragment is lowered at the depth it sits at in the real tree, so
+    // the nesting bound answers the same here as in a full parse.
+    ancestors.length,
   )
   if (!fresh || lowerer.diagnostics.some((d) => d.severity === 'error')) return null
   // The fragment must be exactly the element — a splice that broke its close

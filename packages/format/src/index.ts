@@ -9,6 +9,7 @@ export {
   isWithin,
   assertOffsetInvariant,
   findOpenTagEnd,
+  MAX_NESTING_DEPTH,
   STATUSES,
 } from './parse.js'
 export { applyPatch, applyPatches, PatchError, type PatchResult } from './patch.js'
