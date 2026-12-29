@@ -1,0 +1,55 @@
+diff --git a/dist/canvas/surface/gl-surface.js b/dist/canvas/surface/gl-surface.js
+index 7d379aa8df399414718bd95bc303348ae3bf84f8..acefba2fad370e3c4e1c3208e54d5351b7969ab8 100644
+--- a/dist/canvas/surface/gl-surface.js
++++ b/dist/canvas/surface/gl-surface.js
+@@ -93,7 +93,8 @@ function rememberWrittenStyle(canvas) {
+ * pixel off. Returns where the content box now starts on screen.
+ */
+ function sizeCanvas(canvas, editor, onViewportResize) {
+-	const dpr = IS_BROWSER ? window.devicePixelRatio || 1 : 1;
++	// Patched (uidx): a host may draw fewer pixels while the view moves; the core renderer scales by the same.
++	const dpr = (IS_BROWSER ? window.devicePixelRatio || 1 : 1) * (editor.state.resolutionScale ?? 1);
+ 	restoreOwnStyle(canvas);
+ 	const box = canvas.getBoundingClientRect();
+ 	const layout = getComputedStyle(canvas);
+diff --git a/dist/canvas/surface/render-loop.js b/dist/canvas/surface/render-loop.js
+index e17a3e0dbf62cfebb2a38c6ccf84af87fe7eb49e..4d5934da615419022892de79b3d39d80ff2615a2 100644
+--- a/dist/canvas/surface/render-loop.js
++++ b/dist/canvas/surface/render-loop.js
+@@ -78,6 +78,8 @@ function createCanvasRenderLoop(editor, renderNow, options = {}) {
+ 		unsubscribe.push(editor.onEditorEvent("overlays:animated", scheduleDirtyFrame));
+ 	}
+ 	function markRendered() {
++		// Patched (uidx): a direct draw also answers the frame already asked for, which drew the same again.
++		dirty = false;
+ 		const state = getRenderState();
+ 		lastRenderVersion = state.renderVersion;
+ 		lastCanvasVersion = state.canvasVersion;
+diff --git a/dist/canvas/surface/use.d.ts b/dist/canvas/surface/use.d.ts
+index f5e29fc358f1a6b35d323622a2c95ae61798d79e..bce68a4301c1ae79e45a59249b737139396bca1b 100644
+--- a/dist/canvas/surface/use.d.ts
++++ b/dist/canvas/surface/use.d.ts
+@@ -10,6 +10,8 @@ import { UseCanvasOptions } from "./types.js";
+  */
+ export declare function useCanvas(canvasRef: Ref<HTMLCanvasElement | null>, editor: Editor, options?: UseCanvasOptions): {
+   render: () => void;
++  /* Patched (uidx): sizes the bitmap again and draws, after `editor.state.resolutionScale` changed. */
++  resize: () => void;
+   renderNow: () => void;
+   getRenderer: () => import("@open-pencil/core/canvas").SkiaRenderer | null;
+   hitTestSectionTitle: (canvasX: number, canvasY: number) => import("@open-pencil/scene-graph").SceneNode | null;
+diff --git a/dist/canvas/surface/use.js b/dist/canvas/surface/use.js
+index 81576fcd12c152cd310991072876e6ca9d66c1f4..9ef5ef74a322f94b5af1cb8e5048181919cf82a8 100644
+--- a/dist/canvas/surface/use.js
++++ b/dist/canvas/surface/use.js
+@@ -55,6 +55,10 @@ function useCanvas(canvasRef, editor, options) {
+ 	return {
+ 		render: surface.markDirty,
+ 		renderNow: surface.renderNow,
++		/* Patched (uidx): sizes the bitmap again and draws, after `editor.state.resolutionScale` changed. */
++		resize: () => {
++			if (canvasRef.value && surface.getRenderer()) surface.resizeCanvas(canvasRef.value);
++		},
+ 		getRenderer: surface.getRenderer,
+ 		hitTestSectionTitle,
+ 		hitTestComponentLabel,

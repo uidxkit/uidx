@@ -6,6 +6,20 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+## 0.1.13 — 2026-12-29
+
+- "Fit canvas", and opening a page, put the page in the middle and use the whole
+  window. They worked from a fixed canvas size, so in a large window the page sat
+  small in the top left.
+- Hovering and selecting, on the canvas or in the layers list, are fast in a large
+  window. They used to draw the whole page again each time.
+- Panning and zooming keep up on computers without a fast graphics card. When
+  frames take too long, the page is drawn a little coarser while it moves and
+  sharp again when it stops.
+- Dragging elements is smoother, and saving an edit no longer draws the page
+  several times over.
+- A text's words show on the canvas while they are typed in the Content field.
+
 ## 0.1.12 — 2026-12-29
 
 - Pressing undo several times quickly, or holding it down, no longer loses steps.

@@ -263,6 +263,49 @@ describe('properties pane', () => {
     ])
   })
 
+  it('keeps the words being typed when the panel is drawn again', async () => {
+    const wrapper = pane(['Card#root/label'])
+    const input = row(wrapper, 'characters').find('textarea')
+    const pinFrame = (width: number) => ({
+      box: { x: 0, y: 0, width, height: 20 },
+      parent: { width: 120, height: 40 },
+    })
+    await wrapper.setProps({ pinFrame: pinFrame(10) })
+    input.element.value = 'Yo'
+    await input.trigger('input')
+    await wrapper.setProps({ pinFrame: pinFrame(14) })
+    expect(input.element.value).toBe('Yo')
+
+    // Saved, and the file answers: the field follows the file again.
+    await input.trigger('change')
+    await input.trigger('blur')
+    const saved = (text: string) =>
+      parseOrThrow(
+        applyPatches(DOC.source, [
+          { op: 'set', address: 'Card#root/label', prop: 'characters', value: text },
+        ]).source,
+      )
+    await wrapper.setProps({ doc: saved('Yo') })
+    await wrapper.setProps({ doc: saved('Undone') })
+    expect(input.element.value).toBe('Undone')
+  })
+
+  it('shows words on the canvas as they are typed, and saves them once', async () => {
+    const wrapper = pane(['Card#root/label'])
+    const input = row(wrapper, 'characters').find('textarea')
+    input.element.value = 'Y'
+    await input.trigger('input')
+    input.element.value = 'Yo'
+    await input.trigger('input')
+    expect(wrapper.emitted('preview')).toEqual([
+      ['Card#root/label', 'characters', 'Y'],
+      ['Card#root/label', 'characters', 'Yo'],
+    ])
+    expect(wrapper.emitted('commit')).toBeUndefined()
+    await input.trigger('change')
+    expect(wrapper.emitted('commit')).toEqual([['Card#root/label', 'characters', 'Yo']])
+  })
+
   it('commits a changed string', async () => {
     const wrapper = pane(['Card#root/label'])
     // `setValue` fires `change` itself; triggering it again would double-count.

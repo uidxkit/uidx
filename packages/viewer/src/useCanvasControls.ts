@@ -153,7 +153,7 @@ export interface ViewportEditor {
    * picture (~10ms). Optional only because the fake editors in older tests
    * predate it; a controller falls back to a full render where it is absent.
    */
-  requestRepaint?(): void
+  requestRepaint?(layer?: 'full' | 'overlays'): void
   /**
    * Whether the view is moving, and how.
    *
@@ -465,6 +465,16 @@ export function createCanvasController(
     repaint()
     options.onChange?.()
   }
+  /**
+   * Only what sits over the page changed: the hover, or what is selected. The
+   * page's own canvas keeps its picture. Presenting a canvas costs by the pixel
+   * whether or not anything on it moved, and on a large screen without a fast
+   * graphics card redrawing the page for every hover was most of a slow frame.
+   */
+  const overlayChanged = (): void => {
+    if (editor.requestRepaint) editor.requestRepaint('overlays')
+    else editor.requestRender()
+  }
 
   let settling: ReturnType<typeof setTimeout> | undefined
   /** The view moved. It settles once nothing has moved it for a moment. */
@@ -638,7 +648,7 @@ export function createCanvasController(
     if (hit && !editor.state.selectedIds.has(hit.id)) {
       editor.select([hit.id])
       emitSelection()
-      notify()
+      overlayChanged()
     }
   }
 
@@ -723,7 +733,6 @@ export function createCanvasController(
     // The cursor asks the shallow question; when the hover asked the same one,
     // its answer is reused rather than walking the page a second time.
     updateCursor(point, deep ? undefined : hit)
-    repaint()
   }
 
   /**
@@ -1537,7 +1546,7 @@ export function createCanvasController(
       if (editor.state.enteredContainerId) editor.exitContainer()
     }
     emitSelection()
-    notify()
+    overlayChanged()
   }
 
   /**
@@ -1686,7 +1695,7 @@ export function createCanvasController(
       if (editor.state.enteredContainerId) editor.exitContainer()
       else editor.clearSelection()
       emitSelection()
-      notify()
+      overlayChanged()
       return
     }
     if (!event.metaKey && !event.ctrlKey && !event.altKey && nudge(event)) return
@@ -1762,7 +1771,6 @@ export function createCanvasController(
         // of the last layer it crossed must not stay behind.
         if (gesture || pen || pencil || vertexEdit) return
         editor.setHoveredNode(null)
-        repaint()
       }) as EventListener,
     ],
   ]

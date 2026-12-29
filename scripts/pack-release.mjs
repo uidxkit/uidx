@@ -75,6 +75,8 @@ try {
   const imageSize = await dependencyRoot(pptx, 'image-size')
   for (const spec of Object.keys(rootManifest.pnpm.patchedDependencies)) {
     const name = spec.replace(/@[^/]+$/, '')
+    // Built into the viewer's own files, so there is no installed package to carry.
+    if (name === '@open-pencil/vue') continue
     await bundleDependency(name === 'image-size' ? imageSize : await dependencyRoot(schema, name))
   }
   // Keep the patched image parser beside its importer so npm cannot resolve an
