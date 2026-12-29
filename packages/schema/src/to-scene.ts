@@ -1223,6 +1223,15 @@ function textSizing(node: UidxNode): Partial<SceneNode> {
 const TEXT_CUT: Partial<SceneNode> = { opticalSizeFromFontSize: false }
 
 /**
+ * A text layer keeps the name the file gives it.
+ *
+ * By default the engine names a text after its words and renames it whenever they
+ * change. Here a name is the layer's address: it would be written to the file, and
+ * undo and every other reference would go on asking for the old one.
+ */
+const TEXT_NAME: Partial<SceneNode> = { autoRename: false }
+
+/**
  * The complete scene-node property set a UIDX node maps to.
  *
  * Exported because reconciliation (`diffDocuments`) has to compute the same
@@ -1261,7 +1270,7 @@ export function scenePropsFor(
   return {
     ...(node.element === 'Component' ? componentSizing(node) : {}),
     ...(hasVariants(node) ? variantDefinitions(node) : {}),
-    ...(node.element === 'Text' ? { ...textSizing(node), ...TEXT_CUT } : {}),
+    ...(node.element === 'Text' ? { ...textSizing(node), ...TEXT_CUT, ...TEXT_NAME } : {}),
     name: node.name,
     ...overridesFor(node, warnings, resolveAlias, resolveAsset, rootFontSize),
   }
