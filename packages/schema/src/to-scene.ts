@@ -540,9 +540,17 @@ function measureFreeText(
         walk(childId, flows && child?.layoutPositioning !== 'ABSOLUTE')
       }
     }
-    // The entity itself has no parent that could have measured it: a bare
-    // `<Text>` directly under `<Page>` is the smallest case of this bug.
-    walk(entityId, false)
+    // A bare `<Text>` directly under `<Page>` has no parent to measure it. A
+    // text inside auto-layout has: measured here as well, it would take one size
+    // now and the layout's a moment later, and be drawn again for both.
+    const entity = graph.getNode(entityId)
+    const parent = entity?.parentId ? graph.getNode(entity.parentId) : undefined
+    walk(
+      entityId,
+      parent !== undefined &&
+        parent.layoutMode !== 'NONE' &&
+        entity?.layoutPositioning !== 'ABSOLUTE',
+    )
   })
   return unmeasured.size
 }

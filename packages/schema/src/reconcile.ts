@@ -584,10 +584,21 @@ export function applyChanges(
         )
         touched.push(change.node.address)
         break
-      case 'update':
-        graph.updateNode(sceneIdOf(change.address, rootId), change.props)
-        touched.push(sceneIdOf(change.address, rootId))
+      case 'update': {
+        const id = sceneIdOf(change.address, rootId)
+        // The canvas's own edit comes back from the file with the values the
+        // node already has. Writing them again changes nothing but throws the
+        // drawn page away around it. The layout below still runs: pins and
+        // variant sets are ours, and the edit on the canvas did not do them.
+        const node = graph.getNode(id) as Record<string, unknown> | undefined
+        const props: Record<string, unknown> = {}
+        for (const [key, value] of Object.entries(change.props)) {
+          if (!node || !deepEqual(node[key], value)) props[key] = value
+        }
+        if (Object.keys(props).length) graph.updateNode(id, props as Partial<SceneNode>)
+        touched.push(id)
         break
+      }
       case 'update-generated': {
         // A filled slot's subtree is never generated, so the copy may not
         // exist; nothing to update then.

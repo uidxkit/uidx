@@ -176,7 +176,7 @@ describe('viewport panning', () => {
    * hover pass on a plain pointer move: the scene did not change, only what
    * is drawn over it.
    */
-  it('asks for a repaint, not a render, on pan, zoom and hover', () => {
+  it('asks for a repaint, not a render, on pan and zoom, and for nothing on hover', () => {
     const h = harness()
     h.canvas.fire('wheel', { deltaX: 30, deltaY: 50 })
     h.canvas.fire('wheel', { deltaY: -100, ctrlKey: true, clientX: 300, clientY: 250 })
@@ -184,7 +184,9 @@ describe('viewport panning', () => {
     h.canvas.fire('pointermove', { clientX: 35, clientY: 30, pointerId: 1 })
     h.canvas.fire('pointerup', { button: 1, clientX: 35, clientY: 30, pointerId: 1 })
     h.canvas.fire('pointermove', { clientX: 40, clientY: 40, pointerId: 1 })
-    expect(h.repaints()).toBe(4)
+    // The wheel twice and the drag once. The hover is the engine's to draw, on
+    // the upper canvas alone: the page under it has not changed.
+    expect(h.repaints()).toBe(3)
     expect(h.renders()).toBe(0)
   })
 

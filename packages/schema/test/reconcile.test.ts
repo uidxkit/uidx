@@ -115,6 +115,23 @@ describe('applyChanges', () => {
     return { doc: d, ...toSceneGraph(d) }
   }
 
+  it('writes nothing for an edit the graph already has, as the canvas made it', () => {
+    const before = doc(BASE)
+    const scene = toSceneGraph(before)
+    const next = doc(BASE.replace('characters="A"', 'characters="longer"'))
+    const changes = diffDocuments(before, next)!
+    applyChanges(scene, changes)
+    const written: string[] = []
+    const update = scene.graph.updateNode.bind(scene.graph)
+    scene.graph.updateNode = (id, props) => {
+      written.push(...Object.keys(props).map((key) => `${id} ${key}`))
+      return update(id, props)
+    }
+    applyChanges(scene, changes)
+    expect(written.filter((write) => !/ (x|y|width|height)$/.test(write))).toEqual([])
+    expect(scene.graph.getNode('demo#root/a')?.text).toBe('longer')
+  })
+
   it('produces the same graph a full rebuild would', () => {
     const next = doc(BASE.replace('cornerRadius={4}', 'cornerRadius={16}'))
     const incremental = build(BASE)

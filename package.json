@@ -1,6 +1,6 @@
 {
   "name": "uidx-monorepo",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@9.12.2",
@@ -45,7 +45,8 @@
   "pnpm": {
     "patchedDependencies": {
       "image-size@1.2.1": "patches/image-size@1.2.1.patch",
-      "@open-pencil/core@0.19.0": "patches/@open-pencil__core@0.19.0.patch"
+      "@open-pencil/core@0.19.0": "patches/@open-pencil__core@0.19.0.patch",
+      "@open-pencil/vue@0.19.0": "patches/@open-pencil__vue@0.19.0.patch"
     },
     "overrides": {
       "@xmldom/xmldom": "0.9.12",

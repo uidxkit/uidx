@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import LengthFieldRoot from './LengthFieldRoot.vue'
 import LengthUnitSelect from './LengthUnitSelect.vue'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   SegmentedControlItem,
   SegmentedControlRoot,
@@ -161,6 +161,34 @@ function onText(event: Event): void {
   if (!props.editable) return
   emit('commit', props.field.name, (event.target as HTMLInputElement | HTMLTextAreaElement).value)
 }
+
+/**
+ * The words being typed. They show on the canvas as they are typed, which draws
+ * this panel again too, and without its own copy the field would go back to the
+ * file's words under the author's hands. Kept until the file answers.
+ */
+const typed = ref<string | null>(null)
+let leaving = false
+
+function onTyping(event: Event): void {
+  if (!props.editable) return
+  leaving = false
+  typed.value = (event.target as HTMLTextAreaElement).value
+  emit('preview', props.field.name, typed.value)
+}
+
+/** After `change`, which saves; words typed and taken back have nothing to save. */
+function onTypingDone(): void {
+  leaving = true
+  if (typed.value === props.field.value) typed.value = null
+}
+
+watch(
+  () => props.field,
+  () => {
+    if (leaving) typed.value = null
+  },
+)
 
 function onEnum(value: string | string[] | undefined): void {
   if (!props.editable || typeof value !== 'string') return
@@ -393,9 +421,11 @@ const segmented = computed(
     :id="`f-${field.name}`"
     class="value text-content"
     :dir="textDirection ?? 'auto'"
-    :value="field.value as string"
+    :value="typed ?? (field.value as string)"
     :disabled="!editable"
     rows="3"
+    @input="onTyping"
+    @blur="onTypingDone"
     @change="onText"
     @keydown.esc="leaveField"
   />

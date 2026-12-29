@@ -68,6 +68,7 @@ import { pageIdFor, rasterFormatFor, type ExportBounds, type ExportFormat } from
 import { seedFonts } from './fonts'
 import { coverageForFont, fontGeneration, fontLibraryError, projectFonts } from './font-library'
 import { collapseBurst, novelPatches } from './patch-burst'
+import { createMovingResolution } from './moving-resolution'
 import { useCanvasControls } from './useCanvasControls'
 import { hoverTargetFor } from './hover-map'
 
@@ -158,9 +159,18 @@ const fontsSeeded = seedFonts().then(
 )
 
 const scene = shallowRef<SceneResult | null>(null)
-const editor = createEditor({
-  getViewportSize: () => ({ width: 900, height: 760 }),
-})
+const sceneEl = ref<HTMLCanvasElement | null>(null)
+const canvasEl = ref<HTMLCanvasElement | null>(null)
+
+/**
+ * The canvas as it is on screen now, which fitting and centering work from. The
+ * fallback is for a canvas that is not laid out: before mount, and in tests.
+ */
+const viewportSize = (): { width: number; height: number } => {
+  const { clientWidth: width = 0, clientHeight: height = 0 } = canvasEl.value ?? {}
+  return width > 0 && height > 0 ? { width, height } : { width: 900, height: 760 }
+}
+const editor = createEditor({ getViewportSize: viewportSize })
 provideEditor(editor)
 
 /**
@@ -176,8 +186,6 @@ provideEditor(editor)
  * a good deal more than that on every frame the overlays change. Both layers
  * share the editor's frame scheduler, so a `requestRender` still reaches each.
  */
-const sceneEl = ref<HTMLCanvasElement | null>(null)
-const canvasEl = ref<HTMLCanvasElement | null>(null)
 const ready = ref(false)
 let surfacesReady = 0
 const onSurfaceReady = (): void => {
@@ -228,17 +236,42 @@ const hitScope = (): HitScope => ({
   enteredContainerId: editor.state.enteredContainerId,
 })
 
+/** Coarser while the view moves, when this machine cannot keep up otherwise. */
+const movingResolution = createMovingResolution({
+  pixels: () => {
+    const { width, height } = viewportSize()
+    return width * height * (window.devicePixelRatio || 1) ** 2
+  },
+  apply: (scale) => {
+    ;(editor.state as unknown as Record<string, unknown>).resolutionScale = scale
+    sceneCanvas.resize()
+    overlayCanvas.resize()
+  },
+})
+onUnmounted(() => movingResolution.dispose())
+const setNavigationPhase = editor.setNavigationPhase
+
 const fitPage = editor.zoomToFit
+/** Where the engine's fit puts the middle of the page, from the middle of the canvas. */
+const FIT_MIDDLE = { x: 10, y: -20 }
 
 const editorWithPlacement = Object.assign(editor, {
+  setNavigationPhase: (phase: Parameters<typeof setNavigationPhase>[0]) => {
+    setNavigationPhase(phase)
+    if (phase === 'idle') movingResolution.settled()
+    else movingResolution.moving()
+  },
   /**
    * The whole page in view, and never past its real size: the engine's own fit
    * zooms a page holding one button in until the button fills the canvas.
-   * Setting the zoom level keeps what the fit centered in the center.
+   * Backing out to 100% turns around the middle of the page, which the fit puts
+   * between the rulers and the toolbar rather than in the middle of the canvas.
    */
   zoomToFit: () => {
     fitPage()
-    if (editor.state.zoom > 1) editor.zoomTo100()
+    if (editor.state.zoom <= 1) return
+    const { width, height } = viewportSize()
+    editor.setZoomAroundPoint(1, width / 2 + FIT_MIDDLE.x, height / 2 + FIT_MIDDLE.y)
   },
   absolutePositionOf: (id: string) => {
     const graph = editor.graph
@@ -1193,7 +1226,8 @@ function render(doc: UidxDocument | null, rebuild = false): void {
         // components watch below has nothing further to rebuild for.
         renderedWith = props.components
         cameraZoom.value = editor.state.zoom
-        canvas.renderNow()
+        // No draw is asked for here: each node that did change asks for one,
+        // and the echo of an edit made on this canvas changes none.
         // A rename or a reparent reaches here as a remove plus an insert, and
         // the shell remapped its selection to the new addresses before this
         // round-trip — while the graph still held the old ids, so the earlier
@@ -1313,7 +1347,8 @@ function applySelection(addresses: readonly string[]): void {
 
   if (ids.length) editor.select(ids)
   else editor.clearSelection()
-  canvas.renderNow()
+  // Which layer is selected shows on the upper canvas alone.
+  overlayCanvas.renderNow()
 }
 
 watch(
@@ -1724,8 +1759,10 @@ function applyProp(
   // Remembered so a remote document landing mid-scrub can be re-covered by the
   // value under the author's finger; a commit ends the scrub and lets go. A
   // compound control previews several props per step, so the fields accrue.
+  // A preview back at the file's own value holds nothing either: words typed and
+  // deleted again leave the field without a commit to end them.
   panelPreview =
-    mode === 'preview'
+    mode === 'preview' && saved?.attrs[prop]?.value !== value
       ? {
           address,
           fields: panelPreview?.address === address ? { ...panelPreview.fields, ...sized } : sized,
@@ -1742,7 +1779,14 @@ function applyProp(
   }
   // The authored unit must survive even if conversion left the canvas unchanged.
   // Put it last so collapseBurst replaces the scene's measured value in this edit.
-  if (mode === 'commit' && LENGTH_PROPS.has(prop) && saved && saved.attrs[prop]?.value !== value) {
+  // So must typed words: the preview put them on the canvas already, and the
+  // engine announces no change for a text that is what it was.
+  if (
+    mode === 'commit' &&
+    (LENGTH_PROPS.has(prop) || prop === 'characters') &&
+    saved &&
+    saved.attrs[prop]?.value !== value
+  ) {
     if (!burst.length) queueMicrotask(flushBurst)
     burst.push({ op: saved.attrs[prop] ? 'set' : 'add', address, prop, value })
   }
@@ -1752,7 +1796,8 @@ function applyProp(
     if (!burst.length) queueMicrotask(flushBurst)
     burst.push(...removals.map((p) => ({ op: 'remove' as const, address, prop: p })))
   }
-  canvas.renderNow()
+  // On the next frame, so typing and scrubbing draw once a frame at most.
+  editor.requestRepaint()
 }
 
 /**
@@ -1777,7 +1822,7 @@ function applyHover(address: string, prop: string | null): void {
         : { nodeId: id, kind: target.kind },
     )
   }
-  canvas.renderNow()
+  overlayCanvas.renderNow()
 }
 
 /**

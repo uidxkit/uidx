@@ -13,8 +13,22 @@ index 0f1745b6c4f83fbe337b83f93ffc1832c8dd446f..b4c9294dc9cc14b2e151c4c12c4e9494
  	light: .5
  };
  /** A point inside a frame's drawn name, in world space. */
+diff --git a/dist/canvas/renderer/skia.js b/dist/canvas/renderer/skia.js
+index 9a433d95b100a5a290d74cd2604828533a5e0db4..c0fd7ff6e7e74ae42195307ecea4b7b3d3379994 100644
+--- a/dist/canvas/renderer/skia.js
++++ b/dist/canvas/renderer/skia.js
+@@ -521,7 +521,8 @@ var SkiaRenderer = class {
+ 		return withoutTextEdit(this, fn);
+ 	}
+ 	renderFromEditorState(state, graph, textEditor, viewportWidth, viewportHeight, showRulers = true, layer = "full", interactive = false) {
+-		const dpr = IS_BROWSER ? window.devicePixelRatio || 1 : 1;
++		// Patched (uidx): a host may draw fewer pixels while the view moves.
++		const dpr = (IS_BROWSER ? window.devicePixelRatio || 1 : 1) * (state.resolutionScale ?? 1);
+ 		drawingScreen(this, () => renderFromEditorState(this, state, graph, textEditor, viewportWidth, viewportHeight, showRulers, dpr, layer, interactive));
+ 	}
+ 	render(graph, selectedIds, overlays = {}, sceneVersion = -1, layer = "full") {
 diff --git a/dist/canvas/renderer/tiles/controller.js b/dist/canvas/renderer/tiles/controller.js
-index 4b7129fe5fee5ee6fa28b7dd08b2138b3a97535d..a56bbee5cfd50eb594a3b679f04776b04ab5ae9c 100644
+index 4b7129fe5fee5ee6fa28b7dd08b2138b3a97535d..fb95a642f196f3d51b3a313e6cb1b4d75e987b3c 100644
 --- a/dist/canvas/renderer/tiles/controller.js
 +++ b/dist/canvas/renderer/tiles/controller.js
 @@ -20,6 +20,11 @@ import { TileSurfacePool } from "./surface-pool.js";
@@ -29,7 +43,15 @@ index 4b7129fe5fee5ee6fa28b7dd08b2138b3a97535d..a56bbee5cfd50eb594a3b679f04776b0
  /** Tile work per frame while the viewport moves, leaving the rest to input and presentation. */
  const NAVIGATION_TILE_BUDGET_MS = 2;
  /** The one tile a moving frame may still afford past its budget; dearer tiles wait for idle. */
-@@ -166,7 +171,8 @@ var TiledSceneController = class {
+@@ -159,6 +164,7 @@ var TiledSceneController = class {
+ 		const viewport = frameViewport(renderer);
+ 		const index = this.content.index;
+ 		if (!index || !renderer.pageId) {
++			this.shown = null;
+ 			beginScene?.();
+ 			return emptyFrameResult();
+ 		}
+@@ -166,7 +172,8 @@ var TiledSceneController = class {
  		this.viewportBytes = viewportTileBytes(renderer.viewportWidth * renderer.dpr, renderer.viewportHeight * renderer.dpr);
  		this.tileCache.setBudget(this.tileCacheBudget(this.viewportBytes, this.memory));
  		const { planOptions, background } = this.planFrame(renderer.pageId, index, renderLevel, viewport, contentGeneration, navigationGeneration);
@@ -39,6 +61,97 @@ index 4b7129fe5fee5ee6fa28b7dd08b2138b3a97535d..a56bbee5cfd50eb594a3b679f04776b0
  		const awaitedMs = this.submitAwaiting(budgetMs);
  		const plan = planTiles(this.tileCache, planOptions);
  		this.enqueue(plan.jobs);
+@@ -190,12 +197,18 @@ var TiledSceneController = class {
+ 		}, true).visible;
+ 		const panning = renderer.navigationPhase === "pan";
+ 		const { presentation, covered } = this.presentLevel(visible, renderer.pageId, level, index.bounds(), panning, viewport);
+-		beginScene?.();
+-		canvas.save();
+-		canvas.translate(Math.round(renderer.panX * renderer.dpr) / renderer.dpr, Math.round(renderer.panY * renderer.dpr) / renderer.dpr);
+-		canvas.scale(renderer.zoom, renderer.zoom);
+-		drawPresentation(renderer, canvas, presentation);
+-		canvas.restore();
++		// Patched (uidx): tiles outside the view are rendered over the next frames. Those frames show
++		// what the last one did, and drawing it again makes the browser copy the whole canvas.
++		const shown = [renderer.surface, renderer.documentSurface, renderer.panX, renderer.panY, renderer.zoom, renderer.dpr, renderer.viewportWidth, renderer.viewportHeight, renderer.pageDotGrid, renderer.stagedSlideId, JSON.stringify(renderer.pageColor), ...presentation.fallback.flatMap(({ key, tiles }) => [JSON.stringify(key), ...tiles.map((tile) => tile.image)]), ...presentation.exact.flatMap(({ key, tile }) => [JSON.stringify(key), tile.image])];
++		if (shown.length !== this.shown?.length || shown.some((value, index) => value !== this.shown[index])) {
++			this.shown = shown;
++			beginScene?.();
++			canvas.save();
++			canvas.translate(Math.round(renderer.panX * renderer.dpr) / renderer.dpr, Math.round(renderer.panY * renderer.dpr) / renderer.dpr);
++			canvas.scale(renderer.zoom, renderer.zoom);
++			drawPresentation(renderer, canvas, presentation);
++			canvas.restore();
++		}
+ 		for (const { key } of presentation.exact) this.tileCache.markShown(key);
+ 		emitTileFrameTrace({
+ 			contentGeneration,
+diff --git a/dist/canvas/renderer/tiles/frame.js b/dist/canvas/renderer/tiles/frame.js
+index c29078acbcf82bdc5ca6d7b3db0b04fda7896ad7..bcdf1ca9d3abb0889952fc8858446ef56160b5f5 100644
+--- a/dist/canvas/renderer/tiles/frame.js
++++ b/dist/canvas/renderer/tiles/frame.js
+@@ -27,6 +27,8 @@ function frameViewport(r) {
+ * still waiting for their programs hold surfaces, so they are submitted all the same.
+ */
+ function passOverTiles(r) {
++	// Patched (uidx): the canvas is drawn without tiles, so the next tiled frame starts over.
++	r.tiledScene.shown = null;
+ 	r.tiledScenePending = false;
+ 	r.tiledSceneCovered = true;
+ 	r.tiledScene.submitAwaiting();
+diff --git a/dist/editor/selection/overlays.js b/dist/editor/selection/overlays.js
+index 0d7d05a68b60fad76d6613f5aa557f832980d9cf..ccf670dc3b93a8705836577414625ba160199993 100644
+--- a/dist/editor/selection/overlays.js
++++ b/dist/editor/selection/overlays.js
+@@ -3,11 +3,11 @@ import { isEqual } from "es-toolkit";
+ function createSelectionOverlayActions(ctx) {
+ 	function setMarquee(rect) {
+ 		ctx.state.marquee = rect;
+-		ctx.requestRepaint();
++		ctx.requestRepaint("overlays");
+ 	}
+ 	function setSnapGuides(guides) {
+ 		ctx.state.snapGuides = guides;
+-		ctx.requestRepaint();
++		ctx.requestRepaint("overlays");
+ 	}
+ 	/**
+ 	* Adds points the pen and vector edit mode snap to, alongside the path's own points, as a host
+@@ -53,10 +53,11 @@ function createSelectionOverlayActions(ctx) {
+ 		ctx.emitEditorEvent("rotation:preview-changed", preview);
+ 		ctx.requestRepaint();
+ 	}
++	// Patched (uidx): these draw on the overlay layer alone, so the scene canvas keeps its picture.
+ 	function setHoveredNode(id) {
+ 		if (ctx.state.hoveredNodeId === id) return;
+ 		ctx.state.hoveredNodeId = id;
+-		ctx.requestRepaint();
++		ctx.requestRepaint("overlays");
+ 	}
+ 	function setTransforming(transforming) {
+ 		if (ctx.state.transforming === transforming) return;
+@@ -83,18 +84,18 @@ function createSelectionOverlayActions(ctx) {
+ 	function setDropTarget(id) {
+ 		if (ctx.state.dropTargetId === id) return;
+ 		ctx.state.dropTargetId = id;
+-		ctx.requestRepaint();
++		ctx.requestRepaint("overlays");
+ 	}
+ 	function setLayoutInsertIndicator(indicator) {
+ 		if (ctx.state.layoutInsertIndicator === indicator) return;
+ 		ctx.state.layoutInsertIndicator = indicator;
+-		ctx.requestRepaint();
++		ctx.requestRepaint("overlays");
+ 	}
+ 	function setAutoLayoutHover(hover) {
+ 		const current = ctx.state.autoLayoutHover;
+ 		if (current?.nodeId === hover?.nodeId && current?.kind === hover?.kind && current?.index === hover?.index && current?.side === hover?.side) return;
+ 		ctx.state.autoLayoutHover = hover;
+-		ctx.requestRepaint();
++		ctx.requestRepaint("overlays");
+ 	}
+ 	function setConnectorTarget(target) {
+ 		if (isEqual(ctx.state.connectorTarget, target)) return;
 diff --git a/dist/io/formats/svg/shape/elements.js b/dist/io/formats/svg/shape/elements.js
 index f67d61f9b5cd609030427b82c4fa5f3c96b9b796..b498acb3adb7f5086ae01904aa9fa710c4cdf4e0 100644
 --- a/dist/io/formats/svg/shape/elements.js

@@ -24,8 +24,11 @@ overrides:
 
 patchedDependencies:
   '@open-pencil/core@0.19.0':
-    hash: wbn6ezfxhyitxarbenixct7iee
+    hash: qflq3dlhj4nhljttrddfo5t7iy
     path: patches/@open-pencil__core@0.19.0.patch
+  '@open-pencil/vue@0.19.0':
+    hash: v6wnybk26kbvwlxfvmvlbs3g5u
+    path: patches/@open-pencil__vue@0.19.0.patch
   image-size@1.2.1:
     hash: ox6b7tzx644shz2o4tlihkkfxy
     path: patches/image-size@1.2.1.patch
@@ -81,7 +84,7 @@ importers:
         version: 1.32.2(zod@4.6.7)
       '@open-pencil/core':
         specifier: 0.19.0
-        version: 0.19.0(patch_hash=wbn6ezfxhyitxarbenixct7iee)(@typescript-eslint/types@8.75.0)(ai@7.1.3(zod@4.6.7))(shiki@4.8.2)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.1)(yaml@2.9.1))(vue@3.5.47(typescript@5.9.3))
+        version: 0.19.0(patch_hash=qflq3dlhj4nhljttrddfo5t7iy)(@typescript-eslint/types@8.75.0)(ai@7.1.3(zod@4.6.7))(shiki@4.8.2)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.1)(yaml@2.9.1))(vue@3.5.47(typescript@5.9.3))
       '@uidx/format':
         specifier: workspace:*
         version: link:../format
@@ -216,7 +219,7 @@ importers:
     dependencies:
       '@open-pencil/core':
         specifier: 0.19.0
-        version: 0.19.0(patch_hash=wbn6ezfxhyitxarbenixct7iee)(@typescript-eslint/types@8.75.0)(ai@7.1.3(zod@4.6.7))(shiki@4.8.2)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.1)(yaml@2.9.1))(vue@3.5.47(typescript@5.9.3))
+        version: 0.19.0(patch_hash=qflq3dlhj4nhljttrddfo5t7iy)(@typescript-eslint/types@8.75.0)(ai@7.1.3(zod@4.6.7))(shiki@4.8.2)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.1)(yaml@2.9.1))(vue@3.5.47(typescript@5.9.3))
       '@open-pencil/scene-graph':
         specifier: 0.19.0
         version: 0.19.0(typescript@5.9.3)
@@ -281,13 +284,13 @@ importers:
         version: 0.19.0
       '@open-pencil/core':
         specifier: 0.19.0
-        version: 0.19.0(patch_hash=wbn6ezfxhyitxarbenixct7iee)(@typescript-eslint/types@8.75.0)(ai@7.1.3(zod@4.6.7))(shiki@4.8.2)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.1)(yaml@2.9.1))(vue@3.5.47(typescript@5.9.3))
+        version: 0.19.0(patch_hash=qflq3dlhj4nhljttrddfo5t7iy)(@typescript-eslint/types@8.75.0)(ai@7.1.3(zod@4.6.7))(shiki@4.8.2)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.1)(yaml@2.9.1))(vue@3.5.47(typescript@5.9.3))
       '@open-pencil/scene-graph':
         specifier: 0.19.0
         version: 0.19.0(typescript@5.9.3)
       '@open-pencil/vue':
         specifier: 0.19.0
-        version: 0.19.0(@open-pencil/canvaskit@0.19.0)(@open-pencil/core@0.19.0(patch_hash=wbn6ezfxhyitxarbenixct7iee)(@typescript-eslint/types@8.75.0)(ai@7.1.3(zod@4.6.7))(shiki@4.8.2)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.1)(yaml@2.9.1))(vue@3.5.47(typescript@5.9.3)))(@typescript-eslint/types@8.75.0)(typescript@5.9.3)(vue@3.5.47(typescript@5.9.3))
+        version: 0.19.0(patch_hash=v6wnybk26kbvwlxfvmvlbs3g5u)(@open-pencil/canvaskit@0.19.0)(@open-pencil/core@0.19.0(patch_hash=qflq3dlhj4nhljttrddfo5t7iy)(@typescript-eslint/types@8.75.0)(ai@7.1.3(zod@4.6.7))(shiki@4.8.2)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.1)(yaml@2.9.1))(vue@3.5.47(typescript@5.9.3)))(@typescript-eslint/types@8.75.0)(typescript@5.9.3)(vue@3.5.47(typescript@5.9.3))
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -3925,7 +3928,7 @@ snapshots:
       - shiki
       - typescript
 
-  '@open-pencil/core@0.19.0(patch_hash=wbn6ezfxhyitxarbenixct7iee)(@typescript-eslint/types@8.75.0)(ai@7.1.3(zod@4.6.7))(shiki@4.8.2)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.1)(yaml@2.9.1))(vue@3.5.47(typescript@5.9.3))':
+  '@open-pencil/core@0.19.0(patch_hash=qflq3dlhj4nhljttrddfo5t7iy)(@typescript-eslint/types@8.75.0)(ai@7.1.3(zod@4.6.7))(shiki@4.8.2)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.1)(yaml@2.9.1))(vue@3.5.47(typescript@5.9.3))':
     dependencies:
       '@figma/plugin-typings': 1.143.0
       '@iconify/utils': 3.1.4
@@ -4144,13 +4147,13 @@ snapshots:
 
   '@open-pencil/taffy@0.19.0': {}
 
-  '@open-pencil/vue@0.19.0(@open-pencil/canvaskit@0.19.0)(@open-pencil/core@0.19.0(patch_hash=wbn6ezfxhyitxarbenixct7iee)(@typescript-eslint/types@8.75.0)(ai@7.1.3(zod@4.6.7))(shiki@4.8.2)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.1)(yaml@2.9.1))(vue@3.5.47(typescript@5.9.3)))(@typescript-eslint/types@8.75.0)(typescript@5.9.3)(vue@3.5.47(typescript@5.9.3))':
+  '@open-pencil/vue@0.19.0(patch_hash=v6wnybk26kbvwlxfvmvlbs3g5u)(@open-pencil/canvaskit@0.19.0)(@open-pencil/core@0.19.0(patch_hash=qflq3dlhj4nhljttrddfo5t7iy)(@typescript-eslint/types@8.75.0)(ai@7.1.3(zod@4.6.7))(shiki@4.8.2)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.1)(yaml@2.9.1))(vue@3.5.47(typescript@5.9.3)))(@typescript-eslint/types@8.75.0)(typescript@5.9.3)(vue@3.5.47(typescript@5.9.3))':
     dependencies:
       '@atlaskit/pragmatic-drag-and-drop': 4.0.2
       '@atlaskit/pragmatic-drag-and-drop-hitbox': 3.0.1
       '@nanostores/i18n': 1.3.4(nanostores@1.5.5)
       '@nanostores/vue': 1.1.0(nanostores@1.5.5)(vue@3.5.47(typescript@5.9.3))
-      '@open-pencil/core': 0.19.0(patch_hash=wbn6ezfxhyitxarbenixct7iee)(@typescript-eslint/types@8.75.0)(ai@7.1.3(zod@4.6.7))(shiki@4.8.2)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.1)(yaml@2.9.1))(vue@3.5.47(typescript@5.9.3))
+      '@open-pencil/core': 0.19.0(patch_hash=qflq3dlhj4nhljttrddfo5t7iy)(@typescript-eslint/types@8.75.0)(ai@7.1.3(zod@4.6.7))(shiki@4.8.2)(typescript@5.9.3)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.1)(yaml@2.9.1))(vue@3.5.47(typescript@5.9.3))
       '@open-pencil/dom-css': 0.19.0(@open-pencil/scene-graph@0.19.0(typescript@5.9.3))(@typescript-eslint/types@8.75.0)
       '@open-pencil/scene-graph': 0.19.0(typescript@5.9.3)
       '@open-pencil/std': 0.19.0

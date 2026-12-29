@@ -120,7 +120,10 @@ try {
     // The files `patches/@open-pencil__core@*.patch` changes.
     for (const file of [
       'dist/canvas/labels/style.js',
+      'dist/canvas/renderer/skia.js',
       'dist/canvas/renderer/tiles/controller.js',
+      'dist/canvas/renderer/tiles/frame.js',
+      'dist/editor/selection/overlays.js',
       'dist/io/formats/svg/shape/elements.js',
     ]) {
       const [installed, source] = await Promise.all(
