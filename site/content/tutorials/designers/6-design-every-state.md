@@ -22,7 +22,7 @@ Select the `container` inside it and point its fill at `brand`.
 
 ## Add two more states
 
-Select the component itself and find **Variants** in the design panel. Beside **state**, press **+**, click into the box, type `hover` and press <kbd>Enter</kbd>. Do it again for `sold-out`.
+Select the component itself and find **Variants** in the design panel. Beside **state**, press **+**, type `hover` and press <kbd>Enter</kbd>. Do it again for `sold-out`.
 
 ![The Variants section with default, hover and sold-out](/assets/tutorials/designers/6/03.webp)
 
