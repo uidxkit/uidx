@@ -42,6 +42,8 @@ The canvas zooms toward your pointer, so rest it on the thing you want to see up
 
 Click a card. The blue outline shows what you have, and the label under it shows its size. The same item lights up in the layers, so you can select from whichever side is easier.
 
+A frame that sits directly on the page has its name written above it. Click the name to select the whole frame.
+
 To reach something deep inside, hold <kbd>Ctrl</kbd> or <kbd>⌘</kbd> and click it directly. Press <kbd>Esc</kbd> to step back out, one level at a time.
 
 ![A selected photo frame, highlighted on the canvas and in the layers](/assets/tutorials/designers/1/05.webp)

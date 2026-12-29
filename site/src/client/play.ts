@@ -21,7 +21,7 @@ type Message =
 
 let files: Record<string, string> = {}
 let open: string | null = null
-let version = '0.1.8'
+let version = ''
 
 function load(project: string, page: string | null): void {
   files = {}

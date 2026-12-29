@@ -12,7 +12,7 @@ New to the terminal? Follow [the slower version](/install/first-time/), which ex
 
 - **Node.js 22.19 or newer.** Node 24 is recommended. Check with `node --version`.
 - **A project with a `package.json`.** If you're starting from nothing, run `npm init -y` in an empty folder.
-- **npm or pnpm.** Yarn and Bun [can't install uidx 0.1.8](#yarn-and-bun).
+- **npm or pnpm.** Yarn and Bun [can't install uidx yet](#yarn-and-bun).
 
 ## Install and open
 
@@ -62,7 +62,7 @@ Your new heading is in the file. Change it there, save, and the canvas follows.
 
 ## Yarn and Bun
 
-Installing uidx 0.1.8 with Yarn (1 or 4) or Bun stops with an error like `Couldn't find package "@uidx/server@0.1.8"`. The published package carries its own copies of those parts, and only npm and pnpm use them. Until that changes, use npm or pnpm in a project that needs uidx.
+Installing uidx with Yarn (1 or 4) or Bun stops with an error saying that a package starting with `@uidx/` can't be found. The published package carries its own copies of those parts, and only npm and pnpm use them. Until that changes, use npm or pnpm in a project that needs uidx.
 
 ## Next
 

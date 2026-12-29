@@ -17,8 +17,6 @@ Set its label to `Send invite`. It sits a little close to the text, so select th
 
 ![The card with its button and a roomier gap](/assets/tutorials/developers/6/02.webp)
 
-> In 0.1.8 the card's height catches up with the new button on the next edit, not right away.
-
 ## Rebrand with two values
 
 Say the brand changes from blue to purple. Go to the tokens page and change the raw values:
