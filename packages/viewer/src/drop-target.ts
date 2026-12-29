@@ -1,10 +1,10 @@
 import { rootFontSizeOf, preserveLengthUnit, isUnitLength } from '@uidx/format'
 import type { NodeType, SceneGraph, SceneNode } from '@open-pencil/scene-graph'
 import { isPointInNode } from '@open-pencil/scene-graph/hit-test'
-import { addressOf, isWithin, resolve, type UidxDocument, type UidxPatch } from '@uidx/format'
+import { isWithin, resolve, type UidxDocument, type UidxPatch } from '@uidx/format'
 
 import { pinFrom, pinWrites } from '@uidx/schema'
-import { canContainChildren, canInsert, moveFor, parentOf } from './layer-moves'
+import { canContainChildren, canInsert, landingFor, parentOf } from './layer-moves'
 
 const CONTAINERS: ReadonlySet<NodeType> = new Set<NodeType>([
   'FRAME',
@@ -128,8 +128,8 @@ export type DropPlacement = {
  *   position write C10a already commits says everything that happened. Walking
  *   further out to a grandparent would turn a nudge across a frame into a
  *   promotion nobody asked for.
- * - **A container that refuses.** A duplicate sibling name, a `<Component>`
- *   that already has its one child: the author aimed at that frame and it said
+ * - **A container that refuses.** A `<Component>` that already has its one
+ *   child: the author aimed at that frame and it said
  *   no. Falling outward to its parent would perform a different gesture than
  *   the one they made. A node that could *never* take a child — a text, a
  *   rectangle the pointer happens to be over — is not a refusal at all, and the
@@ -176,13 +176,11 @@ export function reparentTo(
 ): DropTarget | null {
   const node = resolve(doc.tree, dragged)
   if (!node) return null
-  const patch = moveFor(doc, dragged, parent, 'into')
-  if (!patch || patch.op !== 'move-node') return null
-  // The `move-node` patch's own arithmetic, rejoined through `addressOf` so
-  // the entity boundary is decided in one place: a node dropped onto the
-  // page becomes an entity and joins with nothing, one dropped into an
-  // entity joins with `#`, anything deeper with `/`.
-  const address = addressOf(patch.newParent, node.name)
+  const landing = landingFor(doc, dragged, parent, 'into')
+  if (!landing) return null
+  const { rename, move: patch, parent: newParent, from } = landing
+  // A renamed node answers to `from` until the move, and to `address` after it.
+  const { address } = landing
 
   /*
    * `x` and `y` are relative to the parent, so a reparent silently re-reads
@@ -210,11 +208,11 @@ export function reparentTo(
   const rootFontSize = rootFontSizeOf(doc)
   const pin = pinFrom(node.attrs, rootFontSize)
   if (pin) {
-    const targetNode = patch.newParent === '' ? null : resolve(doc.tree, patch.newParent)
+    const targetNode = newParent === '' ? null : resolve(doc.tree, newParent)
     const flows =
       FLOW_MODES.has(targetNode?.attrs.layoutMode?.value as string) &&
       node.attrs.layoutPositioning?.value !== 'ABSOLUTE'
-    const keeps = patch.newParent !== '' && !flows && keepAt?.node && keepAt.parent
+    const keeps = newParent !== '' && !flows && keepAt?.node && keepAt.parent
 
     if (keeps) {
       const writes = pinWrites(
@@ -226,30 +224,30 @@ export function reparentTo(
       )
       const converted: UidxPatch[] = []
       for (const prop of writes.removals) {
-        if (node.attrs[prop] !== undefined) converted.push({ op: 'remove', address: dragged, prop })
+        if (node.attrs[prop] !== undefined) converted.push({ op: 'remove', address: from, prop })
       }
       for (const [prop, value] of Object.entries(writes.fields)) {
         converted.push({
           op: node.attrs[prop] === undefined ? 'add' : 'set',
-          address: dragged,
+          address: from,
           prop,
           value: preserveLengthUnit(value, node.attrs[prop]?.value, rootFontSize),
         })
       }
       // Offsets first, at the old address — any number is legal under the
       // unchanged constraint — then the move that makes them measure anew.
-      return { parent: patch.newParent, address, patches: [...converted, patch] }
+      return { parent: newParent, address, patches: [...rename, ...converted, patch] }
     }
 
     const stripped: UidxPatch[] = []
     for (const prop of ['right', 'bottom', 'centerX', 'centerY']) {
-      if (node.attrs[prop] !== undefined) stripped.push({ op: 'remove', address: dragged, prop })
+      if (node.attrs[prop] !== undefined) stripped.push({ op: 'remove', address: from, prop })
     }
     if (node.attrs.constraints !== undefined) {
-      stripped.push({ op: 'remove', address: dragged, prop: 'constraints' })
+      stripped.push({ op: 'remove', address: from, prop: 'constraints' })
     }
     const placement: UidxPatch[] =
-      keepAt && patch.newParent === ''
+      keepAt && newParent === ''
         ? [
             {
               op: node.attrs.x ? 'set' : 'add',
@@ -265,7 +263,7 @@ export function reparentTo(
             },
           ]
         : []
-    return { parent: patch.newParent, address, patches: [...stripped, patch, ...placement] }
+    return { parent: newParent, address, patches: [...rename, ...stripped, patch, ...placement] }
   }
 
   const placement: UidxPatch[] = keepAt
@@ -285,7 +283,7 @@ export function reparentTo(
       ]
     : []
 
-  return { parent: patch.newParent, address, patches: [patch, ...placement] }
+  return { parent: newParent, address, patches: [...rename, patch, ...placement] }
 }
 
 /** The layout modes under which a parent places its children itself. */

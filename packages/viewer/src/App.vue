@@ -28,6 +28,7 @@ import {
   diffToPatches,
   inversePatches,
   predictDocument,
+  resolve,
 } from '@uidx/format'
 import { applyDelta } from './apply-delta'
 import type { Diagnostic, JsonValue, UidxDocument, UidxPatch, VariableType } from '@uidx/format'
@@ -53,7 +54,7 @@ import WorkspaceStatus from './WorkspaceStatus.vue'
 import { canRemove, componentFrom, remapAddress } from './layer-moves'
 import { componentRenamePlan, offerableComponents } from './component-rename'
 import { newSlotFor, slotTargetFor } from './slot-edits'
-import { isDeleteKey, isTypingTarget, toolFor } from './tool-keys'
+import { isDeleteKey, isTextTarget, isTypingTarget, toolFor } from './tool-keys'
 import { createInFlight } from './in-flight'
 import { createUndoStack, type StackEntry } from './undo-stack'
 import { createPatchChannel, type PatchNotice } from './patch-channel'
@@ -360,6 +361,7 @@ function dismissNotice(): void {
 const socket = createUidxSocket({
   onState: (state) => {
     connection.value = state
+    if (state === 'reconnecting') channel.disconnected()
     // A reconnect may be to a restarted server that has heard nothing; the
     // report is cheap and the server keeps only the latest, so re-say it.
     if (state === 'open') reportSelection()
@@ -460,7 +462,9 @@ const socket = createUidxSocket({
             undoStack.pushAuthor(
               pending.file,
               pending.forward,
-              diffToPatches(incoming, pending.before),
+              // What the page was just before this landed. `pending.before` is
+              // older when other edits were queued ahead of it.
+              diffToPatches(incoming, previous ?? pending.before),
               labelFor(pending.forward),
             )
           }
@@ -1413,6 +1417,26 @@ function addSlot(): void {
   selection.value = [made.address]
 }
 
+/**
+ * Puts the caret in the selected text's Content field, with its words selected.
+ *
+ * A text's words are written in the panel, not on the canvas. After drawing one
+ * or double-clicking it an author simply types, and those letters used to reach
+ * the canvas and pick tools: the R of "Rubber plant" armed the rectangle.
+ *
+ * The panel follows the selection a moment later, hence the few frames of
+ * waiting. There may be no field at all, when the words come from a property.
+ */
+function focusText(address: string, tries = 20): void {
+  if (selection.value.length !== 1 || selection.value[0] !== address) return
+  const field = document.querySelector<HTMLTextAreaElement>('textarea.text-content')
+  const text = sceneDoc.value ? resolve(sceneDoc.value.tree, address) : null
+  if (field && text && field.value === text.attrs.characters?.value) {
+    field.focus()
+    field.select()
+  } else if (tries > 0) requestAnimationFrame(() => focusText(address, tries - 1))
+}
+
 function removeSelection(): void {
   const address = deletable.value
   if (address === null) return
@@ -1434,7 +1458,7 @@ function onKeyDown(event: KeyboardEvent): void {
   // but the viewer never mounts it — only `provideEditor`, `useCanvas` and the
   // field components come from `@open-pencil/vue` — so this is the one handler.
   if ((event.metaKey || event.ctrlKey) && !event.altKey && event.code === 'KeyZ') {
-    if (isTypingTarget(event)) return
+    if (isTextTarget(event)) return
     event.preventDefault()
     if (event.shiftKey) redo()
     else undo()
@@ -1648,6 +1672,7 @@ onUnmounted(() => socket.close())
           @vertex-edit="vertexEditing = $event"
           @vector-info="vectorInfo = $event"
           @drawing-done="armTool(null)"
+          @edit-text="focusText"
         >
           <template #tools>
             <EditToolbar

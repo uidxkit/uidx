@@ -86,8 +86,7 @@ id: page
 /**
  * `container` holds a leaf `icon` and a real container `wrapper` — and
  * `wrapper` already has its own child named `icon`. Dropping `container/icon`
- * into the middle of `wrapper` is a legitimate `into` that `moveFor` refuses
- * for a duplicate sibling name, not because `wrapper` cannot hold children.
+ * into the middle of `wrapper` lands only if the icon is renamed on the way.
  */
 const DUPLICATE_NAME_TARGET = parseOrThrow(`---
 id: page
@@ -628,16 +627,7 @@ describe('LayersPane', () => {
       ])
     })
 
-    /**
-     * `wrapper` is a real container — the fallback exists for rows that can
-     * never take a child, not for an `into` a container refuses for its own
-     * reasons. Recomputing against `parentOf(target)` asks a different
-     * question than the one `moveFor` just answered, so without gating on the
-     * target's own element, this silently turns a refused "into wrapper" into
-     * a same-parent reorder nobody asked for — a different move than the one
-     * the author aimed at, which is worse than doing nothing.
-     */
-    it('shows no indicator and writes nothing when a container refuses "into" for a duplicate name', async () => {
+    it('renames the layer on a drop into a container that already has its name', async () => {
       const w = mount(LayersPane, { props: { doc: DUPLICATE_NAME_TARGET, selection: [] } })
       await w.get('[data-address="Button/Primary#container/icon"]').trigger('dragstart')
       const target = w.get('[data-address="Button/Primary#container/wrapper"]')
@@ -645,10 +635,25 @@ describe('LayersPane', () => {
         value: () => ({ top: 0, height: 24 }),
       })
       await target.trigger('dragover', { clientY: 12 })
-      expect(target.attributes('data-drop')).toBe('none')
+      expect(target.attributes('data-drop')).toBe('into')
 
       await target.trigger('drop')
-      expect(w.emitted('patches')).toBeUndefined()
+      expect(w.emitted('moved')).toEqual([
+        ['Button/Primary#container/icon', 'Button/Primary#container/wrapper/icon-2'],
+      ])
+      expect(w.emitted('patches')).toEqual([
+        [
+          [
+            { op: 'set', address: 'Button/Primary#container/icon', prop: 'name', value: 'icon-2' },
+            {
+              op: 'move-node',
+              address: 'Button/Primary#container/icon-2',
+              newParent: 'Button/Primary#container/wrapper',
+              index: 1,
+            },
+          ],
+        ],
+      ])
     })
   })
 

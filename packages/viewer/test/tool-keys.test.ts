@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isDeleteKey, isTypingTarget, toolFor } from '../src/tool-keys'
+import { isDeleteKey, isTextTarget, isTypingTarget, toolFor } from '../src/tool-keys'
 
 const press = (code: string, over: Record<string, unknown> = {}) => ({ code, ...over })
 const inField = { target: { tagName: 'INPUT', isContentEditable: false } }
@@ -67,5 +67,28 @@ describe('isTypingTarget', () => {
     expect(isTypingTarget({ target: { isContentEditable: true } })).toBe(true)
     expect(isTypingTarget({ target: { tagName: 'BODY' } })).toBe(false)
     expect(isTypingTarget({})).toBe(false)
+  })
+})
+
+/**
+ * A dropdown keeps the focus once a choice is made. Escape, undo and Delete
+ * mean nothing to it, and used to be dead on the canvas until a click elsewhere.
+ */
+describe('a control that holds no text', () => {
+  const inSelect = { target: { tagName: 'SELECT' } }
+  const inCheckbox = { target: { tagName: 'INPUT', type: 'checkbox' } }
+
+  it('lets Escape and Delete through to the canvas', () => {
+    for (const at of [inSelect, inCheckbox]) {
+      expect(isTextTarget(at)).toBe(false)
+      expect(isDeleteKey(press('Delete', at))).toBe(true)
+      expect(toolFor(press('Escape', at), true)).toBeNull()
+    }
+    expect(isTextTarget({ target: { tagName: 'INPUT', type: 'text' } })).toBe(true)
+    expect(isTextTarget({ target: { tagName: 'TEXTAREA' } })).toBe(true)
+  })
+
+  it('keeps letters, which jump to an option', () => {
+    expect(toolFor(press('KeyR', inSelect))).toBeUndefined()
   })
 })

@@ -19,6 +19,7 @@ import FontFamilyField from './FontFamilyField.vue'
 import type { Rgba } from './paint-edit'
 import { propertyTypeForField } from './component-prop-edits'
 import PropertyLink from './PropertyLink.vue'
+import { leaveField } from './tool-keys'
 import AssignPopup from './AssignPopup.vue'
 import { FieldIcon, OPTION_ICON, PROP_ICON } from './field-icons'
 import type { VariableCandidate } from './variable-binding'
@@ -396,6 +397,7 @@ const segmented = computed(
     :disabled="!editable"
     rows="3"
     @change="onText"
+    @keydown.esc="leaveField"
   />
 
   <FontFamilyField
@@ -414,6 +416,7 @@ const segmented = computed(
     :value="field.value"
     :disabled="!editable"
     @change="onText"
+    @keydown.esc="leaveField"
   />
 
   <!-- Short enums (<=4 legal values) get segmented controls, the way Figma

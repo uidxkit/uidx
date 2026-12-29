@@ -23,11 +23,31 @@ export function toNodeSpec(node: UidxNode): UidxNodeSpec {
 export function inversePatches(doc: UidxDocument, patches: readonly UidxPatch[]): UidxPatch[] {
   const out: UidxPatch[] = []
   let current = doc
-  for (const patch of patches) {
+  for (const [i, patch] of patches.entries()) {
+    // A rename moves the address of everything inside the node, and `advance`
+    // cannot say to where. A later op would be inverted against names that are
+    // already gone, so the caller falls back to diffing the two documents.
+    if (renames(patch) && i < patches.length - 1) {
+      throw new PatchError('a rename followed by other edits cannot be inverted up front')
+    }
     out.unshift(...invertOne(current, patch))
     current = advance(current, patch)
   }
   return out
+}
+
+/** Whether this patch changes the name an address is made of. */
+function renames(patch: UidxPatch): boolean {
+  return (
+    (patch.op === 'set' || patch.op === 'add' || patch.op === 'remove') && patch.prop === 'name'
+  )
+}
+
+/** Where a node answers once `patch` has run, which is where its inverse goes. */
+function addressAfter(doc: UidxDocument, patch: UidxPatch & { op: 'set' | 'add' }): string {
+  if (patch.prop !== 'name' || typeof patch.value !== 'string') return patch.address
+  const parent = resolveParent(doc.tree, patch.address)
+  return parent ? addressOf(parent.address, patch.value) : patch.address
 }
 
 function mustResolve(doc: UidxDocument, address: string): UidxNode {
@@ -43,10 +63,10 @@ function invertOne(doc: UidxDocument, patch: UidxPatch): UidxPatch[] {
       if (!attr) {
         throw new PatchError(`${patch.address} has no attribute "${patch.prop}" to restore`)
       }
-      return [{ op: 'set', address: patch.address, prop: patch.prop, value: attr.value }]
+      return [{ op: 'set', address: addressAfter(doc, patch), prop: patch.prop, value: attr.value }]
     }
     case 'add':
-      return [{ op: 'remove', address: patch.address, prop: patch.prop }]
+      return [{ op: 'remove', address: addressAfter(doc, patch), prop: patch.prop }]
     case 'remove': {
       const attr = mustResolve(doc, patch.address).attrs[patch.prop]
       if (!attr) {

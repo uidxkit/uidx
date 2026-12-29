@@ -332,6 +332,8 @@ const emit = defineEmits<{
   vertexEdit: [address: string | null]
   vectorInfo: [info: VectorEditInfo | null]
   drawingDone: []
+  /** The author wants to write this text's words. */
+  editText: [address: string]
 }>()
 
 /**
@@ -388,6 +390,10 @@ const controls = useCanvasControls(canvasEl, editorWithPlacement, {
   dropTargetFor: dropParentAt,
   tool: () => props.tool ?? (props.placing ? 'Instance' : null),
   onCreate: createNode,
+  onEditText: (id) => {
+    const address = scene.value?.addresses.addressOf(id)
+    if (address !== undefined) emit('editText', address)
+  },
   flowSlotAt: slotUnder,
   onPenPath: commitPenPath,
   vertexPathOf: worldPathOf,
@@ -610,6 +616,10 @@ function createNode(
   // The node does not exist yet; its address does. `applySelection` skips what
   // the graph has not got, and runs again when the echo brings it.
   emit('selection', [addressOf(parent, name)])
+  if (element === 'Text') {
+    emit('drawingDone')
+    emit('editText', addressOf(parent, name))
+  }
 }
 
 /**

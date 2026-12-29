@@ -78,6 +78,8 @@ export interface PatchChannel {
   ): string | null
   /** Feed every server message here; unrelated ones are ignored. */
   accept(message: ServerMessage): void
+  /** The connection went down: whatever is unanswered will never be answered. */
+  disconnected(): void
   readonly pending: number
   /** True while any patch this client sent is unanswered. */
   isPending(patchId: string): boolean
@@ -86,6 +88,28 @@ export interface PatchChannel {
 export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
   const inFlight = new Map<string, InFlight>()
   let counter = 0
+
+  /**
+   * One envelope per page on the wire, the rest waiting their turn.
+   *
+   * Every envelope names the revision it was written against, so a second one
+   * sent before the first is answered is stale by the time it arrives. A few of
+   * those were saved by the rebase. Holding down ⌘Z sent ten at once, each
+   * landing made the others stale again, and past `MAX_REBASES` the edits were
+   * thrown away along with their undo steps.
+   */
+  const sending = new Map<string, string>()
+  const waiting = new Map<string, InFlight[]>()
+
+  const next = (file: string, patchId: string, revision: number): void => {
+    if (sending.get(file) !== patchId) return
+    sending.delete(file)
+    const entry = waiting.get(file)?.shift()
+    if (!entry) return
+    entry.baseRevision = revision
+    sending.set(file, entry.patchId)
+    post(entry)
+  }
 
   const settle = (patchId: string, outcome: Exclude<PatchOutcome, 'applied'>, message: string) => {
     const entry = inFlight.get(patchId)
@@ -104,6 +128,7 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
       patches: [...entry.patches],
     })
     if (!sent) {
+      sending.delete(entry.file)
       settle(
         entry.patchId,
         'dropped',
@@ -121,6 +146,11 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
       const patchId = `p${++counter}`
       const entry: InFlight = { patchId, file, baseRevision, patches, baseDoc, rebases: 0 }
       inFlight.set(patchId, entry)
+      if (sending.has(file)) {
+        waiting.set(file, [...(waiting.get(file) ?? []), entry])
+        return patchId
+      }
+      sending.set(file, patchId)
       return post(entry) ? patchId : null
     },
 
@@ -131,6 +161,7 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
           // Success is silent on purpose. The file changed, the canvas already
           // shows it, and a toast for every committed drag is noise.
           options.onNotice(null)
+          next(message.file, message.patchId, message.revision)
           return
         }
         case 'patch:stale': {
@@ -154,6 +185,7 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
               'The file changed underneath that edit and the node it targeted is ' +
                 'no longer there, so it was not applied.',
             )
+            next(message.file, message.patchId, message.revision)
             return
           }
           settle(
@@ -162,13 +194,31 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
             'The file changed underneath that edit, so it was not applied. ' +
               'The canvas has been re-synced — try again.',
           )
+          next(message.file, message.patchId, message.revision)
           return
         }
         case 'patch:rejected':
           settle(message.patchId, 'rejected', message.reason)
+          next(message.file, message.patchId, message.revision)
           return
         default:
           return
+      }
+    },
+
+    disconnected() {
+      // Nothing sent before the drop will be answered, and a page waiting on an
+      // answer would hold every later edit. The reconnect brings the whole file.
+      const lost = [...inFlight.keys()]
+      sending.clear()
+      waiting.clear()
+      for (const patchId of lost) {
+        settle(
+          patchId,
+          'dropped',
+          'The connection to the uidx server was lost before your last edit was confirmed. ' +
+            'Check that it is still there once the canvas is back.',
+        )
       }
     },
 

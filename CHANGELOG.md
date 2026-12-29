@@ -6,6 +6,22 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+- Pressing undo several times quickly, or holding it down, no longer loses steps.
+  Edits are now sent to the file one after another; sent together, some were
+  refused as out of date and could not be undone afterwards.
+- Undoing the rename of a layer works. It used to stop with "no node at address".
+- Esc, undo and Delete work on the canvas right after a choice in a dropdown, such
+  as the text style. In a component instance's text property, and in a text's
+  Content field, Esc now keeps what was typed and leaves the field.
+- A new text is ready for typing: its Content field takes the focus, also on a
+  double-click or Enter on a text. The letters used to pick drawing tools.
+- Dragging a layer into a frame that already has a layer of the same name now
+  works. The dragged layer is renamed, for example to `rectangle-2`.
+- Shapes drawn while zoomed get whole-pixel positions and sizes.
+- The field for a new variant value takes the focus when it opens.
+- The outline of the last hovered layer no longer stays when the pointer leaves the
+  canvas.
+
 ## 0.1.11 — 2026-12-29
 
 - Changing a text layer's words no longer renames the layer in the file, which

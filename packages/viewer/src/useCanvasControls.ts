@@ -40,7 +40,7 @@ import {
   type VertexOverlay,
   type VertexRef,
 } from './vertex-edit'
-import { isTypingTarget } from './tool-keys'
+import { isTextTarget, isTypingTarget } from './tool-keys'
 import { drawingBounds, graphicShape, isGraphicShape, simplifyPencil } from './graphics-tools'
 import {
   insertVertex,
@@ -369,6 +369,8 @@ export function createCanvasController(
      * the parent.
      */
     onCreate?: (element: string, at: Point, size: { width: number; height: number } | null) => void
+    /** A text was double-clicked, or Enter pressed on it: its words are wanted. */
+    onEditText?: (id: string) => void
 
     /**
      * The slot a drag through an auto-layout parent is over (D7), or null when
@@ -1292,15 +1294,27 @@ export function createCanvasController(
         notify()
         return
       }
-      const swept = drawingBounds(active.origin, point, event)
+      const bounds = drawingBounds(active.origin, point, event)
+      // Whole pixels, for the reason a settled move is rounded below. The far
+      // edge is rounded rather than the size, so both edges stay under the ink.
+      const x = Math.round(bounds.x)
+      const y = Math.round(bounds.y)
+      const swept = {
+        x,
+        y,
+        width: Math.max(1, Math.round(bounds.x + bounds.width) - x),
+        height: Math.max(1, Math.round(bounds.y + bounds.height) - y),
+      }
       // A sweep too small to have been meant is a click: "put one here", at
       // whatever size the element comes with, rather than a node of nothing.
       const drawn =
-        swept.width * editor.state.zoom > CLICK_SLOP &&
-        swept.height * editor.state.zoom > CLICK_SLOP
+        bounds.width * editor.state.zoom > CLICK_SLOP &&
+        bounds.height * editor.state.zoom > CLICK_SLOP
       // A click keeps its own point, not the sweep's corner: they are the same
       // point, but saying so makes the click case independent of the arithmetic.
-      const at = drawn ? { x: swept.x, y: swept.y } : active.origin
+      const at = drawn
+        ? { x: swept.x, y: swept.y }
+        : { x: Math.round(active.origin.x), y: Math.round(active.origin.y) }
       options.onCreate?.(
         active.element,
         at,
@@ -1569,6 +1583,8 @@ export function createCanvasController(
     }
     emitSelection()
     notify()
+    const reached = inner ?? outer
+    if (editor.graph?.getNode(reached.id)?.type === 'TEXT') options.onEditText?.(reached.id)
   }
 
   /**
@@ -1584,7 +1600,12 @@ export function createCanvasController(
    */
   const onKeyDown = (event: KeyboardEvent): void => {
     if (options.active?.() === false) return
-    if (event.defaultPrevented || isTypingTarget(event)) return
+    if (event.defaultPrevented) return
+    // A dropdown keeps the focus once a choice is made. Escape and the delete
+    // keys mean nothing to it, so they still reach the canvas.
+    const reachesCanvas =
+      event.code === 'Escape' || event.code === 'Delete' || event.code === 'Backspace'
+    if (reachesCanvas ? isTextTarget(event) : isTypingTarget(event)) return
     if (
       (event.target as HTMLElement | null)?.tagName === 'BUTTON' &&
       (event.code === 'Enter' || event.code === 'Space')
@@ -1622,6 +1643,11 @@ export function createCanvasController(
       const selected = soleSelection()
       if (!options.tool?.() && selected && enterVertexEdit(selected.id)) {
         event.preventDefault?.()
+        return
+      }
+      if (!options.tool?.() && selected?.type === 'TEXT' && options.onEditText) {
+        event.preventDefault?.()
+        options.onEditText(selected.id)
         return
       }
     }
@@ -1729,6 +1755,16 @@ export function createCanvasController(
       }) as EventListener,
     ],
     ['dblclick', onDoubleClick as EventListener],
+    [
+      'pointerleave',
+      (() => {
+        // Nothing is under a pointer that has gone to a panel, so the outline
+        // of the last layer it crossed must not stay behind.
+        if (gesture || pen || pencil || vertexEdit) return
+        editor.setHoveredNode(null)
+        repaint()
+      }) as EventListener,
+    ],
   ]
   for (const [type, handler] of listeners) {
     // `passive: false` matters: the wheel handler calls preventDefault to stop
@@ -1835,6 +1871,8 @@ export function useCanvasControls(
      * the parent.
      */
     onCreate?: (element: string, at: Point, size: { width: number; height: number } | null) => void
+    /** A text was double-clicked, or Enter pressed on it: its words are wanted. */
+    onEditText?: (id: string) => void
 
     /**
      * The slot a drag through an auto-layout parent is over (D7), or null when

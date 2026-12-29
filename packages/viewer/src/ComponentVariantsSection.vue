@@ -73,6 +73,11 @@ function startAdd(axis: string): void {
   draft.value = ''
 }
 
+/** The field opens to be typed in; without the focus, letters picked tools. */
+function focusDraft(vnode: { el: HTMLInputElement }): void {
+  vnode.el.focus()
+}
+
 function confirmAdd(): void {
   if (!props.doc || !adding.value || !draftFree.value) return
   send(addAxisValue(props.doc, props.component.address, adding.value, draft.value))
@@ -205,6 +210,7 @@ function commitRename(axis: string, from: string): void {
           :aria-label="`New value for ${axis}`"
           @keydown.enter.stop="confirmAdd"
           @keydown.esc.stop="adding = null"
+          @vue:mounted="focusDraft"
         />
         <button type="button" class="confirm" :disabled="!draftFree" @click="confirmAdd">
           Add

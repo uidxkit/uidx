@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyPatches } from '@uidx/format'
+import { applyPatches, resolve } from '@uidx/format'
 import { parseOrThrow } from '@uidx/format'
 
 import { dropTargetFor, insertTargetFor, reparentTo } from '../src/drop-target'
@@ -62,10 +62,24 @@ describe('dropTargetFor', () => {
     expect(dropTargetFor(DOC, ICON, ['loose/label', 'loose', PAGE])?.parent).toBe('loose')
   })
 
-  it('stops at a real container that refuses this particular move', () => {
-    // `loose` already has a `label`. Reparenting somewhere else instead would
-    // perform a gesture nobody asked for — the same rule the rail applies.
-    expect(dropTargetFor(DOC, LABEL, ['loose', PAGE])).toBeNull()
+  it('renames the layer when the container already has one of that name', () => {
+    // `loose` already has a `label`. Refusing made the drop do nothing, for a
+    // name the author mostly never chose.
+    const target = dropTargetFor(DOC, LABEL, ['loose', PAGE])
+    expect(target?.address).toBe('loose#label-2')
+    expect(target?.patches).toEqual([
+      { op: 'set', address: LABEL, prop: 'name', value: 'label-2' },
+      {
+        op: 'move-node',
+        address: LABEL.replace(/label$/, 'label-2'),
+        newParent: 'loose',
+        index: 1,
+      },
+    ])
+    // The whole envelope lands, and nothing else moved.
+    const after = applyPatches(DOC.source, target!.patches).document!
+    expect(resolve(after.tree, 'loose#label-2')?.element).toBe('Text')
+    expect(resolve(after.tree, LABEL)).toBeNull()
   })
 
   it('promotes a node to the page when the drop lands on the background', () => {
