@@ -41,6 +41,7 @@ While you drag, <kbd>Shift</kbd> keeps the proportions and <kbd>Alt</kbd> draws 
 | Arrow keys | Move by one pixel |
 | <kbd>Shift</kbd> and arrow keys | Move by ten |
 | <kbd>Enter</kbd> on a drawn shape | Edit its points |
+| <kbd>Enter</kbd> on a text | Edit its words |
 | <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>K</kbd> | Make a component |
 | <kbd>Ctrl</kbd> <kbd>Z</kbd> | Undo |
 | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd> | Redo |

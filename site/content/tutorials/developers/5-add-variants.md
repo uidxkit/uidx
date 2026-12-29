@@ -58,7 +58,7 @@ Save the file. On the canvas the button looks the same, which is what you want.
 
 ## Add the other states
 
-Select the component. There's a new section in the design panel called **Variants**. Next to **state**, click **+**, click into the box and type `hover`. Then do it again for `disabled`.
+Select the component. There's a new section in the design panel called **Variants**. Next to **state**, click **+**, type `hover` and press <kbd>Enter</kbd>. Then do it again for `disabled`.
 
 ![Typing a new state in the Variants section](/assets/tutorials/developers/5/02.webp)
 

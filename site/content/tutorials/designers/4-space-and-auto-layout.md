@@ -19,7 +19,7 @@ This lesson makes a product card. Mostly, though, it's about space, because even
 
 ![The card with a pale green photo frame inside](/assets/tutorials/designers/4/02.webp)
 
-Press <kbd>T</kbd> and click below the photo. In the design panel, type `Rubber plant` in the box called **Content**. Do it once more, a little lower, for the price: `$24`.
+Press <kbd>T</kbd>, click below the photo and type `Rubber plant`. The words go into the box called **Content** in the design panel. Press <kbd>Esc</kbd> when you're done. Do it once more, a little lower, for the price: `$24`.
 
 You've placed these by eye, and it shows. The frame can arrange them for you.
 
