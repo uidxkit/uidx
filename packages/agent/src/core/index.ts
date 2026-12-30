@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { resolveDocumentRoot } from '../workspace/root.js'
 export { resolveDocumentRoot } from '../workspace/root.js'
-import type { UidxDocument } from '@uidx/format'
+import { formatDiagnostic, type UidxDocument } from '@uidx/format'
 
 import { badAliases, type BadAlias } from '../edit/alias-types.js'
 import { applyOps, createFile, setIntent, type ApplyContext } from '../edit/apply.js'
@@ -149,6 +149,39 @@ export async function auditAll(
     ...(report.renders === false ? [`the page does not render: ${report.renderError}`] : []),
   ]
   return report
+}
+
+/**
+ * Audits one page of a workspace, or every page when `page` is omitted.
+ *
+ * A page that does not parse has no document, so `docs()` leaves it out. Read
+ * from that map alone, the page an audit exists to catch was missing from the
+ * report, and a project holding it audited clean. Here it is reported with
+ * the diagnostics that refused it.
+ */
+export async function auditWorkspace(
+  workspace: Workspace,
+  page?: string,
+  options: AuditOptions = {},
+): Promise<AuditReport[]> {
+  const docs = workspace.docs()
+  const files =
+    page !== undefined
+      ? [page]
+      : workspace.members().filter((file) => {
+          const doc = docs.get(file)
+          return !doc || doc.tree.element === 'Page'
+        })
+  const reports: AuditReport[] = []
+  for (const file of files) {
+    const report = await auditAll(docs, file, options)
+    const errors = docs.has(file)
+      ? []
+      : workspace.diagnosticsOf(file).filter((d) => d.severity === 'error')
+    if (errors.length) report.faults = errors.map((d) => formatDiagnostic(d, file))
+    reports.push(report)
+  }
+  return reports
 }
 
 /**

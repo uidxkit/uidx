@@ -129,6 +129,33 @@ describe('uidx over MCP', () => {
     expect(textOf(refused)).toContain('not applied — ')
   })
 
+  // A page that does not parse has no document, and the audit used to walk
+  // documents only: the broken page was missing from the report, so a project
+  // holding one audited clean.
+  it('reports a page that does not parse instead of leaving it out', async () => {
+    const { root, client } = await harness()
+    const deep = '<Frame name="f">'.repeat(300) + '</Frame>'.repeat(300)
+    await writeFile(
+      join(root, 'deep.uidx'),
+      `---\nid: deep\n---\n\n## Visual Contract\n\n<Page>${deep}</Page>\n`,
+    )
+    const audit = async (page?: string): Promise<{ file: string; faults: string[] }[]> =>
+      JSON.parse(
+        textOf(
+          await client.callTool({
+            name: 'uidx_audit',
+            arguments: { root, render: false, ...(page ? { page } : {}) },
+          }),
+        ),
+      )
+
+    const all = await audit()
+    expect(all.map((r) => r.file)).toEqual(['deep.uidx', 'home.uidx'])
+    expect(all[0]!.faults).toEqual([expect.stringMatching(/^deep\.uidx:7:\d+ error UIDX137: /)])
+    expect(await audit('deep.uidx')).toEqual([all[0]])
+    expect((await audit('gone.uidx'))[0]!.faults).toEqual(['no such page: gone.uidx'])
+  })
+
   it('audits a page as structured data', async () => {
     const { root, client } = await harness()
     const audit = await client.callTool({
