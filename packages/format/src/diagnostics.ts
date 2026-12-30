@@ -93,6 +93,8 @@ export const CODES = {
   PIN_NOT_ALLOWED_HERE: 'UIDX135',
   /** `SCALE` is a ratio and needs fractional geometry, which is story H5. */
   PIN_SCALE_UNSUPPORTED: 'UIDX136',
+  /** Nesting past the depth the renderer and the tree walks can carry. */
+  NESTING_TOO_DEEP: 'UIDX137',
   // attribute grammar
   BAD_VALUE: 'UIDX200',
   SHORTHAND_ATTR: 'UIDX201',

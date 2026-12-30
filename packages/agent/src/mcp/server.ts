@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { evalDocument } from '../core/eval.js'
 import {
   applyGated,
-  auditAll,
+  auditWorkspace,
   buildIndex,
   createFile,
   gateArchitecture,
@@ -97,13 +97,7 @@ export function createUidxMcpServer(options: UidxMcpOptions = {}): McpServer {
     },
     async ({ root, page, render }) => {
       const opened = await documentAt(root)
-      const docs = opened.workspace.docs()
-      const pages = page
-        ? [page]
-        : [...docs.entries()].filter(([, d]) => d.tree.element === 'Page').map(([f]) => f)
-      const reports = []
-      for (const file of pages)
-        reports.push(await auditAll(docs, file, { render: render !== false }))
+      const reports = await auditWorkspace(opened.workspace, page, { render: render !== false })
       return text(JSON.stringify(reports, null, 2))
     },
   )

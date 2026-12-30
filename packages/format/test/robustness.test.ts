@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { applyPatch, parseOrThrow, PatchError, resolve } from '../src/index.js'
+import {
+  applyPatch,
+  CODES,
+  MAX_NESTING_DEPTH,
+  parse,
+  parseOrThrow,
+  PatchError,
+  resolve,
+} from '../src/index.js'
 
 /**
  * Cases that a real file will hit and the happy-path tests do not: foreign line
@@ -173,5 +181,43 @@ describe('a patch may never produce an unreadable file (spec §9.5)', () => {
       'renamed',
       'b',
     ])
+  })
+})
+
+describe('nesting depth', () => {
+  /** `frames` nested frames around a text leaf, on a page. */
+  const nested = (frames: number): string => {
+    let inner = '<Text name="leaf" characters="x" fontSize={12} />'
+    for (let i = 0; i < frames; i++) inner = `<Frame name="f${i}">${inner}</Frame>`
+    return doc(`<Page>\n${inner}\n</Page>`)
+  }
+
+  it('parses nesting at the bound', () => {
+    // Page is depth 0, so MAX_NESTING_DEPTH - 1 frames put the leaf exactly
+    // at the bound.
+    const { doc: parsed, diagnostics } = parse(nested(MAX_NESTING_DEPTH - 1))
+    expect(diagnostics).toEqual([])
+    expect(parsed).not.toBeNull()
+  })
+
+  it('refuses nesting past the bound with one located diagnostic, not a crash', () => {
+    // parse() is documented never to throw. Past ~1,400 nested frames it
+    // used to die with a bare Maximum call stack size exceeded — no file,
+    // no line — and the WASM renderer gave out far earlier, around 500.
+    const { doc: parsed, diagnostics } = parse(nested(2000))
+    expect(parsed).toBeNull()
+    expect(diagnostics).toHaveLength(1)
+    expect(diagnostics[0]!.code).toBe(CODES.NESTING_TOO_DEEP)
+    expect(diagnostics[0]!.message).toContain(`${MAX_NESTING_DEPTH}`)
+    expect(diagnostics[0]!.line).toBeGreaterThan(1)
+  })
+
+  it('still collects other diagnostics in a too-deep file', () => {
+    let deep = '<Text name="leaf" characters="x" fontSize={12} />'
+    for (let i = 0; i < 2000; i++) deep = `<Frame name="f${i}">${deep}</Frame>`
+    const source = doc(`<Page>\n<Frame name="ok"><Bogus name="x" /></Frame>\n${deep}\n</Page>`)
+    const { diagnostics } = parse(source)
+    expect(diagnostics.map((d) => d.code)).toContain(CODES.UNKNOWN_ELEMENT)
+    expect(diagnostics.map((d) => d.code)).toContain(CODES.NESTING_TOO_DEEP)
   })
 })
