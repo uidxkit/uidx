@@ -49,6 +49,21 @@ const KEBAB_CASE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 /** The layout modes under which a parent places its children itself. */
 export const FLOW_MODES = new Set(['HORIZONTAL', 'VERTICAL', 'GRID'])
 
+/**
+ * How deep elements may nest, root counted as depth 0.
+ *
+ * A bound, stated once here, because everything downstream recurses: the
+ * lowering below, the symbol and lint walks, emit, and the WASM renderer,
+ * whose own stack gives out somewhere between 400 and 500 nested frames with
+ * a bare `memory access out of bounds`. Without a bound the failure was a
+ * `Maximum call stack size exceeded` with no file, line, or explanation, at
+ * whatever depth the host process happened to run out — so the same page
+ * checked clean in one process and crashed another. 256 is far past any
+ * designed page and comfortably inside what every walk and the renderer
+ * carry, which makes the refusal a sentence about the file instead.
+ */
+export const MAX_NESTING_DEPTH = 256
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type MdastNode = any
 
@@ -263,9 +278,27 @@ export class Lowerer {
      * already answering the question the pin asks.
      */
     parentFlows = false,
+    /** Nesting depth, root at 0 — see `MAX_NESTING_DEPTH`. */
+    depth = 0,
   ): UidxNode | null {
     const loc = rangeOf(el)
     const elementName: string = el.name ?? ''
+
+    // Refused here, once, at the element that crosses the bound, and the
+    // subtree under it is not lowered: one diagnostic naming the fix, rather
+    // than one per element below the line or a stack overflow with no
+    // location at all. The rest of the file still lowers, so every other
+    // diagnostic in it is still collected.
+    if (depth > MAX_NESTING_DEPTH) {
+      this.error(
+        CODES.NESTING_TOO_DEEP,
+        `<${elementName || '?'}> nests deeper than ${MAX_NESTING_DEPTH} levels, which is as ` +
+          'deep as the renderer and the tree walks carry; flatten the nesting — ' +
+          'a wrapper frame that only holds one child is usually the level to remove',
+        loc,
+      )
+      return null
+    }
 
     if (!(ELEMENTS as readonly string[]).includes(elementName)) {
       this.error(
@@ -447,6 +480,7 @@ export class Lowerer {
         inFill || (element === 'Slot' && parentElement === 'Instance'),
         inComponent || element === 'Component',
         FLOW_MODES.has(attrs.layoutMode?.value as string),
+        depth + 1,
       )
       if (!lowered) continue
       const previous = seen.get(lowered.name)
@@ -514,7 +548,7 @@ export class Lowerer {
    * materialises it, since `emitDocument` prints the tree it is given.
    */
   syntheticPage(el: MdastNode, rootName: string): UidxNode | null {
-    const component = this.element(el, '', 'Page', rootName)
+    const component = this.element(el, '', 'Page', rootName, null, null, false, false, false, 1)
     if (!component) return null
     const at = component.loc.start
     return {
