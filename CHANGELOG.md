@@ -6,6 +6,17 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+## 0.1.14 — 2026-12-30
+
+- Pages written as one long line, such as generated or minified files, no longer
+  get much slower to read as they grow. On a large page like this, the project
+  starts sooner, and renaming a layer or undoing a rename is quicker.
+- A page nested more than 256 levels deep is now refused with an error that
+  names the line (`UIDX137`). Before, it could crash `uidx check` or open as a
+  blank canvas. Flatten the nesting to open such a page again.
+- `uidx audit` now reports pages it cannot read, with their errors, and exits 1.
+  It used to leave them out, so a project with a broken page could pass.
+
 ## 0.1.13 — 2026-12-29
 
 - "Fit canvas", and opening a page, put the page in the middle and use the whole
