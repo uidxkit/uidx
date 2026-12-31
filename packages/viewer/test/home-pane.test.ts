@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { parseOrThrow } from '@uidx/format'
 import { buildTokenIndex } from '@uidx/schema'
 import type { UidxDocument } from '@uidx/format'
@@ -253,6 +253,41 @@ describe('the dashboard', () => {
     await Promise.resolve()
 
     expect(render.mock.calls.map(([card]) => card.file)).toEqual(['home.uidx', 'studio.uidx'])
+  })
+
+  /** One page, drawn by a render that finishes when the test says so. */
+  function slowTile() {
+    const finish: ((url: string) => void)[] = []
+    const render = vi.fn(
+      (_card: PageCard) => new Promise<string | null>((done) => finish.push(done)),
+    )
+    const docs = new Map([['home.uidx', screen('home')]])
+    const model = homeModel({
+      entries: pageEntries(['home.uidx'], docs),
+      docs,
+      revisions: new Map([['home.uidx', 1]]),
+      diagnostics: new Map(),
+      tokens: buildTokenIndex([...docs.values()]),
+    })
+    const pane = mount(HomePane, {
+      props: { model, render, stamps: new Map(), current: null, title: 'studio' },
+    })
+    return { pane, render, finish }
+  }
+
+  it('draws again when something it depends on moved while it was being drawn', async () => {
+    const { pane, render, finish } = slowTile()
+    await flushPromises()
+    await pane.setProps({ stamps: new Map([['home.uidx', 'token edited']]) })
+    expect(render).toHaveBeenCalledTimes(1)
+
+    finish[0]!('blob:old')
+    await flushPromises()
+    expect(render).toHaveBeenCalledTimes(2)
+    finish[1]!('blob:new')
+    await flushPromises()
+    expect(pane.get('img').attributes('src')).toBe('blob:new')
+    expect(render).toHaveBeenCalledTimes(2)
   })
 
   it('draws a page once, however many times it is recounted', async () => {

@@ -89,6 +89,12 @@ describe('the thumbnail key', () => {
     )
   })
 
+  it('changes when the tokens did, which no page revision can see', () => {
+    expect(thumbnailKey(request({ tokenGeneration: 1 }))).not.toBe(
+      thumbnailKey(request({ tokenGeneration: 2 })),
+    )
+  })
+
   it('changes when artwork moved, for a page that paints with some', () => {
     // The third thing a page's revision cannot see, after a component edit: the
     // bytes live outside every `.uidx` file, so rewriting an image moves no

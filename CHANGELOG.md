@@ -6,6 +6,12 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+- The overview page finishes loading about twice as fast in a project with many
+  pages. It used to draw most page pictures more than once while pages arrived.
+- Editing one page no longer redraws the pictures of all the others.
+- Page pictures on the overview now follow a changed token. A page without
+  component instances kept its old colors until you reloaded.
+
 ## 0.1.15 — 2026-12-31
 
 0.1.14 was tagged but never published to npm: a security advisory for `js-yaml`
