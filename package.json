@@ -1,6 +1,6 @@
 {
   "name": "uidx-monorepo",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@9.12.2",
@@ -52,7 +52,7 @@
       "@xmldom/xmldom": "0.9.12",
       "vite": "8.4.2",
       "esbuild": "0.28.1",
-      "js-yaml": "4.3.2",
+      "js-yaml": "4.3.3",
       "undici@^7": "^7.30.5",
       "undici@^8": "^8.14.1",
       "fast-uri@^3": "^3.1.9",
