@@ -22,6 +22,8 @@ describe migrations when an existing document or integration is affected.
 came out before its checks ran. This release holds everything planned for it.
 
 - Updated `js-yaml` to 4.3.3, which fixes that advisory (GHSA-2xrw-5p2q-h55j).
+- Updated `ws` to 8.23.4, which fixes two denial-of-service advisories
+  (GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525).
 - Pages written as one long line, such as generated or minified files, no longer
   get much slower to read as they grow. On a large page like this, the project
   starts sooner, and renaming a layer or undoing a rename is quicker.
