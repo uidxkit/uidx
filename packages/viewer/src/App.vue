@@ -37,6 +37,7 @@ import CanvasPane from './CanvasPane.vue'
 import type { DrawingTool } from './graphics-tools'
 import type { VectorEditInfo } from './vertex-edit'
 import { componentIndex } from './layer-rows'
+import { stableList, stableMap } from './stable-index'
 import NameComponentDialog from './NameComponentDialog.vue'
 import PickComponentDialog from './PickComponentDialog.vue'
 import ErrorBoundary from './ErrorBoundary.vue'
@@ -147,7 +148,13 @@ onBeforeUnmount(() => agent.stop())
  * wholesale on a token change, so discarding the resolver discards its cache
  * and there is no incremental bookkeeping to get wrong.
  */
-const tokenIndex = computed(() => buildTokenIndex([...pages.value.values()]))
+const tokenDocs = computed<readonly UidxDocument[]>((previous) =>
+  stableList(
+    previous,
+    [...pages.value.values()].filter((page) => page.tree.element === 'Tokens'),
+  ),
+)
+const tokenIndex = computed(() => buildTokenIndex(tokenDocs.value))
 const tokenResolver = computed(() => new TokenResolver(tokenIndex.value))
 const sceneTokens = computed(() => ({
   resolver: tokenResolver.value,
@@ -204,7 +211,9 @@ const panelTokens = computed(() => {
  * `<Instance>` on this page may well name a component defined on another, and
  * this is what lets the canvas and the rail agree about what it holds.
  */
-const components = computed(() => componentIndex(pages.value.values()))
+const components = computed<Map<string, UidxNode>>((previous) =>
+  stableMap(previous, componentIndex(pages.value.values())),
+)
 /**
  * True from connect until every page the server announced has arrived, parsed
  * or not. The canvas holds a page's first build until then if its instances
@@ -270,12 +279,22 @@ const TILE = { width: 640, height: 400 }
  * A page holding an `<Instance>` draws through a `<Component>` that usually
  * lives on another page, so saving the component changes what that page looks
  * like while its own revision does not move — the cache would keep serving the
- * old picture forever. `components` is rebuilt on any page arriving, so its
+ * old picture forever. `components` changes identity only when a definition
+ * does, so an ordinary page edit costs the other tiles nothing. Its
  * identity changing is the coarsest true answer to "could a definition have
  * moved", which is exactly what `CanvasPane.definitionsMoved` settles for.
  */
 const definitions = ref(0)
 watch(components, () => (definitions.value += 1))
+
+/**
+ * How many times the document's tokens have been re-parsed.
+ *
+ * Any page can paint with a token, and changing one moves only the token page's
+ * revision, so every picture carries this.
+ */
+const tokenGeneration = ref(0)
+watch(tokenIndex, () => (tokenGeneration.value += 1))
 
 /**
  * How many times artwork this document references has moved on disk.
@@ -304,7 +323,7 @@ const stamps = computed(() => {
   for (const card of home.value.cards) {
     const defs = card.instances > 0 ? definitions.value : 0
     const art = card.assets > 0 ? assetGeneration.value : 0
-    out.set(card.file, `${defs}:${art}:${fontGeneration.value}`)
+    out.set(card.file, `${defs}:${art}:${fontGeneration.value}:${tokenGeneration.value}`)
   }
   return out
 })
@@ -325,6 +344,7 @@ function renderThumb(card: PageCard): Promise<string | null> {
     // Likewise: a page painting with no artwork cannot be changed by artwork.
     assets: card.assets > 0 ? assetGeneration.value : null,
     fonts: fontGeneration.value,
+    tokenGeneration: tokenGeneration.value,
     ...TILE,
   })
 }

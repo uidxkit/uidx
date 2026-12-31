@@ -119,6 +119,9 @@ async function paint(): Promise<void> {
   } finally {
     drawing = false
   }
+  // Something this picture depends on moved while it was being drawn, and the
+  // watcher below was turned away. Nothing else would ask again.
+  if (drawnAt !== drawKey.value) void paint()
 }
 
 // `post`, so a card that changes in the same tick as the element appearing is

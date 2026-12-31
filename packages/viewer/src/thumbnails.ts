@@ -99,6 +99,8 @@ export interface ThumbnailRequest {
    */
   assets: number | null
   fonts?: number
+  /** Moves when the document's tokens do; no page's own revision can see that. */
+  tokenGeneration?: number
   width: number
   height: number
 }
@@ -162,7 +164,8 @@ export function thumbnailKey(request: ThumbnailRequest): string {
   const definitions = request.definitions === null ? '' : `+defs${request.definitions}`
   const assets = request.assets === null ? '' : `+art${request.assets}`
   const fonts = request.fonts ? `+fonts${request.fonts}` : ''
-  return `${request.file}@${revision}${definitions}${assets}${fonts}@${request.width}x${request.height}`
+  const tokens = request.tokenGeneration ? `+tokens${request.tokenGeneration}` : ''
+  return `${request.file}@${revision}${definitions}${assets}${fonts}${tokens}@${request.width}x${request.height}`
 }
 
 /**

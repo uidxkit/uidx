@@ -6,6 +6,11 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+- The overview page finishes loading about twice as fast in a project with many
+  pages. It used to draw most page pictures more than once while pages arrived.
+- Editing one page no longer redraws the pictures of all the others.
+- Page pictures on the overview now follow a changed token. A page without
+  component instances kept its old colors until you reloaded.
 - Dragging a large frame, such as a full screen design, is smoother. Each step of
   the drag used to lay out everything inside the frame and redraw the whole
   Design panel. The panel's numbers now follow a drag ten times a second.

@@ -198,6 +198,8 @@ describe('Workspace', () => {
       'z-icon.uidx',
       'a-screen.uidx',
     ])
+    // Definitions go ahead of the other pages even when the open page uses none.
+    expect(files().at(-1)).toBe('a-screen.uidx')
     // A page this document does not have leaves the entry page leading.
     expect(files('gone.uidx').slice(0, 2)).toEqual(['tokens.uidx', 'loose.uidx'])
     expect(files().slice(0, 2)).toEqual(['tokens.uidx', 'loose.uidx'])

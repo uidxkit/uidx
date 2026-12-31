@@ -400,6 +400,10 @@ export class Workspace {
    * the same reason: an instance is a copy of its definition, so without them
    * the page is drawn with holes and then built again.
    *
+   * Every other page declaring a component goes ahead of the pages left over: the
+   * dashboard draws tiles while pages arrive, and a definition landing late means
+   * drawing again every tile that uses one.
+   *
    * `open` is the page the client has in its address bar, which is the one its
    * author is waiting for; `entry` is only what to open when it names none.
    */
@@ -412,7 +416,8 @@ export class Workspace {
     const rank = (session: FileSession): number => {
       if (this.declaresTokens(session)) return 0
       if (session.page === first) return 2
-      return definitions.has(session.page) ? 1 : 3
+      if (definitions.has(session.page)) return 1
+      return this.declaresComponents(session) ? 3 : 4
     }
     const sessions = [...this.sessions.values()].sort((a, b) => rank(a) - rank(b))
     return [this.announcement(entry), ...sessions.map((session) => session.snapshot())]
@@ -459,6 +464,14 @@ export class Workspace {
   private declaresTokens(session: FileSession): boolean {
     const state = session.current
     return state.kind === 'ok' && state.doc.tree.element === 'Tokens'
+  }
+
+  /** Whether this page declares a component another page may instance. */
+  private declaresComponents(session: FileSession): boolean {
+    const state = session.current
+    return (
+      state.kind === 'ok' && state.doc.tree.children.some((node) => node.element === 'Component')
+    )
   }
 
   /** Documents that currently parse, for the symbol table. */
