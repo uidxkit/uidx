@@ -13,6 +13,8 @@ describe migrations when an existing document or integration is affected.
   used to clear the selection and save the change on release.
 - Space and drag pans the canvas right after a toolbar or panel button was
   clicked. The key used to go to that button.
+- Updated `ws` to 8.23.4, which fixes two denial-of-service advisories
+  (GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525).
 
 ## 0.1.15 — 2026-12-31
 
