@@ -1231,24 +1231,33 @@ watch(
 )
 
 /*
- * The pin frame also follows `previewRevision` — per gesture frame — so the
- * panel's rows track a drag live. Split from `exportBounds` because that one
- * walks the selection's descendants, which nobody needs at pointer-move rate;
- * this is one `getNode`.
+ * The pin frame also follows `previewRevision`, so the panel's rows track a
+ * drag live. Split from `exportBounds` because that one walks the selection's
+ * descendants, which nobody needs while the pointer moves.
+ *
+ * During the drag it is read a few times a second, not on every frame. A new
+ * frame draws the whole panel again, which took longer than drawing the page
+ * and held the drag itself back; nobody reads numbers that change faster.
  */
+const PIN_FRAME_PREVIEW_MS = 100
+let pinFrameTimer: ReturnType<typeof setTimeout> | undefined
+function readPinFrame(): void {
+  clearTimeout(pinFrameTimer)
+  pinFrameTimer = undefined
+  const address = selection.value.length === 1 ? selection.value[0] : undefined
+  pinFrame.value = address ? (canvasPane.value?.pinFrame(address) ?? null) : null
+}
+watch([selection, sceneDoc, () => canvasPane.value?.graphRevision], readPinFrame, {
+  flush: 'post',
+  immediate: true,
+})
 watch(
-  [
-    selection,
-    sceneDoc,
-    () => canvasPane.value?.graphRevision,
-    () => canvasPane.value?.previewRevision,
-  ],
+  () => canvasPane.value?.previewRevision,
   () => {
-    const address = selection.value.length === 1 ? selection.value[0] : undefined
-    pinFrame.value = address ? (canvasPane.value?.pinFrame(address) ?? null) : null
+    pinFrameTimer ??= setTimeout(readPinFrame, PIN_FRAME_PREVIEW_MS)
   },
-  { flush: 'post', immediate: true },
 )
+onUnmounted(() => clearTimeout(pinFrameTimer))
 
 /**
  * The export the panel asked for, rendered and handed to the browser.

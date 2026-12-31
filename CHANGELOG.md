@@ -11,6 +11,13 @@ describe migrations when an existing document or integration is affected.
 - Editing one page no longer redraws the pictures of all the others.
 - Page pictures on the overview now follow a changed token. A page without
   component instances kept its old colors until you reloaded.
+- Dragging a large frame, such as a full screen design, is smoother. Each step of
+  the drag used to lay out everything inside the frame and redraw the whole
+  Design panel. The panel's numbers now follow a drag ten times a second.
+- Esc cancels a move, resize or rotation under way and puts the layer back. It
+  used to clear the selection and save the change on release.
+- Space and drag pans the canvas right after a toolbar or panel button was
+  clicked. The key used to go to that button.
 
 ## 0.1.15 — 2026-12-31
 
