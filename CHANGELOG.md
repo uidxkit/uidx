@@ -6,6 +6,8 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+## 0.1.16 — 2026-12-31
+
 - The overview page finishes loading about twice as fast in a project with many
   pages. It used to draw most page pictures more than once while pages arrived.
 - Editing one page no longer redraws the pictures of all the others.
