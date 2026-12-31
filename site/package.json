@@ -12,12 +12,12 @@
   "devDependencies": {
     "@fontsource-variable/geist": "^6.0.1",
     "@fontsource/commit-mono": "^6.0.0",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@uidx/format": "workspace:*",
     "@uidx/server": "workspace:*",
     "@uidx/viewer": "workspace:*",
     "@uidxkit/uidx": "workspace:*",
-    "esbuild": "0.28.1",
+    "esbuild": "0.28.2",
     "marked": "^18.4.4",
     "shiki": "^4.8.2",
     "typescript": "^5.7.2"
