@@ -236,6 +236,34 @@ describe('viewport panning', () => {
     expect(h.editor.state).toMatchObject({ panX: 15, panY: 5 })
   })
 
+  it('pans with space after a button was clicked, but leaves the button its key otherwise', () => {
+    const press = { code: 'Space', target: { tagName: 'BUTTON' } }
+    const pannedBy = (before: (h: ReturnType<typeof harness>) => void): number => {
+      const h = harness()
+      before(h)
+      h.keys.fire('keydown', press)
+      h.canvas.fire('pointerdown', { button: 0, clientX: 0, clientY: 0, pointerId: 1 })
+      h.canvas.fire('pointermove', { clientX: 15, clientY: 5, pointerId: 1 })
+      return h.editor.state.panX
+    }
+    const over = (h: ReturnType<typeof harness>) =>
+      h.canvas.fire('pointermove', { clientX: 0, clientY: 0, pointerId: 1 })
+    expect(pannedBy(over)).toBe(15)
+    expect(pannedBy(() => {})).toBe(0)
+    expect(
+      pannedBy((h) => {
+        over(h)
+        h.canvas.fire('pointerleave', {})
+      }),
+    ).toBe(0)
+    expect(
+      pannedBy((h) => {
+        over(h)
+        h.keys.fire('keydown', { code: 'Tab' })
+      }),
+    ).toBe(0)
+  })
+
   it('stops panning when space is released', () => {
     const h = harness()
     h.keys.fire('keydown', { code: 'Space' })

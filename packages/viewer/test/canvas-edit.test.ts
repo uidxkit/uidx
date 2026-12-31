@@ -413,6 +413,44 @@ describe('drag to move', () => {
     }
   })
 
+  it('puts a move or resize back on Escape, and the release writes nothing', () => {
+    for (const [x, y] of [
+      [150, 150],
+      [300, 200],
+    ]) {
+      const h = harness()
+      h.select('box')
+      h.canvas.fire('pointerdown', { button: 0, clientX: x, clientY: y, pointerId: 1 })
+      h.canvas.fire('pointermove', { clientX: x! + 40, clientY: y! + 20, pointerId: 1 })
+      expect(h.previews.length).toBeGreaterThan(0)
+      h.keys.fire('keydown', { code: 'Escape' })
+      h.canvas.fire('pointermove', { clientX: x! + 60, clientY: y! + 30, pointerId: 1 })
+      h.canvas.fire('pointerup', { clientX: x! + 60, clientY: y! + 30, pointerId: 1 })
+      expect(h.nodes.box).toMatchObject({ x: 100, y: 100, width: 200, height: 100 })
+      expect(h.commits).toHaveLength(0)
+      expect(h.moveCommits).toHaveLength(0)
+      expect(h.resizeCommits).toHaveLength(0)
+      expect([...h.editor.state.selectedIds]).toEqual(['box'])
+      h.controller.destroy()
+    }
+  })
+
+  it('previews a move without laying out what is inside the layer', () => {
+    const h = harness()
+    const writes: object[] = []
+    h.editor.graph!.updateNode = (id, changes) => {
+      writes.push(changes)
+      Object.assign(h.nodes[id]!, changes)
+    }
+    h.select('box')
+    h.canvas.fire('pointerdown', { button: 0, clientX: 150, clientY: 150, pointerId: 1 })
+    h.canvas.fire('pointermove', { clientX: 190, clientY: 170, pointerId: 1 })
+    expect(writes).toEqual([{ x: 140, y: 120 }])
+    expect(h.previews).toHaveLength(0)
+    h.canvas.fire('pointerup', { clientX: 190, clientY: 170, pointerId: 1 })
+    expect(h.moveCommits).toHaveLength(1)
+  })
+
   it('never writes a position for a node its parent places', () => {
     const h = harness()
     h.select('flowed')

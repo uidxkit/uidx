@@ -252,6 +252,8 @@ export interface ViewportEditor {
   graph?: {
     getNode(id: string): EditableNode | undefined
     updateNodePreview(id: string, changes: object): void
+    /** The graph's own write, which lays nothing out. */
+    updateNode?(id: string, changes: object): void
     runPreviewUpdates(fn: () => void): void
   }
   updateNode?(id: string, changes: object): void
@@ -495,6 +497,11 @@ export function createCanvasController(
   let lastX = 0
   let lastY = 0
   let spaceHeld = false
+  /**
+   * Whether the pointer is what the author is working with, and is over the
+   * canvas. A Tab says they have gone to the keyboard, until the pointer moves.
+   */
+  let pointerOver = false
   /** Where a left press started, so a drag is not mistaken for a click. */
   let pressAt: { x: number; y: number } | null = null
 
@@ -653,6 +660,7 @@ export function createCanvasController(
   }
 
   const onPointerMove = (event: PointerEvent): void => {
+    pointerOver = true
     if (panning) {
       navigated('pan')
       editor.state.panX += event.clientX - lastX
@@ -1150,6 +1158,49 @@ export function createCanvasController(
     notify()
   }
 
+  /**
+   * The same, for a layer that only changes place.
+   *
+   * A move starts only on a layer its parent does not lay out, so where the
+   * layer goes changes no layout, neither the parent's nor its own. Laying out
+   * everything inside it on each pointer move anyway was a large part of every
+   * frame while dragging a full screen design.
+   */
+  const previewMove = (id: string, at: Point): void => {
+    const graph = editor.graph
+    if (!graph?.updateNode) return preview(id, { x: at.x, y: at.y })
+    graph.runPreviewUpdates(() => graph.updateNode?.(id, { x: at.x, y: at.y }))
+    notify()
+  }
+
+  /** Puts everything a press began back as it was, and forgets the press. */
+  const cancelGesture = (): void => {
+    if (gesture?.kind === 'move') previewMove(gesture.id, gesture.rect)
+    else if (gesture?.kind === 'resize') {
+      if (options.onResize)
+        options.onResize(
+          gesture.id,
+          gesture.rect,
+          'cancel',
+          gesture.handle === 'e' || gesture.handle === 'w',
+        )
+      else preview(gesture.id, gesture.rect)
+    } else if (gesture?.kind === 'rotate') {
+      if (options.onRotate) options.onRotate(gesture.id, gesture.rotation, 'cancel', gesture.origin)
+      else preview(gesture.id, { rotation: gesture.rotation })
+    }
+    gesture = null
+    lastAdvance = null
+    slot = null
+    armed = null
+    pressAt = null
+    showDropTarget(null)
+    editor.setLayoutInsertIndicator?.(null)
+    editor.setMarquee?.(null)
+    editor.setPenState?.(null)
+    notify()
+  }
+
   const startGesture = (point: Point): void => {
     if (options.writable?.() === false) return
     if (!armed || !editor.graph) return
@@ -1226,7 +1277,7 @@ export function createCanvasController(
       // The node follows the pointer either way — a drop is not a leap of
       // faith, and the highlight says which frame will take it.
       showDropTarget(options.dropTargetFor?.(gesture.id, point) ?? null)
-      preview(gesture.id, { x: next.x, y: next.y })
+      previewMove(gesture.id, next)
     } else if (gesture.kind === 'resize') {
       const next = resizedRect(
         gesture.rect,
@@ -1610,16 +1661,19 @@ export function createCanvasController(
   const onKeyDown = (event: KeyboardEvent): void => {
     if (options.active?.() === false) return
     if (event.defaultPrevented) return
+    if (event.code === 'Tab') pointerOver = false
     // A dropdown keeps the focus once a choice is made. Escape and the delete
     // keys mean nothing to it, so they still reach the canvas.
     const reachesCanvas =
       event.code === 'Escape' || event.code === 'Delete' || event.code === 'Backspace'
     if (reachesCanvas ? isTextTarget(event) : isTypingTarget(event)) return
-    if (
-      (event.target as HTMLElement | null)?.tagName === 'BUTTON' &&
-      (event.code === 'Enter' || event.code === 'Space')
-    )
-      return
+    const button = event.target as HTMLElement | null
+    if (button?.tagName === 'BUTTON' && (event.code === 'Enter' || event.code === 'Space')) {
+      // A button keeps the focus after a click. Once the pointer is back over
+      // the page, Space is the hand again and must not press that button a
+      // second time; preventing the key below sees to that.
+      if (event.code === 'Enter' || !pointerOver) return
+    }
     if (event.code === 'Space') {
       spaceHeld = true
       event.preventDefault?.()
@@ -1629,12 +1683,12 @@ export function createCanvasController(
       finishPencil(false)
       return
     }
-    if (event.code === 'Escape' && gesture?.kind === 'draw') {
-      gesture = null
-      pressAt = null
-      editor.setMarquee?.(null)
-      editor.setPenState?.(null)
-      notify()
+    // Escape takes back whatever the pointer has under way. The rest of the
+    // press then does nothing, and the layer stays selected.
+    if (event.code === 'Escape' && gesture) {
+      // Not claimed while drawing: the shell puts the tool away as well.
+      if (gesture.kind !== 'draw') event.preventDefault?.()
+      cancelGesture()
       return
     }
     if (
@@ -1734,39 +1788,16 @@ export function createCanvasController(
         if (pencil) finishPencil(false)
         if (pen) finishPen(false, false)
         if (vertexEdit) leaveVertexEdit()
-        if (gesture?.kind === 'move') preview(gesture.id, { x: gesture.rect.x, y: gesture.rect.y })
-        else if (gesture?.kind === 'resize') {
-          if (options.onResize)
-            options.onResize(
-              gesture.id,
-              gesture.rect,
-              'cancel',
-              gesture.handle === 'e' || gesture.handle === 'w',
-            )
-          else preview(gesture.id, gesture.rect)
-        } else if (gesture?.kind === 'rotate') {
-          if (options.onRotate)
-            options.onRotate(gesture.id, gesture.rotation, 'cancel', gesture.origin)
-          else preview(gesture.id, { rotation: gesture.rotation })
-        }
-        gesture = null
-        lastAdvance = null
-        slot = null
-        armed = null
-        pressAt = null
         panning = false
         canvas.releasePointerCapture?.(event.pointerId)
-        showDropTarget(null)
-        editor.setLayoutInsertIndicator?.(null)
-        editor.setMarquee?.(null)
-        editor.setPenState?.(null)
-        notify()
+        cancelGesture()
       }) as EventListener,
     ],
     ['dblclick', onDoubleClick as EventListener],
     [
       'pointerleave',
       (() => {
+        pointerOver = false
         // Nothing is under a pointer that has gone to a panel, so the outline
         // of the last layer it crossed must not stay behind.
         if (gesture || pen || pencil || vertexEdit) return
