@@ -31,7 +31,8 @@ export async function savedPictures(): Promise<Map<string, string> | null> {
 export async function loadPicture(file: string, key: string): Promise<Uint8Array | null> {
   try {
     const response = await fetch(pictureUrl(file, key))
-    return response.ok ? new Uint8Array(await response.arrayBuffer()) : null
+    const body = await response.arrayBuffer()
+    return response.ok ? new Uint8Array(body) : null
   } catch {
     return null
   }
@@ -45,6 +46,8 @@ export async function savePicture(file: string, key: string, bytes: Uint8Array):
       headers: { 'content-type': 'image/png' },
       body: bytes as BodyInit,
     })
+    // A refusal has a body, and the request stays open until it is read.
+    if (!response.ok) await response.body?.cancel()
     return response.ok
   } catch {
     return false

@@ -45,9 +45,9 @@ describe('page pictures', () => {
   })
 
   it('keeps one picture per page and ignores the folder in Git', async () => {
-    expect((await put('welcome.uidx', A)).status).toBe(201)
-    expect((await put('other.uidx', A)).status).toBe(201)
-    expect((await put('welcome.uidx', B)).status).toBe(201)
+    expect((await put('welcome.uidx', A)).status).toBe(204)
+    expect((await put('other.uidx', A)).status).toBe(204)
+    expect((await put('welcome.uidx', B)).status).toBe(204)
 
     expect(await index()).toEqual({ 'welcome.uidx': B, 'other.uidx': A })
     expect((await fetch(at('welcome.uidx', A))).status).toBe(404)

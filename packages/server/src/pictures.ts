@@ -188,7 +188,12 @@ export function picturesRoutePlugin(holder: { current: Workspace | null }): View
         const bytes = Buffer.concat(chunks)
         if (!bytes.subarray(0, PNG.length).equals(PNG))
           return answer(400, { error: 'A page picture must be a PNG.' })
-        void store.write(page, key, bytes).then(() => answer(201, {}), failed)
+        void store.write(page, key, bytes).then(() => {
+          // No body: the viewer has no use for one, and a browser keeps a request
+          // open until its body is read.
+          response.writeHead(204)
+          response.end()
+        }, failed)
       })
     })
   }
