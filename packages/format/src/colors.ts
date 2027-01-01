@@ -1,0 +1,103 @@
+import { isAlias } from './alias.js'
+import { CODES, diagnostic } from './diagnostics.js'
+import { serializeJson5 } from './values.js'
+import type { Diagnostic, JsonValue, UidxAttr, UidxDocument, UidxNode } from './types.js'
+
+/** Attributes whose entries carry a `color`. */
+const PAINT_PROPS = ['fills', 'strokes', 'effects'] as const
+
+const FORM = '{ r, g, b, a }, each from 0 to 1'
+
+const isRecord = (value: JsonValue | undefined): value is Record<string, JsonValue> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** A color the canvas can draw, or a token that stands for one. `a` may be left out. */
+function readable(color: JsonValue): boolean {
+  if (isAlias(color)) return true
+  if (!isRecord(color)) return false
+  const { r, g, b, a = 1 } = color
+  return [r, g, b, a].every((c) => typeof c === 'number' && Number.isFinite(c))
+}
+
+/** `#f00`, `#f00f`, `#ff0000` or `#ff0000ff` as the format writes a color, else null. */
+function fromHex(text: string): string | null {
+  const digits = /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.exec(text.trim())?.[1]
+  if (!digits) return null
+  const pairs = digits.length < 6 ? [...digits].map((d) => d + d) : digits.match(/../g)!
+  const [r, g, b, a = 1] = pairs.map((p) => parseInt(p, 16) / 255)
+  return serializeJson5({ r: r!, g: g!, b: b!, a }, true)
+}
+
+/** Every color in one paint attribute's value that cannot be read. */
+function unreadableIn(value: JsonValue): JsonValue[] {
+  if (isAlias(value)) return []
+  if (typeof value === 'string') return [value]
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry) => {
+    if (typeof entry === 'string') return isAlias(entry) ? [] : [entry]
+    if (!isRecord(entry) || entry.color === undefined || readable(entry.color)) return []
+    return [entry.color]
+  })
+}
+
+/**
+ * Colors that will not draw as the author meant, as warnings.
+ *
+ * The canvas has to draw something, and for a color it cannot read that is
+ * black, which looks like a choice somebody made. A warning rather than an
+ * error, because the page is otherwise fine and still opens; and hex is
+ * translated in the message rather than accepted, so that the format keeps one
+ * way to write a color.
+ */
+export function unreadableColors(doc: UidxDocument): Diagnostic[] {
+  const out: Diagnostic[] = []
+
+  const report = (node: UidxNode, attr: UidxAttr, prop: string, colors: JsonValue[]): void => {
+    let from = 0
+    for (const color of colors) {
+      const shown = typeof color === 'string' ? `'${color}'` : serializeJson5(color)
+      // Pointed at the color itself where its spelling can be found, because a
+      // stack of paints is usually written over several lines.
+      const at = typeof color === 'string' ? attr.raw.slice(from).search(quoted(color)) : -1
+      const start = attr.valueLoc.start + (at === -1 ? 0 : from + at)
+      const end = at === -1 ? attr.valueLoc.end : start + String(color).length + 2
+      if (at !== -1) from += at + String(color).length + 2
+      const right = typeof color === 'string' ? fromHex(color) : null
+      out.push(
+        diagnostic(
+          doc.source,
+          CODES.BAD_COLOR,
+          `${node.address || '<page>'}: ${prop} has the color ${shown}, which uidx can't read, ` +
+            `so it draws black; write ${right ?? `a color as ${FORM}`}`,
+          { start, end },
+          'warning',
+        ),
+      )
+    }
+  }
+
+  const walk = (node: UidxNode): void => {
+    for (const prop of PAINT_PROPS) {
+      const attr = node.attrs[prop]
+      if (attr) report(node, attr, prop, unreadableIn(attr.value))
+    }
+    // An instance's overrides are the same attributes, one level down.
+    const overrides = node.attrs.overrides
+    if (overrides && isRecord(overrides.value)) {
+      for (const [layer, props] of Object.entries(overrides.value)) {
+        if (!isRecord(props)) continue
+        for (const prop of PAINT_PROPS) {
+          const value = props[prop]
+          if (value !== undefined)
+            report(node, overrides, `${prop} of "${layer}"`, unreadableIn(value))
+        }
+      }
+    }
+    node.children.forEach(walk)
+  }
+  walk(doc.tree)
+  return out
+}
+
+const quoted = (text: string): RegExp =>
+  new RegExp(`(['"\`])${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\1`)

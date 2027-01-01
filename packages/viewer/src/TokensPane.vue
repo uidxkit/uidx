@@ -40,6 +40,8 @@ const props = defineProps<{
   selection: readonly string[]
   /** Whether "+ New collection" is offered — true on the declaring page only. */
   canCreateCollections: boolean
+  /** The pages that hold the project's tokens, offered when the open page has none. */
+  tokenPages?: readonly { file: string; label: string }[]
   /** Compatible, resolved alias targets, previewed in the edited column’s mode. */
   aliasOptionsFor: (type: VariableType, selfAddress: string, mode: string) => VariableCandidate[]
 }>()
@@ -56,6 +58,7 @@ const emit = defineEmits<{
   'add-token': [collection: string]
   'add-collection': []
   'remove-collection': [collection: string]
+  'open-tokens': [file: string]
 }>()
 
 /**
@@ -119,6 +122,10 @@ function focusCollectionTools(): void {
 }
 
 defineExpose({ revealCollection, focusCollectionTools })
+/** This page declares nothing, but the project has tokens to go to. */
+const elsewhere = computed(() =>
+  props.groups.length === 0 && !props.canCreateCollections ? (props.tokenPages ?? []) : [],
+)
 const allRows = computed(() => props.groups.flatMap((group) => group.rows))
 const typeOptions = computed(() =>
   Object.entries(TOKEN_TYPES)
@@ -742,16 +749,38 @@ function chainText(cell: TokenCell): string {
         </section>
         <div v-if="groups.length === 0 || (visibleCount === 0 && hasFilters)" class="empty">
           <span class="empty-mark">◇</span>
-          <h3>{{ groups.length ? 'No matching tokens' : 'Your foundations start here' }}</h3>
+          <h3>
+            {{
+              groups.length
+                ? 'No matching tokens'
+                : elsewhere.length
+                  ? 'No tokens on this page yet'
+                  : 'Your foundations start here'
+            }}
+          </h3>
           <p>
             {{
               groups.length
                 ? 'Try another name, type, collection, or tier.'
-                : canCreateCollections
-                  ? 'Create a collection to bring your design decisions together.'
-                  : 'No tokens are used on this page yet.'
+                : elsewhere.length
+                  ? 'This project keeps its tokens on another page.'
+                  : canCreateCollections
+                    ? 'Create a collection to bring your design decisions together.'
+                    : 'No tokens are used on this page yet.'
             }}
           </p>
+          <div v-if="elsewhere.length" class="token-pages">
+            <button
+              v-for="page in elsewhere"
+              :key="page.file"
+              type="button"
+              class="add"
+              :data-tokens-page="page.file"
+              @click="emit('open-tokens', page.file)"
+            >
+              {{ elsewhere.length === 1 ? 'Open project tokens' : `Open ${page.label}` }}
+            </button>
+          </div>
           <button v-if="hasFilters" type="button" class="add" @click="resetFilters">
             Clear filters
           </button>
@@ -1509,6 +1538,12 @@ td.value {
 }
 .empty p {
   margin: 10px 0 18px;
+}
+.token-pages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
 .empty-collection {
   padding: 0 15px 12px;

@@ -1,5 +1,6 @@
 import { toNodeSpec } from './inverse.js'
 import { isWithin } from './parse.js'
+import { placeOf, travellingSpan, withLeadingWhitespace } from './patch.js'
 import type { JsonValue, UidxDocument, UidxNode, UidxPatch } from './types.js'
 
 type Entry = { node: UidxNode; parent: string | null; index: number }
@@ -53,6 +54,10 @@ export function diffToPatches(prev: UidxDocument, next: UidxDocument): UidxPatch
       parent: entry.parent,
       index: entry.index,
       node: toNodeSpec(entry.node),
+      // The text as `next` has it, comments included.
+      ...(!next.predicted && {
+        was: placeOf(next, entry.node, withLeadingWhitespace(next.source, entry.node.loc)),
+      }),
     })
   }
 
@@ -74,7 +79,15 @@ export function diffToPatches(prev: UidxDocument, next: UidxDocument): UidxPatch
       entry.parent !== null &&
       (previous.parent !== entry.parent || previous.index !== entry.index)
     ) {
-      moves.push({ op: 'move-node', address, newParent: entry.parent, index: entry.index })
+      moves.push({
+        op: 'move-node',
+        address,
+        newParent: entry.parent,
+        index: entry.index,
+        ...(!next.predicted && {
+          was: placeOf(next, entry.node, travellingSpan(next, entry.node)),
+        }),
+      })
     }
   }
   // Moves in target order, so each lands at an index the earlier ones have

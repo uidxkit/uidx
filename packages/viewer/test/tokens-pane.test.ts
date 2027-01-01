@@ -439,3 +439,41 @@ describe('compact value controls', () => {
     expect(pane.emitted('edit')).toBeUndefined()
   })
 })
+
+describe('a page without tokens', () => {
+  const empty = (props: {
+    canCreateCollections: boolean
+    tokenPages?: { file: string; label: string }[]
+  }) =>
+    mount(TokensPane, { props: { groups: [], selection: [], aliasOptionsFor: () => [], ...props } })
+  const CORE = { file: 'core.uidx', label: 'core' }
+
+  it('says where the project keeps its tokens, and takes you there', async () => {
+    const pane = empty({ canCreateCollections: false, tokenPages: [CORE] })
+    expect(pane.get('.empty h3').text()).toBe('No tokens on this page yet')
+    const button = pane.get('.empty button')
+    expect(button.text()).toBe('Open project tokens')
+    await button.trigger('click')
+    expect(pane.emitted('open-tokens')).toEqual([['core.uidx']])
+  })
+
+  it('offers every tokens page by name when there are several', async () => {
+    const pane = empty({
+      canCreateCollections: false,
+      tokenPages: [CORE, { file: 'brand.uidx', label: 'brand' }],
+    })
+    const buttons = pane.findAll('.empty button')
+    expect(buttons.map((b) => b.text())).toEqual(['Open core', 'Open brand'])
+    await buttons[1]!.trigger('click')
+    expect(pane.emitted('open-tokens')).toEqual([['brand.uidx']])
+  })
+
+  it('reads as before without project tokens, and on a tokens page that is still empty', () => {
+    const none = empty({ canCreateCollections: false, tokenPages: [] })
+    expect(none.get('.empty').text()).toContain('Your foundations start here')
+    expect(none.get('.empty').text()).toContain('No tokens are used on this page yet.')
+    const tokens = empty({ canCreateCollections: true, tokenPages: [CORE] })
+    expect(tokens.get('.empty').text()).toContain('Create a collection')
+    expect(tokens.find('.empty button').exists()).toBe(false)
+  })
+})

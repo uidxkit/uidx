@@ -148,15 +148,22 @@ async function remote(command: Command, argv: string[], io: Io): Promise<number>
       return 0
     }
     if (command === 'audit') {
-      const reports = JSON.parse(text) as { file: string; faults: string[]; renders?: boolean }[]
+      const reports = JSON.parse(text) as {
+        file: string
+        faults: string[]
+        warnings?: string[]
+        renders?: boolean
+      }[]
       if (values.format === 'json') io.out(`${text}\n`)
       else
         for (const report of reports) {
+          const warnings = report.warnings ?? []
           io.out(
             report.faults.length
               ? `${report.file}: ${report.faults.length} fault(s)\n${report.faults.map((fault) => `  - ${fault}\n`).join('')}`
-              : `${report.file}: clean${report.renders ? ', renders' : ''}\n`,
+              : `${report.file}: ${warnings.length ? 'no faults' : 'clean'}${report.renders ? ', renders' : ''}\n`,
           )
+          io.out(warnings.map((warning) => `  - warning: ${warning}\n`).join(''))
         }
       return reports.some((report) => report.faults.length) ? 1 : 0
     }

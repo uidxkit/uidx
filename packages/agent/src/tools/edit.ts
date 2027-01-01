@@ -10,7 +10,7 @@ import { overflowNotice } from '../edit/overflow.js'
 import { overlapNotice } from '../edit/overlaps.js'
 import { fixedWithoutSizeNotice } from '../edit/sizing.js'
 import { editOpsSchema, narrowOps, type EditOp, type NodeInput } from '../edit/ops.js'
-import { METADATA_ATTRS, TOKEN_ELEMENTS } from '@uidx/format'
+import { METADATA_ATTRS, TOKEN_ELEMENTS, unreadableColors, type UidxDocument } from '@uidx/format'
 import { KNOWN_PROPS, PIN_PROPS, STRUCTURAL_PROPS } from '@uidx/schema'
 
 import type { DocumentIndex } from '../index/types.js'
@@ -339,6 +339,13 @@ export function createFileBudget(
   }
 }
 
+/** One color is enough to teach the right form; the rest are counted. */
+function unreadableColorNotice(doc: UidxDocument): string {
+  const [first, ...rest] = unreadableColors(doc)
+  if (!first) return ''
+  return ` — but ${first.message}${rest.length ? ` (+${rest.length} more like it)` : ''}.`
+}
+
 export function editTools(deps: EditDeps): {
   edit: Tool
   create_file: Tool
@@ -388,7 +395,7 @@ export function editTools(deps: EditDeps): {
       const audit = written
         ? `${drawsNothingNotice(written)}${overlapNotice(written)}${overflowNotice(written)}` +
           `${fixedWithoutSizeNotice(written)}${badAliasNotice([...deps.workspace.docs().values()], written)}` +
-          (await missingGlyphsNotice(written))
+          `${await missingGlyphsNotice(written)}${unreadableColorNotice(written)}`
         : ''
       return `applied ${result.changed} change(s) to ${file}${audit}`
     },

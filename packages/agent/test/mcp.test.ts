@@ -156,6 +156,26 @@ describe('uidx over MCP', () => {
     expect((await audit('gone.uidx'))[0]!.faults).toEqual(['no such page: gone.uidx'])
   })
 
+  it('warns about a color uidx cannot read, and does not call it a fault', async () => {
+    const { root, client } = await harness()
+    await writeFile(
+      join(root, 'hex.uidx'),
+      `---\nid: hex\n---\n\n## Visual Contract\n\n<Page>\n  <Frame name="f" width={1} height={1} fills={[{ type: 'SOLID', color: '#ff0000' }]} />\n</Page>\n`,
+    )
+    const [report] = JSON.parse(
+      textOf(
+        await client.callTool({
+          name: 'uidx_audit',
+          arguments: { root, render: false, page: 'hex.uidx' },
+        }),
+      ),
+    )
+    expect(report.faults).toEqual([])
+    expect(report.warnings).toEqual([
+      expect.stringMatching(/^f: fills.*\{ r: 1, g: 0, b: 0, a: 1 \} \(line 8\)$/),
+    ])
+  })
+
   it('audits a page as structured data', async () => {
     const { root, client } = await harness()
     const audit = await client.callTool({

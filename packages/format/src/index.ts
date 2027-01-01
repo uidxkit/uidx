@@ -41,6 +41,7 @@ export {
   type VariantCoordinates,
   type VariantProblem,
 } from './variants.js'
+export { unreadableColors } from './colors.js'
 export { emitTree, emitDocument, toSpec, autoName, INDENT_UNIT } from './emit.js'
 export { assetPathProblem, assetRefs, DEFAULT_ASSET_GLOBS, type AssetRef } from './assets.js'
 export {
