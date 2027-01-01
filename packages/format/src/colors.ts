@@ -57,6 +57,7 @@ function unreadableIn(value: JsonValue): Unreadable[] {
  */
 export function unreadableColors(doc: UidxDocument): Diagnostic[] {
   const out: Diagnostic[] = []
+  let cleaned: { attr: UidxAttr; text: string } | null = null
 
   /** Reports what is found from `from` in the attribute's text on, and returns where it ended. */
   const report = (
@@ -66,7 +67,11 @@ export function unreadableColors(doc: UidxDocument): Diagnostic[] {
     colors: Unreadable[],
     from = 0,
   ): number => {
-    const text = colors.length ? withoutComments(attr.raw) : ''
+    // Cleaned once per attribute: an instance may override hundreds of layers.
+    if (colors.length && cleaned?.attr !== attr) {
+      cleaned = { attr, text: withoutComments(attr.raw) }
+    }
+    const text = cleaned?.text ?? ''
     for (const { color, keyed } of colors) {
       const shown = typeof color === 'string' ? `'${color}'` : serializeJson5(color)
       // Pointed at the color itself where its spelling can be found, because a

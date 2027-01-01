@@ -118,3 +118,22 @@ it('is not led astray by a comment or another text that holds the same color', (
   const [found] = unreadableColors(doc)
   expect(found!.loc.start).toBe(doc.source.lastIndexOf(`'#ff0000'`))
 })
+
+it('stays fast on an instance that overrides thousands of layers', () => {
+  const layers = Array.from(
+    { length: 2000 },
+    (_, i) => `l${i}: { fills: [{ type: 'SOLID', color: '#ff0000' }] }`,
+  ).join(',\n')
+  const doc = parseOrThrow(
+    page('').replace(
+      '</Page>',
+      `  <Instance name="i" component="C" overrides={{ ${layers} }} />\n</Page>`,
+    ),
+  )
+  const start = performance.now()
+  const found = unreadableColors(doc)
+  const ms = performance.now() - start
+  expect(new Set(found.map((d) => d.line)).size).toBe(2000)
+  // Cleaning the text again for every layer takes over two seconds here.
+  expect(ms).toBeLessThan(500)
+})
