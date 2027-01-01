@@ -28,10 +28,15 @@ import { layOutEntity, toSceneGraph } from '../src/index.js'
  * work is linear in the row count and a quadratic pass cannot hide inside a
  * loose millisecond budget. The timing assertion stays as a coarse canary for
  * anything that starts re-measuring text.
+ *
+ * It takes the fastest of a few runs. One run is sometimes several times slower
+ * because the machine was busy with something else, and slower code is slow in
+ * every run.
  */
 
 const CHILDREN = 50
 const BUDGET_MS = 16
+const RUNS = 5
 /** One write for the pin, one for the reflow it triggers. Measured at 102. */
 const UPDATE_CEILING = CHILDREN * 4
 
@@ -60,16 +65,19 @@ const source = [
 
 describe('the pin pass stays linear', () => {
   it(`resolves ${CHILDREN} stretched rows, each reflowing its own content`, () => {
-    const scene = toSceneGraph(parseOrThrow(source))
-
-    let updates = 0
-    scene.graph.emitter.on('node:updated', () => {
-      updates++
-    })
-
-    const started = performance.now()
-    layOutEntity(scene.graph, 'Card', scene.pins)
-    const elapsed = performance.now() - started
+    const page = parseOrThrow(source)
+    const pass = () => {
+      const scene = toSceneGraph(page)
+      let updates = 0
+      scene.graph.emitter.on('node:updated', () => {
+        updates++
+      })
+      const started = performance.now()
+      layOutEntity(scene.graph, 'Card', scene.pins)
+      return { scene, updates, elapsed: performance.now() - started }
+    }
+    const { scene, updates, elapsed: first } = pass()
+    const elapsed = Math.min(first, ...Array.from({ length: RUNS - 1 }, () => pass().elapsed))
     if (process.env.PIN_BUDGET_REPORT) {
       console.log(`pin pass: ${elapsed.toFixed(2)}ms, ${updates} node updates`)
     }

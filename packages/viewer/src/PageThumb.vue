@@ -33,6 +33,13 @@ const props = defineProps<{
    * revision.
    */
   stamp: string
+  /** The picture kept from an earlier session, shown until this one is drawn or confirmed. */
+  saved?: string | null
+  /**
+   * Whether to wait before drawing: what the picture depends on is still
+   * arriving, and there is something to show meanwhile.
+   */
+  hold?: boolean
   /** Marks the page the canvas would return to. */
   current: boolean
 }>()
@@ -65,10 +72,21 @@ let drawnAt: string | undefined = undefined
 const drawKey = computed(() => `${props.card.revision ?? 'pending'}@${props.stamp}`)
 /** Whether a render is in flight, so a second trigger does not start another. */
 let drawing = false
+/** Whether a render has finished, whatever it found. Only then is a saved picture out of date. */
+const answered = ref(false)
 /** Whether a render has been attempted, to tell "not yet" from "nothing to draw". */
 const attempted = ref(false)
 /** Whether the last attempt failed, which is not the same as having nothing to draw. */
 const failed = ref(false)
+/** The saved picture that would not load, which is then not shown again. */
+const unreadable = ref<string | null>(null)
+
+/** The picture on the tile: this session's own, or the saved one until there is an answer. */
+const shot = computed(() => {
+  if (url.value !== null) return url.value
+  if (answered.value || props.card.errors > 0 || props.card.kind === 'tokens') return null
+  return props.saved && props.saved !== unreadable.value ? props.saved : null
+})
 
 /**
  * What the tile shows when there is no picture: why there is no picture.
@@ -99,7 +117,7 @@ const placeholder = computed(() => {
  * large.
  */
 async function paint(): Promise<void> {
-  if (!visible.value || props.card.kind !== 'scene' || drawing) return
+  if (!visible.value || props.card.kind !== 'scene' || props.hold || drawing) return
   // Already showing exactly this. Redrawing would be one raster for no change —
   // a recount alone must never cost a render.
   if (url.value !== null && drawnAt === drawKey.value) return
@@ -118,16 +136,22 @@ async function paint(): Promise<void> {
     failed.value = true
   } finally {
     drawing = false
+    answered.value = true
   }
   // Something this picture depends on moved while it was being drawn, and the
   // watcher below was turned away. Nothing else would ask again.
   if (drawnAt !== drawKey.value) void paint()
 }
 
+/** A saved picture that is gone from the disk. */
+function onUnreadable(): void {
+  if (url.value === null) unreadable.value = shot.value
+}
+
 // `post`, so a card that changes in the same tick as the element appearing is
 // read after the DOM has settled rather than before.
 watch(
-  () => [visible.value, props.card.kind, drawKey.value] as const,
+  () => [visible.value, props.card.kind, props.hold, drawKey.value] as const,
   () => void paint(),
   { flush: 'post' },
 )
@@ -200,7 +224,7 @@ onUnmounted(stopObserving)
     :title="card.file"
     :data-file="card.file"
     :data-kind="card.kind"
-    :data-drawn="url ? 'true' : 'false'"
+    :data-drawn="shot ? 'true' : 'false'"
     :aria-selected="current"
     tabindex="0"
     @click="emit('open', card.file)"
@@ -208,7 +232,13 @@ onUnmounted(stopObserving)
     @keydown.space.prevent="emit('open', card.file)"
   >
     <div class="well">
-      <img v-if="url" class="shot" :src="url" :alt="`${card.label} thumbnail`" />
+      <img
+        v-if="shot"
+        class="shot"
+        :src="shot"
+        :alt="`${card.label} thumbnail`"
+        @error="onUnreadable"
+      />
       <span v-else class="empty">{{ placeholder ?? '' }}</span>
     </div>
 

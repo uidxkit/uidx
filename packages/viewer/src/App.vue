@@ -70,6 +70,7 @@ import { addCollectionPatch, addTokenPatch, editCellPatch } from './token-edits'
 import HomePane from './HomePane.vue'
 import { homeModel, type PageCard } from './home-model'
 import { createThumbnailer } from './thumbnails'
+import { pictureUrl, savedPictures } from './saved-pictures'
 import { createUidxSocket, type ConnectionState } from './socket'
 import { selectionReport } from './selection-report'
 import ChatPanel from './ChatPanel.vue'
@@ -252,6 +253,19 @@ const home = computed(() =>
   }),
 )
 
+/** Page -> the key of the picture kept on disk for it. Null until the server answers. */
+const pictureKeys = shallowRef<ReadonlyMap<string, string> | null>(
+  import.meta.env.PROD ? null : new Map(),
+)
+const pictureUrls = computed(
+  () =>
+    pictureKeys.value &&
+    new Map([...pictureKeys.value].map(([file, key]) => [file, pictureUrl(file, key)])),
+)
+/** Asked for at once, ahead of the pages, so the overview has pictures while they load. */
+if (import.meta.env.PROD)
+  void savedPictures().then((found) => (pictureKeys.value = found ?? new Map()))
+
 /**
  * The thumbnail renderer, which the dashboard drives and nothing else touches.
  *
@@ -260,7 +274,19 @@ const home = computed(() =>
  * for one. Tiles are cached on page and revision, so a save re-renders exactly
  * the page that was saved.
  */
-const thumbnailer = createThumbnailer()
+const thumbnailer = createThumbnailer({
+  // The build's own file name holds a hash of its code. A development server's
+  // does not, and would keep showing what older code drew.
+  saved: import.meta.env.PROD
+    ? {
+        build: new URL(import.meta.url).pathname,
+        keyOf: (file) => pictureKeys.value?.get(file),
+        stored: (file, key) => {
+          pictureKeys.value = new Map(pictureKeys.value).set(file, key)
+        },
+      }
+    : undefined,
+})
 onUnmounted(() => thumbnailer.dispose())
 
 /**
@@ -306,6 +332,13 @@ watch(tokenIndex, () => (tokenGeneration.value += 1))
  */
 const assetGeneration = ref(0)
 
+/** Whether artwork can change this page's picture: its own, or a component's it may use. */
+const componentArtwork = computed(() =>
+  home.value.cards.some((card) => card.components > 0 && card.assets > 0),
+)
+const paintsArtwork = (card: PageCard): boolean =>
+  card.assets > 0 || (card.instances > 0 && componentArtwork.value)
+
 /**
  * What each page's picture depends on beyond the page itself, as a stamp.
  *
@@ -322,7 +355,7 @@ const stamps = computed(() => {
   const out = new Map<string, string>()
   for (const card of home.value.cards) {
     const defs = card.instances > 0 ? definitions.value : 0
-    const art = card.assets > 0 ? assetGeneration.value : 0
+    const art = paintsArtwork(card) ? assetGeneration.value : 0
     out.set(card.file, `${defs}:${art}:${fontGeneration.value}:${tokenGeneration.value}`)
   }
   return out
@@ -342,9 +375,10 @@ function renderThumb(card: PageCard): Promise<string | null> {
     // stamped and a component edit does not cost it a redraw.
     definitions: card.instances > 0 ? definitions.value : null,
     // Likewise: a page painting with no artwork cannot be changed by artwork.
-    assets: card.assets > 0 ? assetGeneration.value : null,
+    assets: paintsArtwork(card) ? assetGeneration.value : null,
     fonts: fontGeneration.value,
     tokenGeneration: tokenGeneration.value,
+    tokenDocs: tokenDocs.value,
     ...TILE,
   })
 }
@@ -1494,6 +1528,17 @@ function onKeyDown(event: KeyboardEvent): void {
     return
   }
   if (!sceneDoc.value) return
+  // There is no "select all layers" yet, and the browser's own answer paints
+  // every label in the panels as selected text.
+  if (
+    (event.metaKey || event.ctrlKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    event.code === 'KeyA'
+  ) {
+    if (view.value.kind === 'page' && !isTextTarget(event)) event.preventDefault()
+    return
+  }
   // Figma's own binding. Checked before `toolFor`, which refuses anything with
   // a modifier on it. It guards itself: `componentSource` is null when the
   // selection cannot become a component, and opening the dialog on null is a
@@ -1734,6 +1779,8 @@ onUnmounted(() => socket.close())
           :model="home"
           :render="renderThumb"
           :stamps="stamps"
+          :saved="pictureUrls"
+          :syncing="syncing"
           :current="entry"
           :title="documentId"
           :connected="connection === 'open' && documentId !== null"

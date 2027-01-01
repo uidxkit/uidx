@@ -42,6 +42,24 @@ describe('assign popup', () => {
     expect(wrapper.findAll('[data-variable]')).toHaveLength(3)
   })
 
+  it('takes the first match on Enter, and nothing before a search', async () => {
+    const wrapper = popup()
+    const search = wrapper.get('input')
+    await search.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted()).not.toHaveProperty('property')
+    expect(wrapper.emitted()).not.toHaveProperty('variable')
+
+    await search.setValue('md')
+    await search.trigger('keydown', { key: 'Enter', isComposing: true })
+    expect(wrapper.emitted()).not.toHaveProperty('variable')
+    await search.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('variable')).toEqual([['radius#md']])
+
+    await search.setValue('no such token')
+    await search.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('variable')).toHaveLength(1)
+  })
+
   it('previews a property default and a variable value', () => {
     const wrapper = popup()
     expect(wrapper.text()).toContain('Accept terms')

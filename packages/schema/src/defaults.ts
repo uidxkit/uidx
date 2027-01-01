@@ -1,8 +1,8 @@
-import { parseOrThrow, type JsonValue, type SceneElement } from '@uidx/format'
+import { parseOrThrow, type JsonValue, type SceneElement, type UidxNode } from '@uidx/format'
 
 import { isIdentityProp, mappingFor } from './prop-table.js'
 import { PROP_UI } from './prop-ui.js'
-import { toSceneGraph } from './to-scene.js'
+import { shapesItself, toSceneGraph } from './to-scene.js'
 
 /**
  * What the engine falls back to for a property nobody set (story C7).
@@ -128,6 +128,27 @@ export function defaultFor(element: SceneElement, prop: string): JsonValue | und
   if (!ui) return undefined
   if (ui.appliesTo && !ui.appliesTo.includes(element)) return undefined
   return ensure().get(element)?.get(prop) ?? ENGINE_SILENT[prop]
+}
+
+/** What a bare `<Component>` gets for hugging its content, and loses once it states a size. */
+const BARE_COMPONENT_ONLY: ReadonlySet<string> = new Set([
+  'layoutMode',
+  'primaryAxisSizingMode',
+  'counterAxisSizingMode',
+  'clipsContent',
+])
+
+/**
+ * `defaultFor`, asked of a node rather than an element.
+ *
+ * The probe's component is bare, so it hugs. A component that states a width, a
+ * height or a layout is a frame like any other and falls back to a frame's
+ * answers. Showing the bare ones made the panel say "Hug" for a fixed box, and
+ * picking Hug then did nothing because it was already shown as chosen.
+ */
+export function defaultForNode(node: UidxNode, prop: string): JsonValue | undefined {
+  const framed = node.element === 'Component' && BARE_COMPONENT_ONLY.has(prop) && shapesItself(node)
+  return defaultFor(framed ? 'Frame' : (node.element as SceneElement), prop)
 }
 
 /** The props `ENGINE_SILENT` covers, for the drift test that keeps it honest. */

@@ -1,4 +1,4 @@
-import { defaultFor, isIdentityProp, mappingFor, NODE_TYPE } from '@uidx/schema'
+import { defaultForNode, isIdentityProp, mappingFor, NODE_TYPE } from '@uidx/schema'
 import type { JsonValue, SceneElement, UidxNode } from '@uidx/format'
 import type { Rect } from './gesture-model'
 
@@ -94,14 +94,14 @@ export function sizingFlipFor(
  * gesture in flight is not.
  *
  * An unauthored prop still has an answer — the engine's, measured by
- * `defaultFor` (C7) rather than declared here. It matters most for `<Text>`:
+ * `defaultForNode` (C7) rather than declared here. It matters most for `<Text>`:
  * a text that never mentions `textAutoResize` still measures itself, so a
  * typed width has to pin it exactly as an authored one would.
  */
 export function authoredSizing(node: UidxNode): SizingNode {
   const element = node.element as SceneElement
   const stated = (prop: string): JsonValue | undefined =>
-    node.attrs[prop]?.value ?? defaultFor(element, prop)
+    node.attrs[prop]?.value ?? defaultForNode(node, prop)
 
   // The file spells the axis modes AUTO/FIXED and the scene HUG/FIXED/FILL.
   // That mapping has one home — the prop table's own `toScene`, read back

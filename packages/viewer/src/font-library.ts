@@ -80,6 +80,21 @@ export async function refreshFontLibrary(): Promise<void> {
   }
 }
 
+let listed: { generation: number; ids: Promise<string[]> } | undefined
+
+/**
+ * Names the project's fonts without loading any, so that a picture drawn with
+ * them can be recognised before the renderer starts.
+ */
+export function projectFontIds(): Promise<string[]> {
+  if (listed?.generation !== fontGeneration.value) {
+    const ids = request<ProjectFont[]>().then((fonts) => fonts.map((font) => font.id).sort())
+    listed = { generation: fontGeneration.value, ids }
+    ids.catch(() => (listed = undefined))
+  }
+  return listed!.ids
+}
+
 export function initializeFontLibrary(): Promise<void> {
   initializing ??= refreshFontLibrary().catch(() => {
     initializing = undefined

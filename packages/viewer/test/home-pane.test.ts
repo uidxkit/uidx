@@ -290,6 +290,56 @@ describe('the dashboard', () => {
     expect(render).toHaveBeenCalledTimes(2)
   })
 
+  it('shows a saved picture at once, and draws only when every page is in', async () => {
+    const render = stubRender()
+    const build = (docs: Map<string, UidxDocument>) =>
+      homeModel({
+        entries: pageEntries(FILES, docs),
+        docs,
+        revisions: new Map([...docs.keys()].map((file) => [file, 1])),
+        diagnostics: new Map(),
+        tokens: buildTokenIndex([...docs.values()]),
+      })
+    const saved = new Map([['home.uidx', '/saved-home']])
+    const pane = mount(HomePane, {
+      props: {
+        model: build(new Map()),
+        render,
+        stamps: new Map(),
+        current: null,
+        title: 'studio',
+        saved,
+        syncing: true,
+      },
+    })
+    expect(pane.get('[data-file="home.uidx"] img').attributes('src')).toBe('/saved-home')
+
+    await pane.setProps({ model: build(DOCS) })
+    await flushPromises()
+    // `studio` has nothing to show meanwhile, so it does not wait.
+    expect(render.mock.calls.map(([card]) => card.file)).toEqual(['studio.uidx'])
+
+    await pane.setProps({ syncing: false })
+    await flushPromises()
+    expect(render.mock.calls.map(([card]) => card.file)).toEqual(['studio.uidx', 'home.uidx'])
+    expect(pane.get('[data-file="home.uidx"] img').attributes('src')).toBe('blob:shot')
+  })
+
+  it('drops the saved picture of a page that turns out to be empty', async () => {
+    const pane = mount(HomePane, {
+      props: {
+        model: mountHome().pane.props('model'),
+        render: async () => null,
+        stamps: new Map(),
+        current: null,
+        title: 'studio',
+        saved: new Map([['home.uidx', '/saved-home']]),
+      },
+    })
+    await flushPromises()
+    expect(pane.get('[data-file="home.uidx"]').text()).toContain('empty page')
+  })
+
   it('draws a page once, however many times it is recounted', async () => {
     const render = stubRender()
     const model = homeModel({

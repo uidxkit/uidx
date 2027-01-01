@@ -875,6 +875,22 @@ describe('rotate', () => {
     expect(typeof h.commits.at(-1)!.changes.rotation).toBe('number')
   })
 
+  it('moves a selected frame dragged by its name, which starts in the corner zone', () => {
+    const h = harness()
+    h.select('box')
+    let asked = 0
+    h.editor.nameAt = () => {
+      asked += 1
+      return 'box'
+    }
+    // Away from the corners the name is never looked up, which hover relies on.
+    h.canvas.fire('pointermove', { clientX: 200, clientY: 150, pointerId: 1 })
+    expect(asked).toBe(0)
+    h.drag([105, 90], [125, 130])
+    expect(h.rotateCommits).toHaveLength(0)
+    expect(h.moveCommits).toHaveLength(1)
+  })
+
   /** `box` spans (100,100)–(300,200): its top-centre grip is at (200, 100). */
   const KNOB: [number, number] = [200, 100 - ROTATE_HANDLE_STEM]
 
