@@ -102,3 +102,19 @@ it('points at each override on its own line, in the order they are written', () 
     Array(3).fill(`'#ff0000'`),
   )
 })
+
+it('is not led astray by a comment or another text that holds the same color', () => {
+  const doc = parseOrThrow(
+    page('').replace(
+      '</Page>',
+      `  <Instance name="i" component="C" overrides={{
+    /* use color: '#ff0000' */
+    // color: '#ff0000'
+    label: { characters: '#ff0000',
+      fills: [{ type: 'SOLID', color: '#ff0000' }] },
+  }} />\n</Page>`,
+    ),
+  )
+  const [found] = unreadableColors(doc)
+  expect(found!.loc.start).toBe(doc.source.lastIndexOf(`'#ff0000'`))
+})

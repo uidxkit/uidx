@@ -28,15 +28,21 @@ function fromHex(text: string): string | null {
   return serializeJson5({ r: r!, g: g!, b: b!, a }, true)
 }
 
+interface Unreadable {
+  color: JsonValue
+  /** Written as an entry's `color`, rather than in place of the entry. */
+  keyed: boolean
+}
+
 /** Every color in one paint attribute's value that cannot be read. */
-function unreadableIn(value: JsonValue): JsonValue[] {
+function unreadableIn(value: JsonValue): Unreadable[] {
   if (isAlias(value)) return []
-  if (typeof value === 'string') return [value]
+  if (typeof value === 'string') return [{ color: value, keyed: false }]
   if (!Array.isArray(value)) return []
-  return value.flatMap((entry) => {
-    if (typeof entry === 'string') return isAlias(entry) ? [] : [entry]
+  return value.flatMap((entry): Unreadable[] => {
+    if (typeof entry === 'string') return isAlias(entry) ? [] : [{ color: entry, keyed: false }]
     if (!isRecord(entry) || entry.color === undefined || readable(entry.color)) return []
-    return [entry.color]
+    return [{ color: entry.color, keyed: true }]
   })
 }
 
@@ -57,14 +63,15 @@ export function unreadableColors(doc: UidxDocument): Diagnostic[] {
     node: UidxNode,
     attr: UidxAttr,
     prop: string,
-    colors: JsonValue[],
+    colors: Unreadable[],
     from = 0,
   ): number => {
-    for (const color of colors) {
+    const text = colors.length ? withoutComments(attr.raw) : ''
+    for (const { color, keyed } of colors) {
       const shown = typeof color === 'string' ? `'${color}'` : serializeJson5(color)
       // Pointed at the color itself where its spelling can be found, because a
       // stack of paints is usually written over several lines.
-      const at = typeof color === 'string' ? attr.raw.slice(from).search(quoted(color)) : -1
+      const at = typeof color === 'string' ? text.slice(from).search(quoted(color, keyed)) : -1
       const start = attr.valueLoc.start + (at === -1 ? 0 : from + at)
       const end = at === -1 ? attr.valueLoc.end : start + String(color).length + 2
       if (at !== -1) from += at + String(color).length + 2
@@ -108,5 +115,15 @@ export function unreadableColors(doc: UidxDocument): Diagnostic[] {
   return out
 }
 
-const quoted = (text: string): RegExp =>
-  new RegExp(`(['"\`])${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\1`)
+/** A string as written, and only after a `color` key when that is where it stood. */
+const quoted = (text: string, keyed: boolean): RegExp =>
+  new RegExp(
+    `${keyed ? `(?<=\\bcolor['"]?\\s*:\\s*)` : ''}(['"\`])${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\1`,
+  )
+
+/** The same text with its comments blanked, so a color named in one is not found. */
+const withoutComments = (text: string): string =>
+  text.replace(
+    /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+    (found, string?: string) => string ?? ' '.repeat(found.length),
+  )

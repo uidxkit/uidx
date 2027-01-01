@@ -174,6 +174,21 @@ describe('a comment that ends the line of a layer stays with that layer', () => 
     <Rectangle name="c" />`)
   })
 
+  it('when everything is on one line', () => {
+    const one = SRC.replace(
+      '<Text name="only" characters="x" /></Frame>',
+      '<Text name="only" characters="x" /> {/* about only */}</Frame>',
+    )
+    const line = '<Text name="only" characters="x" /> {/* about only */}\n    '
+    const node = { element: 'Frame' as const, attrs: { name: 'new' } }
+    expect(undoes(one, [{ op: 'insert-node', parent: 'last', index: 1, node }])).toContain(
+      `${line}<Frame name="new" /></Frame>`,
+    )
+    expect(
+      undoes(one, [{ op: 'move-node', address: 'sidebar#c', newParent: 'last', index: 1 }]),
+    ).toContain(`${line}<Rectangle name="c" /></Frame>`)
+  })
+
   it('when a new layer is drawn under it', () => {
     const node = { element: 'Frame' as const, attrs: { name: 'new' } }
     expect(after({ op: 'insert-node', parent: 'sidebar', index: 4, node })).toContain(

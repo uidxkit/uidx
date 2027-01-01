@@ -506,8 +506,8 @@ export function insertionPoint(
   const comments = commentsIn(gap)
   if (comments === null) return { at: before, exact: false }
   // A comment that ends the line of what comes before is about that, not this.
-  const line = gap.search(/\r?\n/)
-  const own = comments.filter((c) => c.start < line)
+  const line = gap.indexOf('\n')
+  const own = comments.filter((c) => line === -1 || c.start < line)
   const start = before + (own.at(-1)?.end ?? 0)
   if (!was) return { at: start, exact: false }
   if (gap === was.before + was.after) return { at: before + was.before.length, exact: true }
