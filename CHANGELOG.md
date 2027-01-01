@@ -6,6 +6,8 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+## 0.1.19 — 2027-01-01
+
 - Holding an arrow key to move a layer is smoother, and it is now one move: the
   file is saved once, shortly after the key is released, and one Ctrl+Z (Cmd+Z)
   puts the layer back. Quick taps in a row count as one move too.
