@@ -1530,9 +1530,12 @@ export function createCanvasController(
    */
   let nudging: { id: string; from: Point; at: Point } | null = null
   let nudgeSettling: ReturnType<typeof setTimeout> | undefined
+  /** The arrows still down. One may be let go while another carries the run on. */
+  const heldArrows = new Set<string>()
 
   const dropNudge = (): void => {
     clearTimeout(nudgeSettling)
+    heldArrows.clear()
     nudging = null
   }
 
@@ -1571,8 +1574,9 @@ export function createCanvasController(
     const next = nudged(from, event.key, event.shiftKey === true)
     if (!next) return false
     event.preventDefault?.()
-    // No timer while the key is down: the pause before it repeats is longer.
+    // No timer while a key is down: the pause before it repeats is longer.
     clearTimeout(nudgeSettling)
+    heldArrows.add(event.key)
     nudging = { id: node.id, from: nudging?.from ?? { ...from }, at: { ...next } }
     previewMove(node.id, next)
     return true
@@ -1586,6 +1590,15 @@ export function createCanvasController(
       !event.ctrlKey &&
       !event.altKey &&
       !isTypingTarget(event))
+
+  /**
+   * Undo, Delete, a field in the panel: whatever the key does must find the
+   * move already made. The shell listens on the window too, and may have got
+   * there first, so this one is captured.
+   */
+  const beforeKey = ((event: KeyboardEvent): void => {
+    if (nudging && !continuesNudge(event)) commitNudge()
+  }) as EventListener
 
   const endPan = (event: PointerEvent): void => {
     if (panning) {
@@ -1717,9 +1730,6 @@ export function createCanvasController(
    * and something else again elsewhere.
    */
   const onKeyDown = (event: KeyboardEvent): void => {
-    // First of all, wherever the key is headed: undo, a field in the panel or
-    // a reload must find the move already made.
-    if (nudging && !continuesNudge(event)) commitNudge()
     if (options.active?.() === false) return
     if (event.defaultPrevented) return
     if (event.code === 'Tab') pointerOver = false
@@ -1836,7 +1846,7 @@ export function createCanvasController(
   }
   const onKeyUp = (event: KeyboardEvent): void => {
     if (event.code === 'Space') spaceHeld = false
-    if (nudging && /^Arrow/.test(event.key)) {
+    if (heldArrows.delete(event.key) && heldArrows.size === 0 && nudging) {
       clearTimeout(nudgeSettling)
       nudgeSettling = setTimeout(commitNudge, NUDGE_SETTLE_MS)
     }
@@ -1877,6 +1887,7 @@ export function createCanvasController(
   }
   const keyDown = onKeyDown as EventListener
   const keyUp = onKeyUp as EventListener
+  keyTarget.addEventListener('keydown', beforeKey, true)
   keyTarget.addEventListener('keydown', keyDown)
   keyTarget.addEventListener('keyup', keyUp)
   // Captured, so the move is saved before a panel, or the page list, acts.
@@ -1936,6 +1947,7 @@ export function createCanvasController(
       clearTimeout(settling)
       for (const type of leaving) keyTarget.removeEventListener(type, commitNudge, true)
       for (const [type, handler] of listeners) canvas.removeEventListener(type, handler)
+      keyTarget.removeEventListener('keydown', beforeKey, true)
       keyTarget.removeEventListener('keydown', keyDown)
       keyTarget.removeEventListener('keyup', keyUp)
     },

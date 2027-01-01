@@ -39,7 +39,12 @@ class FakeTarget implements CanvasLike, KeyTarget {
 function harness(
   over: Partial<Record<string, Partial<EditableNode>>> = {},
   /** With `hooks`, the host commits moves and rotations, as `CanvasPane` does. */
-  options: { hooks?: boolean; active?: () => boolean; writable?: () => boolean } = {},
+  options: {
+    hooks?: boolean
+    active?: () => boolean
+    writable?: () => boolean
+    keyTarget?: KeyTarget
+  } = {},
 ) {
   const nodes: Record<string, EditableNode> = {
     page: { id: 'page', x: 0, y: 0, width: 1000, height: 1000, layoutMode: 'NONE' },
@@ -299,7 +304,7 @@ function harness(
   /** The tool the toolbar has armed, as the controller reads it: a live getter. */
   let tool: string | null = null
   const controller = createCanvasController(canvas, editor, {
-    keyTarget: keys,
+    keyTarget: options.keyTarget ?? keys,
     active: options.active,
     writable: options.writable,
     ...(options.hooks
@@ -1018,6 +1023,21 @@ describe('arrow-key nudge', () => {
     expect(h.moves).toHaveLength(2)
   })
 
+  it('is one commit when one arrow is let go while another is still down', () => {
+    const h = harness({}, { hooks: true })
+    h.select('box')
+    down(h, 'ArrowRight')
+    down(h, 'ArrowDown')
+    up(h, 'ArrowDown')
+    vi.advanceTimersByTime(520)
+    expect(h.moves).toHaveLength(0)
+    down(h, 'ArrowRight', { repeat: true })
+    up(h, 'ArrowRight')
+    settle()
+    expect(h.moves).toEqual([{ id: 'box', at: { x: 102, y: 101 } }])
+    expect(h.moveCommits).toEqual([new Map([['box', { x: 100, y: 100 }]])])
+  })
+
   it('commits at once when something else begins, and only once', () => {
     const begins: Record<string, (h: Harness) => void> = {
       undo: (h) => h.keys.fire('keydown', { key: 'z', code: 'KeyZ', ctrlKey: true }),
@@ -1040,6 +1060,26 @@ describe('arrow-key nudge', () => {
       settle()
       expect(h.moves, name).toHaveLength(1)
     }
+  })
+
+  it('has the move made before a shortcut the shell listens for first', () => {
+    const order: string[] = []
+    // The shell's own listener is on the window before the canvas has loaded.
+    const shell = (event: KeyboardEvent): void => {
+      if (event.key === 'Delete') order.push(`delete after ${h.moves.length} move`)
+    }
+    window.addEventListener('keydown', shell)
+    const h = harness({}, { hooks: true, keyTarget: window })
+    const press = (type: string, key: string) =>
+      document.body.dispatchEvent(new KeyboardEvent(type, { key, code: key, bubbles: true }))
+    h.select('box')
+    press('keydown', 'ArrowRight')
+    press('keyup', 'ArrowRight')
+    press('keydown', 'Delete')
+    window.removeEventListener('keydown', shell)
+    h.controller.destroy()
+    expect(order).toEqual(['delete after 1 move'])
+    expect(h.moves).toEqual([{ id: 'box', at: { x: 101, y: 100 } }])
   })
 
   it('commits the first layer when another is selected mid-run', () => {
