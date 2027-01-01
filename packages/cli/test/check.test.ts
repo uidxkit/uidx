@@ -233,3 +233,16 @@ describe('cli', () => {
     expect(bare.err()).toContain('Usage:')
   })
 })
+
+describe('colors uidx cannot read', () => {
+  it('warns with the layer and the line, and does not fail', async () => {
+    const at = await mkdtemp(join(tmpdir(), 'uidx-colors-'))
+    await writeFile(
+      join(at, 'hex.uidx'),
+      VALID.replace('cornerRadius={4}', `fills={[{ type: 'SOLID', color: '#ff0000' }]}`),
+    )
+    const result = await check([], { cwd: at })
+    expect(result).toMatchObject({ errors: 0, warnings: 1, exitCode: 0 })
+    expect(renderText(result, at)).toMatch(/hex\.uidx:12:\d+ warning UIDX304: c#root: fills/)
+  })
+})

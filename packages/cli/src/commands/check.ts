@@ -10,6 +10,7 @@ import {
   parse,
   resolve as resolveNode,
   TOKEN_ELEMENTS,
+  unreadableColors,
   positionAt,
   type Diagnostic,
   type UidxDocument,
@@ -83,7 +84,7 @@ export async function check(patterns: string[], options: CheckOptions = {}): Pro
     const all = [...diagnostics]
 
     if (doc) {
-      all.push(...lintUnknownProps(doc))
+      all.push(...lintUnknownProps(doc), ...unreadableColors(doc))
       parsed.push({ file, doc })
     }
 

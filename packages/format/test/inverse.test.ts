@@ -62,9 +62,16 @@ describe('inversePatches (spec §5)', () => {
     expect(() =>
       inversePatches(parseOrThrow(SRC), [
         { op: 'set', address: 'doc#cover', prop: 'name', value: 'cover-2' },
-        { op: 'move-node', address: 'doc#cover-2', newParent: 'doc#group', index: 0 },
+        { op: 'set', address: 'doc#cover-2', prop: 'width', value: 5 },
       ]),
     ).toThrow(/up front/)
+  })
+
+  it('inverts a rename followed by a move, as a drop onto a taken name sends it', () => {
+    roundTrips([
+      { op: 'set', address: 'doc#cover', prop: 'name', value: 'cover-2' },
+      { op: 'move-node', address: 'doc#cover-2', newParent: 'doc#group', index: 0 },
+    ])
   })
 
   it('add → remove, remove → add old', () => {

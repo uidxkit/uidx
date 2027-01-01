@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { resolveDocumentRoot } from '../workspace/root.js'
 export { resolveDocumentRoot } from '../workspace/root.js'
-import { formatDiagnostic, type UidxDocument } from '@uidx/format'
+import { formatDiagnostic, unreadableColors, type UidxDocument } from '@uidx/format'
 
 import { badAliases, type BadAlias } from '../edit/alias-types.js'
 import { applyOps, createFile, setIntent, type ApplyContext } from '../edit/apply.js'
@@ -79,6 +79,8 @@ export interface AuditReport {
   /** Whether the page actually drew — the one check no prediction can fake. Absent when rendering was skipped. */
   renders?: boolean
   renderError?: string
+  /** What does not fail an audit but will not look as written, such as a color uidx cannot read. */
+  warnings: string[]
   /** Every list above, flattened to sentences — what a surface prints. */
   faults: string[]
 }
@@ -104,6 +106,7 @@ export async function auditAll(
       misbound: [],
       contradicted: [],
       unglyphed: [],
+      warnings: [],
       faults: [`no such page: ${file}`],
     }
   }
@@ -116,6 +119,7 @@ export async function auditAll(
     misbound: badAliases(all, page),
     contradicted: fixedWithoutSize(page),
     unglyphed: await missingGlyphs(page),
+    warnings: unreadableColors(page).map((d) => `${d.message} (line ${d.line})`),
     faults: [],
   }
   if (options.render !== false) {
@@ -234,7 +238,8 @@ export async function applyGated(
   const result = await applyOps(opened.apply, file, narrowed.value)
   if (!result.ok) return { ok: false, message: `not applied — ${result.error}` }
   const report = await auditAll(opened.workspace.docs(), file, { render: false })
-  const audit = report.faults.length > 0 ? `\n${report.faults.map((f) => `- ${f}`).join('\n')}` : ''
+  const notes = [...report.faults, ...report.warnings]
+  const audit = notes.length > 0 ? `\n${notes.map((f) => `- ${f}`).join('\n')}` : ''
   return { ok: true, message: `applied ${result.changed} change(s) to ${file}${audit}` }
 }
 

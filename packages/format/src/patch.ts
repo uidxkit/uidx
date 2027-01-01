@@ -2,6 +2,7 @@ import MagicString from 'magic-string'
 
 import { positionAt } from './diagnostics.js'
 import { autoName, emitTree, INDENT_UNIT } from './emit.js'
+import { lowerAt, pathTo } from './fragment.js'
 import { isWithin, parse, parseOrThrow, resolve, resolveParent } from './parse.js'
 import { serializeValue } from './values.js'
 import {
@@ -18,6 +19,7 @@ import {
   type UidxNode,
   type UidxNodeSpec,
   type UidxPatch,
+  type UidxPlace,
 } from './types.js'
 
 /**
@@ -136,11 +138,11 @@ function applyOne(doc: UidxDocument, s: MagicString, patch: UidxPatch, eol: '\r\
       case 'set-mode':
         return setMode(doc, s, patch.address, patch.mode, patch.value)
       case 'insert-node':
-        return insertNode(doc, s, patch.parent, patch.index, patch.node, eol)
+        return insertNode(doc, s, patch.parent, patch.index, patch.node, patch.was, eol)
       case 'remove-node':
         return removeNode(doc, s, patch.address)
       case 'move-node':
-        return moveNode(doc, s, patch.address, patch.newParent, patch.index, eol)
+        return moveNode(doc, s, patch, eol)
       case 'retag':
         return retagNode(doc, s, patch.address, patch.element, patch.attrs, eol)
       default:
@@ -407,6 +409,7 @@ function insertNode(
   parentAddress: string,
   index: number,
   spec: UidxNodeSpec,
+  was: UidxPlace | undefined,
   eol: '\r\n' | '\n',
 ): Range {
   const parent = mustResolve(doc, parentAddress, 'parent')
@@ -440,8 +443,154 @@ function insertNode(
   }
 
   const named = withName(spec, parent.children)
-  const block = withEol(emitTree(named, parent.indent + INDENT_UNIT), eol)
-  return insertChildBlock(doc, s, parent, parent.children, index, block, eol)
+  const indent = parent.indent + INDENT_UNIT
+  const printed = withEol(emitTree(named, indent), eol)
+  if (!was) return insertChildBlock(doc, s, parent, parent.children, index, printed, eol)
+
+  // An undo: the author's own text, as long as it is still this layer.
+  const point = insertionPoint(doc.source, parent, parent.children, index, was)
+  if (point.exact && says(doc, parent, was.text, named)) {
+    s.appendLeft(point.at, was.text)
+    return { start: point.at, end: point.at }
+  }
+  const own = textAt(was.text, indent, eol)
+  const block = says(doc, parent, own, named) ? own : printed
+  return insertChildBlock(doc, s, parent, parent.children, index, block, eol, was)
+}
+
+/** Whether `text` is one element as a child of `parent`, and the one `spec` describes. */
+function says(doc: UidxDocument, parent: UidxNode, text: string, spec: UidxNodeSpec): boolean {
+  const ancestors = pathTo(doc, parent.address)
+  const node = ancestors && lowerAt(doc, ancestors, text, 0, text.length)
+  if (!node || text.slice(0, node.loc.start).trim() !== '') return false
+  return sameLayer(node, spec)
+}
+
+function sameLayer(node: UidxNode, spec: UidxNodeSpec): boolean {
+  const keys = Object.keys(spec.attrs)
+  const children = spec.children ?? []
+  return (
+    node.element === spec.element &&
+    keys.length === Object.keys(node.attrs).length &&
+    keys.every((k) => JSON.stringify(node.attrs[k]?.value) === JSON.stringify(spec.attrs[k])) &&
+    node.children.length === children.length &&
+    node.children.every((child, i) => sameLayer(child, children[i]!))
+  )
+}
+
+/** A remembered layer's text, moved to another indentation and line ending. */
+function textAt(text: string, indent: string, eol: '\r\n' | '\n'): string {
+  const body = text.trimStart()
+  const lead = text.slice(0, text.length - body.length)
+  const newline = lead.lastIndexOf('\n')
+  const old = newline === -1 ? indent : lead.slice(newline + 1)
+  return indent + withEol(reindent(body.replace(/\r\n/g, '\n'), old, indent), eol)
+}
+
+/**
+ * Where a child of `parent` goes at `index`: straight after the sibling before
+ * it and any comment that ends that sibling's line, or, for an undo, back between the same comments. `exact` says that nothing
+ * around the place has changed, so the remembered text fits as it is.
+ */
+export function insertionPoint(
+  source: string,
+  parent: UidxNode,
+  siblings: readonly UidxNode[],
+  index: number,
+  was: UidxPlace | undefined,
+): { at: number; exact: boolean } {
+  const slot = Math.max(0, Math.min(index, siblings.length))
+  const before = slot === 0 ? parent.openTagLoc.end : siblings[slot - 1]!.loc.end
+  if (parent.selfClosing) return { at: before, exact: false }
+  const gap = source.slice(before, siblings[slot]?.loc.start ?? closeTagStart(source, parent))
+  const comments = commentsIn(gap)
+  if (comments === null) return { at: before, exact: false }
+  // A comment that ends the line of what comes before is about that, not this.
+  const line = gap.indexOf('\n')
+  const own = comments.filter((c) => line === -1 || c.start < line)
+  const start = before + (own.at(-1)?.end ?? 0)
+  if (!was) return { at: start, exact: false }
+  if (gap === was.before + was.after) return { at: before + was.before.length, exact: true }
+  if (was.before !== '' && gap.startsWith(was.before)) {
+    return { at: before + was.before.length, exact: false }
+  }
+  // Something was added in front of it: what followed it still marks the place.
+  const rest = gap.length - was.after.length
+  if (was.after.trim() !== '' && gap.endsWith(was.after) && commentsIn(gap.slice(0, rest))) {
+    return { at: before + rest, exact: false }
+  }
+  return { at: start, exact: false }
+}
+
+/** Where a node's text stands between its neighbours, for the undo that puts it back. */
+export function placeOf(doc: UidxDocument, node: UidxNode, span: Range): UidxPlace {
+  const parent = resolveParent(doc.tree, node.address)!
+  const i = parent.children.indexOf(node)
+  const start = parent.children[i - 1]?.loc.end ?? parent.openTagLoc.end
+  const end = parent.children[i + 1]?.loc.start ?? closeTagStart(doc.source, parent)
+  return {
+    before: doc.source.slice(start, span.start),
+    text: doc.source.slice(span.start, span.end),
+    after: doc.source.slice(span.end, end),
+  }
+}
+
+/** How a parent is written after its last attribute, for the undo that empties it again. */
+export function tagTail(doc: UidxDocument, parent: UidxNode): string {
+  return doc.source.slice(openTagInsertionPoint(doc.source, parent), parent.loc.end)
+}
+
+function closeTagStart(source: string, parent: UidxNode): number {
+  return source.lastIndexOf('</', parent.loc.end)
+}
+
+/**
+ * The comments in the text between two elements, or null when it holds anything
+ * else. Braces are counted and nothing more, which is how the parser finds the
+ * end of one (see `MICROMARK_EXTENSIONS`).
+ */
+function commentsIn(gap: string): Range[] | null {
+  const out: Range[] = []
+  let i = 0
+  while (i < gap.length) {
+    if (/\s/.test(gap[i]!)) {
+      i++
+      continue
+    }
+    if (gap[i] !== '{') return null
+    const start = i
+    let depth = 0
+    do {
+      if (gap[i] === '{') depth++
+      else if (gap[i] === '}') depth--
+      i++
+    } while (depth > 0 && i < gap.length)
+    if (depth > 0) return null
+    out.push({ start, end: i })
+  }
+  return out
+}
+
+/**
+ * What moves when a node moves: the node, and the comments directly above it.
+ *
+ * A comment with an empty line under it is about more than the next layer, and
+ * one that shares its line with the layer before it is about that layer, so
+ * both stay. The leading white space goes too, as it does for a removal.
+ */
+export function travellingSpan(doc: UidxDocument, node: UidxNode): Range {
+  const parent = resolveParent(doc.tree, node.address)
+  const i = parent ? parent.children.indexOf(node) : -1
+  const from = parent?.children[i - 1]?.loc.end ?? parent?.openTagLoc.end ?? node.loc.start
+  const gap = doc.source.slice(from, node.loc.start)
+  let start = gap.length
+  let below = gap.length
+  for (const comment of (commentsIn(gap) ?? []).reverse()) {
+    if (gap.slice(comment.end, below).split('\n').length > 2) break
+    below = comment.start
+    if (/\n[ \t]*$/.test(gap.slice(0, comment.start))) start = comment.start
+  }
+  return withLeadingWhitespace(doc.source, { start: from + start, end: node.loc.end })
 }
 
 /**
@@ -459,6 +608,8 @@ function insertChildBlock(
   index: number,
   block: string,
   eol: '\r\n' | '\n',
+  was?: UidxPlace,
+  keepsLines = was !== undefined,
 ): Range {
   if (parent.selfClosing) {
     // `<Frame ... />` has to become `<Frame ...>` … `</Frame>` first (spec §4.1).
@@ -485,14 +636,15 @@ function insertChildBlock(
     return { start: cut, end: parent.openTagLoc.end }
   }
 
-  if (siblings.length === 0) {
+  // An emptied parent still has the line break its closing tag stands on.
+  const open = doc.source.slice(parent.openTagLoc.end, closeTagStart(doc.source, parent))
+  if (siblings.length === 0 && !(keepsLines && open.includes('\n'))) {
     const at = parent.openTagLoc.end
     s.appendLeft(at, `${eol}${block}${eol}${parent.indent}`)
     return { start: at, end: at }
   }
 
-  const clamped = Math.max(0, Math.min(index, siblings.length))
-  const at = clamped === 0 ? parent.openTagLoc.end : siblings[clamped - 1]!.loc.end
+  const { at } = insertionPoint(doc.source, parent, siblings, index, was)
   s.appendLeft(at, `${eol}${block}`)
   return { start: at, end: at }
 }
@@ -508,7 +660,7 @@ function removeNode(doc: UidxDocument, s: MagicString, address: string): Range {
     throw new PatchError('cannot remove the sole child of <Variant>')
   }
   if (parent) refuseSyntheticPage(parent, 'removing its only entity')
-  const span = nodeSpanWithLeadingWhitespace(doc.source, node)
+  const span = withLeadingWhitespace(doc.source, node.loc)
   s.remove(span.start, span.end)
   return span
 }
@@ -583,11 +735,10 @@ function retagNode(
 function moveNode(
   doc: UidxDocument,
   s: MagicString,
-  address: string,
-  newParentAddress: string,
-  index: number,
+  patch: Extract<UidxPatch, { op: 'move-node' }>,
   eol: '\r\n' | '\n',
 ): Range {
+  const { address, newParent: newParentAddress, index, was, emptied } = patch
   const node = mustResolve(doc, address)
   if (node.address === '') throw new PatchError('cannot move the root <Page>')
   const newParent = mustResolve(doc, newParentAddress, 'parent')
@@ -628,20 +779,47 @@ function moveNode(
     return { start: node.loc.start, end: node.loc.start }
   }
 
-  // The moved subtree's raw text is preserved byte-for-byte apart from indent,
-  // so a reorder reads as a pure block move in the diff (spec §9.5c).
-  const raw = doc.source.slice(node.loc.start, node.loc.end)
+  // The moved text is preserved byte-for-byte apart from indent, so a reorder
+  // reads as a pure block move in the diff (spec §9.5c).
+  const removal = travellingSpan(doc, node)
+  const moving = doc.source.slice(removal.start, removal.end)
+  const raw = moving.trimStart()
   const newIndent = newParent.indent + INDENT_UNIT
-  const block = newIndent + withEol(reindent(raw, node.indent, newIndent), eol)
+  // An undo restores the remembered text, unless the layer was edited since.
+  const back = was && sameButIndent(moving, was.text) ? was : undefined
+  const block = back
+    ? textAt(back.text, newIndent, eol)
+    : newIndent + withEol(reindent(raw, node.indent, newIndent), eol)
 
-  const removal = nodeSpanWithLeadingWhitespace(doc.source, node)
-  s.remove(removal.start, removal.end)
-  const inserted = insertChildBlock(doc, s, newParent, siblings, clamped, block, eol)
+  const tail = oldParent && emptied !== undefined ? emptiedTail(doc, oldParent, removal) : null
+  if (tail && (emptied!.endsWith('/>') || emptied!.endsWith(`</${oldParent!.element}>`))) {
+    s.overwrite(tail.start, tail.end, emptied!)
+  } else {
+    s.remove(removal.start, removal.end)
+  }
+  const point = insertionPoint(doc.source, newParent, siblings, clamped, was)
+  let inserted: Range = { start: point.at, end: point.at }
+  if (back && point.exact) s.appendLeft(point.at, back.text)
+  else inserted = insertChildBlock(doc, s, newParent, siblings, clamped, block, eol, was, true)
 
   return {
     start: Math.min(removal.start, inserted.start),
     end: Math.max(removal.end, inserted.end),
   }
+}
+
+/** The rest of a parent's text when nothing but white space stays in it, else null. */
+function emptiedTail(doc: UidxDocument, parent: UidxNode, removal: Range): Range | null {
+  const inside =
+    doc.source.slice(parent.openTagLoc.end, removal.start) +
+    doc.source.slice(removal.end, closeTagStart(doc.source, parent))
+  if (inside.trim() !== '') return null
+  return { start: openTagInsertionPoint(doc.source, parent), end: parent.loc.end }
+}
+
+const sameButIndent = (a: string, b: string): boolean => {
+  const lines = (text: string) => text.trimStart().replace(/\r?\n[ \t]*/g, '\n')
+  return lines(a) === lines(b)
 }
 
 // -------------------------------------------------------------------- helpers
@@ -660,9 +838,9 @@ function withName(spec: UidxNodeSpec, siblings: readonly UidxNode[]): UidxNodeSp
   return { ...spec, attrs: { name: autoName(spec.element, siblings), ...spec.attrs } }
 }
 
-/** `[loc.start, loc.end]` extended backwards over the line's indentation and newline. */
-function nodeSpanWithLeadingWhitespace(source: string, node: UidxNode): Range {
-  let start = node.loc.start
+/** A span extended backwards over the line's indentation and newline. */
+export function withLeadingWhitespace(source: string, span: Range): Range {
+  let start = span.start
   while (start > 0 && (source[start - 1] === ' ' || source[start - 1] === '\t')) start--
   if (start > 0 && source[start - 1] === '\n') {
     start--
@@ -670,7 +848,7 @@ function nodeSpanWithLeadingWhitespace(source: string, node: UidxNode): Range {
     // lone carriage return behind and quietly corrupts the line endings.
     if (start > 0 && source[start - 1] === '\r') start--
   }
-  return { start, end: node.loc.end }
+  return { start, end: span.end }
 }
 
 /**

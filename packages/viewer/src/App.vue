@@ -812,6 +812,14 @@ const onTokensPage = computed(
   () => view.value.kind === 'tokens' && pages.value.get(view.value.file)?.tree.element === 'Tokens',
 )
 
+/** The pages with tokens on them, for a page that has none of its own. */
+const tokenPages = computed(() =>
+  pageList.value.filter(({ file }) => {
+    const tree = pages.value.get(file)?.tree
+    return tree?.element === 'Tokens' && tree.children.some((c) => c.children.length > 0)
+  }),
+)
+
 function tokenAliasOptions(type: VariableType, selfAddress: string, mode: string) {
   return tokenAliasCandidates(tokenIndex.value, tokenResolver.value, type, selfAddress, mode)
 }
@@ -1113,6 +1121,26 @@ function labelFor(patches: readonly UidxPatch[]): string {
 }
 
 /**
+ * The document an inverse is taken from. Undoing a delete or a move puts the
+ * author's own text back, which a predicted document cannot give, so the edits
+ * still on their way are written into a copy first.
+ */
+function withText(
+  file: string,
+  baseline: UidxDocument,
+  patches: readonly UidxPatch[],
+): UidxDocument {
+  const base = pages.value.get(file)
+  if (!baseline.predicted || !base) return baseline
+  if (!patches.some((p) => p.op === 'remove-node' || p.op === 'move-node')) return baseline
+  try {
+    return applyPatchesIncremental(base, inFlight.patches()).doc
+  } catch {
+    return baseline
+  }
+}
+
+/**
  * Sends one page's patches and records them — unless they are history
  * replaying itself, which records nothing.
  *
@@ -1130,7 +1158,7 @@ function dispatch(file: string, patches: readonly UidxPatch[], record: boolean):
   let inverse: UidxPatch[] | null = null
   if (record) {
     try {
-      inverse = inversePatches(baseline, patches)
+      inverse = inversePatches(withText(file, baseline, patches), patches)
     } catch {
       inverse = null // a batch we cannot invert up front; the confirmation will
     }
@@ -1806,12 +1834,14 @@ onUnmounted(() => socket.close())
             :groups="tokenGroups"
             :selection="selection"
             :can-create-collections="onTokensPage"
+            :token-pages="tokenPages"
             :alias-options-for="tokenAliasOptions"
             @select="selection = [$event]"
             @edit="onTokenEdit"
             @add-token="onAddToken"
             @add-collection="onAddCollection"
             @remove-collection="onRemoveCollection"
+            @open-tokens="openView({ kind: 'tokens', file: $event })"
           />
         </ErrorBoundary>
         <ErrorBoundary v-if="selectedTokenRow" pane="Token">

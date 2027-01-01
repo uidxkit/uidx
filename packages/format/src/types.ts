@@ -371,9 +371,26 @@ export type UidxPatch =
    */
   | { op: 'set-mode'; address: string; mode: string; value: JsonValue }
   // structural ops
-  | { op: 'insert-node'; parent: string; index: number; node: UidxNodeSpec }
+  /**
+   * `was` is set by an undo only: where the layer stood and the text it had
+   * there, so that it comes back as the author wrote it. `node` stays the
+   * authority — text that no longer says the same as `node` is not used.
+   */
+  | { op: 'insert-node'; parent: string; index: number; node: UidxNodeSpec; was?: UidxPlace }
   | { op: 'remove-node'; address: string }
-  | { op: 'move-node'; address: string; newParent: string; index: number }
+  /**
+   * The comments directly above a layer travel with it. `was` is the same as on
+   * `insert-node`. `emptied` is also an undo's: how the parent the layer now
+   * leaves was written, from its last attribute on, before it had any child.
+   */
+  | {
+      op: 'move-node'
+      address: string
+      newParent: string
+      index: number
+      was?: UidxPlace
+      emptied?: string
+    }
   /**
    * Changes what an element *is*, leaving everything inside it alone (F14).
    *
@@ -405,6 +422,19 @@ export type UidxPatch =
        */
       attrs?: Record<string, JsonValue | null>
     }
+
+/**
+ * A layer's place in the text between its two neighbours. All three parts
+ * together are exactly what the file held there.
+ */
+export interface UidxPlace {
+  /** From the previous sibling, or the parent's open tag, to `text`. */
+  before: string
+  /** The layer as written, with the line break and white space in front of it. */
+  text: string
+  /** From the layer to the next sibling, or the parent's closing tag. */
+  after: string
+}
 
 export interface UidxNodeSpec {
   element: UidxElement

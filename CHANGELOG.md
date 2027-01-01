@@ -6,6 +6,21 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+## 0.1.20 — 2027-01-01
+
+- Undoing a delete puts the layer back exactly as it was written, with its
+  comments, spacing and line breaks.
+- Moving a layer takes the comments directly above it along. A comment with an
+  empty line under it stays where it is. Undo puts everything back in its exact
+  place, also in a file that is not indented the way uidx does it.
+- `uidx check` and `uidx audit` warn about a color in a fill, stroke or effect
+  that uidx can't read, which draws black. For a hex color the warning gives the
+  same color in the form uidx uses. The warning does not fail either command.
+- A layer moved or drawn under another one no longer takes over a comment at the
+  end of that layer's line.
+- The Tokens tab of a page without tokens says so, and takes you to the page that
+  holds the project's tokens. Its descriptions are no longer cut off on a phone.
+
 ## 0.1.19 — 2027-01-01
 
 - Holding an arrow key to move a layer is smoother, and it is now one move: the

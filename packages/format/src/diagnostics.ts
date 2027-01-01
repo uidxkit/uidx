@@ -108,6 +108,8 @@ export const CODES = {
   BAD_ASSET_PATH: 'UIDX301',
   MISSING_ASSET: 'UIDX302',
   UNDECLARED_ASSET: 'UIDX303',
+  /** A color in a paint or an effect that is neither `{ r, g, b, a }` nor a token. */
+  BAD_COLOR: 'UIDX304',
 } as const
 
 /**
