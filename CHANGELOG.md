@@ -6,6 +6,12 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+- The overview shows its page pictures right away. They are kept on disk in
+  `.uidx-cache/`, next to `uidx.json`, and only pages whose design, components,
+  tokens, images or fonts changed are drawn again. The folder is left out of Git
+  and is safe to delete.
+- A page picture now includes images used inside components from other pages, and
+  follows them when they change.
 - Dragging a selected frame by the start of its name moves it. That spot also
   counted as the corner that rotates, so the frame turned instead.
 - A component with its own size or layout now shows its real sizing in the

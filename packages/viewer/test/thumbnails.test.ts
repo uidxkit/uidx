@@ -417,3 +417,115 @@ id: hero
     expect(thumbs.invalidateAsset('assets/never-seen.png')).toBe(false)
   })
 })
+
+describe('pictures kept on disk', () => {
+  const component = (fill: string, inner = '') =>
+    parseOrThrow(`---
+id: parts
+---
+
+## Visual Contract
+
+<Page>
+  <Component name="Chip" fills={[{ type: 'IMAGE', src: 'assets/${fill}' }]}>${inner}</Component>
+  <Component name="Dot" width={4} height={4} />
+  <Component name="Unused" width={4} height={4} />
+</Page>
+`)
+  const USER = parseOrThrow(`---
+id: user
+---
+
+## Visual Contract
+
+<Page>
+  <Instance name="chip" component="Chip" />
+</Page>
+`)
+
+  /** One session of the viewer over a disk that outlives it. */
+  function session(disk: Map<string, { key: string; bytes: Uint8Array }>, build = 'v1') {
+    const renderPage = vi.fn(async () => bytes())
+    const thumbnailer = createThumbnailer({
+      renderPage,
+      loadAsset: async (src) => (src.includes('gone') ? null : new TextEncoder().encode(src)),
+      saved: {
+        build,
+        keyOf: (file) => disk.get(file)?.key,
+        stored: () => undefined,
+        load: async (file) => disk.get(file)?.bytes ?? null,
+        save: async (file, key, drawn) => {
+          disk.set(file, { key, bytes: drawn })
+          return true
+        },
+        fonts: async () => [],
+      },
+    })
+    return { thumbnailer, renderPage }
+  }
+  const disk = () => new Map<string, { key: string; bytes: Uint8Array }>()
+
+  /** Whether a second session has to draw again, given what changed in between. */
+  async function redraws(
+    first: Partial<ThumbnailRequest>,
+    second: Partial<ThumbnailRequest>,
+    build?: string,
+  ): Promise<boolean> {
+    const kept = disk()
+    await session(kept).thumbnailer.request(request(first))
+    const next = session(kept, build)
+    expect(await next.thumbnailer.request(request(second))).toMatch(/^blob:/)
+    return next.renderPage.mock.calls.length > 0
+  }
+  const using = (parts: ReturnType<typeof component>) => ({
+    doc: USER,
+    components: componentIndex([parts]),
+  })
+
+  it('uses the kept picture in a later session, whatever the counters say', async () => {
+    expect(await redraws({ revision: 9, tokenGeneration: 4 }, { revision: 1 })).toBe(false)
+  })
+
+  it('draws again when the page was edited in between', async () => {
+    const edited = parseOrThrow(DOC.source.replace('width={100}', 'width={120}'))
+    expect(await redraws({}, { doc: edited })).toBe(true)
+  })
+
+  it('draws again when a token page changed', async () => {
+    const tokens = { ...DOC, sourceHash: 'moved' }
+    expect(await redraws({ tokenDocs: [DOC] }, { tokenDocs: [tokens] })).toBe(true)
+  })
+
+  it('draws again when a component it uses changed, its own components included', async () => {
+    const nested = '<Instance name="dot" component="Dot" />'
+    const before = component('a.png', nested)
+    const dot = parseOrThrow(before.source.replace('"Dot" width={4}', '"Dot" width={5}'))
+    expect(await redraws(using(before), using(component('a.png')))).toBe(true)
+    expect(await redraws(using(before), using(dot))).toBe(true)
+  })
+
+  it('keeps the picture when only a component it does not use changed', async () => {
+    const before = component('a.png')
+    const other = parseOrThrow(before.source.replace('"Unused" width={4}', '"Unused" width={5}'))
+    expect(await redraws(using(before), using(other))).toBe(false)
+  })
+
+  it('draws again in another build of the viewer', async () => {
+    expect(await redraws({}, {}, 'v2')).toBe(true)
+  })
+
+  it('keeps nothing drawn with artwork that did not load', async () => {
+    const kept = disk()
+    await session(kept).thumbnailer.request(request(using(component('gone.png'))))
+    expect(kept.size).toBe(0)
+  })
+
+  it('draws again when the kept file is gone', async () => {
+    const kept = disk()
+    await session(kept).thumbnailer.request(request())
+    const next = session(kept)
+    kept.get('sign-in.uidx')!.bytes = null as never
+    expect(await next.thumbnailer.request(request())).toMatch(/^blob:/)
+    expect(next.renderPage).toHaveBeenCalledTimes(1)
+  })
+})

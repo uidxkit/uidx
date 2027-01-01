@@ -2,10 +2,12 @@ import { SkiaRenderer } from '@open-pencil/core/canvas'
 import { getCanvasKit } from '@open-pencil/core/canvaskit'
 import { renderThumbnail } from '@open-pencil/core/io/formats/raster'
 import { toSceneGraph, type SceneResult, type TokenIndex, type TokenResolver } from '@uidx/schema'
-import type { JsonValue, UidxDocument, UidxNode } from '@uidx/format'
+import { assetRefs, type JsonValue, type UidxDocument, type UidxNode } from '@uidx/format'
 
 import { createAssetStore, type AssetFetch, type AssetStore } from './asset-store'
+import { projectFontIds } from './font-library'
 import { seedFonts } from './fonts'
+import { definitionsOf, loadPicture, pictureKey, savePicture } from './saved-pictures'
 
 /**
  * A page, drawn small.
@@ -101,6 +103,8 @@ export interface ThumbnailRequest {
   fonts?: number
   /** Moves when the document's tokens do; no page's own revision can see that. */
   tokenGeneration?: number
+  /** The `<Tokens>` pages, which a saved picture's key is made from. */
+  tokenDocs?: readonly UidxDocument[]
   width: number
   height: number
 }
@@ -204,6 +208,21 @@ export interface ThumbnailerOptions {
    * one function leaves everything around it under test.
    */
   renderPage?: (request: ThumbnailRequest) => Promise<Uint8Array | null>
+  /** Pictures kept on disk. Absent, every session draws its own. */
+  saved?: SavedPictures
+}
+
+export interface SavedPictures {
+  /** Names the viewer build, which decides how a page is drawn. */
+  build: string
+  /** The key of the picture held for a page. */
+  keyOf(file: string): string | undefined
+  /** A picture was stored, in place of any before it. */
+  stored(file: string, key: string): void
+  /** Test seams. */
+  load?: typeof loadPicture
+  save?: typeof savePicture
+  fonts?: () => Promise<readonly string[]>
 }
 
 export function createThumbnailer(options: ThumbnailerOptions = {}): Thumbnailer {
@@ -304,12 +323,56 @@ export function createThumbnailer(options: ThumbnailerOptions = {}): Thumbnailer
     // it sits outside `renderPage`, which tests replace. Before the render and
     // awaited: `resolveAsset` is asked during the descent, so bytes that arrive
     // after it has run are bytes the paint never saw.
-    await assets.load(request.doc)
+    // The artwork inside the components it instances counts as the page's own.
+    const definitions = definitionsOf(request.doc.tree, request.components, request.literals)
+    const { tree } = request.doc
+    const drawn = {
+      ...request.doc,
+      tree: { ...tree, children: [...tree.children, ...definitions] },
+    }
+    await assets.load(drawn)
     if (disposed) return null
+
+    const key = await savedKey(request, drawn, definitions)
+    if (disposed) return null
+    // Drawn from exactly this, in this session or an earlier one.
+    if (key !== null && options.saved?.keyOf(request.file) === key) {
+      const kept = await (options.saved.load ?? loadPicture)(request.file, key)
+      if (disposed) return null
+      if (kept) return urlFor(kept)
+    }
 
     const bytes = await renderPage(request)
     if (bytes === null || disposed) return null
+    if (key !== null)
+      // Not waited for: the tile has its picture, and saving is for next time.
+      void (options.saved?.save ?? savePicture)(request.file, key, bytes).then((ok) => {
+        if (ok) options.saved?.stored(request.file, key)
+      })
     return urlFor(bytes)
+  }
+
+  /** What this picture is kept under, or null for one that must not be kept. */
+  async function savedKey(
+    request: ThumbnailRequest,
+    drawn: UidxDocument,
+    definitions: readonly UidxNode[],
+  ): Promise<string | null> {
+    // Artwork that did not load is drawn as a placeholder, and is retried.
+    if (!options.saved || assets.missing().length > 0) return null
+    const fonts = await (options.saved.fonts ?? projectFontIds)().catch(() => null)
+    if (!fonts) return null
+    const sources = new Set(assetRefs(drawn).map((ref) => ref.src))
+    return pictureKey({
+      build: options.saved.build,
+      doc: request.doc,
+      definitions,
+      tokenDocs: request.tokenDocs ?? [],
+      artwork: [...sources].filter(Boolean).map((src) => [src, assets.hashOf(src) ?? '']),
+      fonts,
+      width: request.width,
+      height: request.height,
+    })
   }
 
   async function drawWithSkia(request: ThumbnailRequest): Promise<Uint8Array | null> {

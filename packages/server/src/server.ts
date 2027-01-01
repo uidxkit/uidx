@@ -4,6 +4,7 @@ import type { UidxPatch } from '@uidx/format'
 import { ASSET_ROUTE, assetReply } from './assets.js'
 import { fontRoutePlugin } from './fonts.js'
 import { pagesRoutePlugin } from './pages.js'
+import { picturesRoutePlugin } from './pictures.js'
 import { allowsLocalRequest, localAccessPlugin } from './local-access.js'
 import type { FoundManifest } from './document.js'
 import { WebSocketServer, type WebSocket } from 'ws'
@@ -535,6 +536,7 @@ async function listenOnFreePort(
     selectionRoutePlugin(selection),
     patchRoutePlugin(patchRoute),
     pagesRoutePlugin(workspace),
+    picturesRoutePlugin(workspace),
   ]
   if (mcp) {
     const configure = (server: MiddlewareHost): void => {

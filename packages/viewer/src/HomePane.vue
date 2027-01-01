@@ -29,6 +29,10 @@ const props = defineProps<{
    * tile cannot redraw for a component or an image it draws through without it.
    */
   stamps: ReadonlyMap<string, string>
+  /** Page id -> the address of its saved picture. Null until the server has said. */
+  saved?: ReadonlyMap<string, string> | null
+  /** Whether pages are still arriving, which a tile with a saved picture waits out. */
+  syncing?: boolean
   /** The page the canvas has open behind the dashboard, if any. */
   current: string | null
   /** The document's id, from the manifest. */
@@ -117,6 +121,8 @@ const kpis = computed(() => {
           :card="card"
           :render="render"
           :stamp="stamps.get(card.file) ?? ''"
+          :saved="saved?.get(card.file) ?? null"
+          :hold="saved === null || (syncing && saved?.has(card.file))"
           :current="card.file === current"
           @open="emit('open', $event)"
         />

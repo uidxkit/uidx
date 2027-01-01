@@ -38,6 +38,7 @@ Commit your `.uidx/` directory alongside application code:
 ├── uidx.json        # document id, page globs and asset globs
 ├── welcome.uidx     # starter page for a new workspace
 ├── assets/
+├── .uidx-cache/     # page pictures for the overview; ignored by Git, safe to delete
 └── .gitignore       # ignores generated server and agent state
 ```
 
