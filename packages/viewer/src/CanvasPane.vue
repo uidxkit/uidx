@@ -204,6 +204,12 @@ const onSurfaceReady = (): void => {
 }
 const sceneCanvas = useCanvas(sceneEl, editor, { layer: 'scene', onReady: onSurfaceReady })
 const overlayCanvas = useCanvas(canvasEl, editor, { layer: 'overlays', onReady: onSurfaceReady })
+
+/** The frame or component whose name is drawn under a point, while none is entered. */
+const nameUnder = (x: number, y: number) =>
+  editor.state.enteredContainerId
+    ? null
+    : (overlayCanvas.hitTestComponentLabel(x, y) ?? overlayCanvas.hitTestFrameTitle(x, y))
 /** Both layers at once, lower first — every caller here means the whole picture. */
 const canvas = {
   renderNow: (): void => {
@@ -324,10 +330,12 @@ const editorWithPlacement = Object.assign(editor, {
    */
   hitTestAtPoint: (x: number, y: number, deep = false) => {
     if (!editor.graph) return null
-    const hit = hitAt(hitScope(), x, y, deep)
-    if (hit || editor.state.enteredContainerId) return hit
-    return overlayCanvas.hitTestComponentLabel(x, y) ?? overlayCanvas.hitTestFrameTitle(x, y)
+    return hitAt(hitScope(), x, y, deep) ?? nameUnder(x, y)
   },
+
+  /** Only where a press would pick by name: a layer under the name comes first. */
+  nameAt: (x: number, y: number) =>
+    hitAt(hitScope(), x, y, false) ? null : (nameUnder(x, y)?.id ?? null),
 
   /** One level out, with the container just left selected, as a double-click undone. */
   exitContainer: () => {

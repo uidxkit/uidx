@@ -6,6 +6,13 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+- Dragging a selected frame by the start of its name moves it. That spot also
+  counted as the corner that rotates, so the frame turned instead.
+- A component with its own size or layout now shows its real sizing in the
+  Design panel. It showed "Hug" for a fixed size, and choosing Hug did nothing.
+- Enter in the token picker's search picks the first match.
+- Ctrl+A (Cmd+A) on a page no longer highlights the text of every panel.
+
 ## 0.1.16 — 2026-12-31
 
 - The overview page finishes loading about twice as fast in a project with many

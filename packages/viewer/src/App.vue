@@ -1494,6 +1494,12 @@ function onKeyDown(event: KeyboardEvent): void {
     return
   }
   if (!sceneDoc.value) return
+  // There is no "select all layers" yet, and the browser's own answer paints
+  // every label in the panels as selected text.
+  if ((event.metaKey || event.ctrlKey) && !event.altKey && event.code === 'KeyA') {
+    if (view.value.kind === 'page' && !isTextTarget(event)) event.preventDefault()
+    return
+  }
   // Figma's own binding. Checked before `toolFor`, which refuses anything with
   // a modifier on it. It guards itself: `componentSource` is null when the
   // selection cannot become a component, and opening the dialog on null is a

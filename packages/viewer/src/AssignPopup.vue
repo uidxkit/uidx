@@ -97,6 +97,15 @@ const collections = computed(() => {
 const previewOf = (value: JsonValue): string =>
   typeof value === 'string' ? value : JSON.stringify(value)
 
+/** Enter takes the first match, so a token can be searched and applied without the mouse. */
+function onEnter(): void {
+  if (!query.value.trim()) return
+  const property = properties.value[0]
+  if (property) return emit('property', property.name)
+  const variable = collections.value[0]?.[1][0]
+  if (variable) emit('variable', variable.address)
+}
+
 /** Escape clears a live query first, then closes — Figma's order. */
 function onKey(event: KeyboardEvent): void {
   if (event.key !== 'Escape') return
@@ -155,7 +164,13 @@ onBeforeUnmount(() => {
   <div ref="root" class="assign-popup" :style="placement">
     <div class="popup-search">
       <FieldIcon name="search" />
-      <input ref="search" v-model="query" placeholder="Search" aria-label="search bindings" />
+      <input
+        ref="search"
+        v-model="query"
+        placeholder="Search"
+        aria-label="search bindings"
+        @keydown.enter.prevent.stop="onEnter"
+      />
       <button v-if="query" type="button" class="popup-clear" aria-label="clear" @click="query = ''">
         <FieldIcon name="close" />
       </button>

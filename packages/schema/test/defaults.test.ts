@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { DECLARED_DEFAULTS, defaultFor, engineAnswers, PROP_UI, propUiFor } from '../src/index.js'
+import { parseOrThrow } from '@uidx/format'
+import {
+  DECLARED_DEFAULTS,
+  defaultFor,
+  defaultForNode,
+  engineAnswers,
+  mappingFor,
+  PROP_UI,
+  propUiFor,
+  toSceneGraph,
+} from '../src/index.js'
 
 /**
  * The value an unset row shows has to be what the engine actually falls back
@@ -62,6 +72,26 @@ describe('defaultFor', () => {
       const elements = ui?.appliesTo ?? (['Frame'] as const)
       const answered = elements.filter((element) => engineAnswers(element, prop))
       expect(answered, `${prop} is answered by the engine for ${answered.join()}`).toEqual([])
+    }
+  })
+
+  it('answers for a component the way the engine draws it, bare or with a size', () => {
+    const PROPS = ['layoutMode', 'primaryAxisSizingMode', 'counterAxisSizingMode', 'clipsContent']
+    for (const attrs of ['', 'width={200}', 'height={60}', 'layoutMode="HORIZONTAL"']) {
+      const doc = parseOrThrow(
+        `---\nid: c\n---\n\n## Visual Contract\n\n<Page><Component name="Chip" ${attrs}><Text name="label" characters="Hi" /></Component></Page>\n`,
+      )
+      const component = doc.tree.children[0]!
+      const scene = toSceneGraph(doc)
+      const drawn = scene.graph.getNode(scene.addresses.sceneIdOf(component.address)!)!
+      for (const prop of PROPS) {
+        if (component.attrs[prop]) continue
+        const mapping = mappingFor(prop)
+        const actual = mapping
+          ? mapping.fromScene(drawn)
+          : (drawn as unknown as Record<string, unknown>)[prop]
+        expect(defaultForNode(component, prop), `${prop} with ${attrs || 'nothing'}`).toBe(actual)
+      }
     }
   })
 

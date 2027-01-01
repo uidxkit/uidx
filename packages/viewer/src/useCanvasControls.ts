@@ -241,6 +241,9 @@ export interface ViewportEditor {
    */
   handlesOf?(id: string): HandlePoints | undefined
 
+  /** The layer whose name is drawn under a point, above a top-level frame or component. */
+  nameAt?(x: number, y: number): string | null
+
   /**
    * Everything below is what the canvas needs to *write* (story C10a), and all
    * of it is optional: absent, the controller offers navigation and selection
@@ -1078,6 +1081,8 @@ export function createCanvasController(
    */
   const nearRotateGrip = (node: EditableNode, point: Point): boolean => {
     if (onRotateHandle(node, point)) return true
+    // A frame's name starts right above its corner, and is there to drag it by.
+    if (editor.nameAt?.(point.x, point.y) === node.id) return false
     const drawn = editor.handlesOf?.(node.id)
     if (!drawn) return inRotateZone(screenRectOf(node), point, screenRotationOf(node))
     const reach = ROTATE_ZONE / Math.max(editor.state.zoom, 0.01)

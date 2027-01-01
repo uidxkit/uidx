@@ -51,7 +51,7 @@ export {
   type InsertableElement,
   type Placement,
 } from './create.js'
-export { defaultFor, engineAnswers, DECLARED_DEFAULTS } from './defaults.js'
+export { defaultFor, defaultForNode, engineAnswers, DECLARED_DEFAULTS } from './defaults.js'
 export {
   IDENTITY_PROPS,
   PROP_TABLE,

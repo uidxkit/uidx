@@ -7,7 +7,7 @@ import {
   type UidxNode,
 } from '@uidx/format'
 import {
-  defaultFor,
+  defaultForNode,
   isDerivedPosition,
   isIdentityProp,
   mappingFor,
@@ -341,7 +341,7 @@ export function editableProps(node: UidxNode, parent: UidxNode | null = null): E
       // A loose edge shows a dash, not a number: the pin does not hold it, so
       // any value would be an offer the resolver ignores.
       value:
-        looseEdge || LIST_CONTROLS.has(ui.control) ? null : (defaultFor(element, name) ?? null),
+        looseEdge || LIST_CONTROLS.has(ui.control) ? null : (defaultForNode(node, name) ?? null),
       raw: '',
       boundTo: null,
       readonlyReason: looseEdge ? LOOSE_EDGE_REASON : (shapeReason ?? reasonFor(name)),

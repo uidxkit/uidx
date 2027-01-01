@@ -1171,6 +1171,11 @@ function overrideProps(
   return out
 }
 
+/** Whether a `<Component>` states a size or layout, and so is not wrapped around its content. */
+export function shapesItself(node: UidxNode): boolean {
+  return Boolean(node.attrs.width || node.attrs.height || node.attrs.layoutMode)
+}
+
 /**
  * A bare `<Component>` carries no size in the canonical example — the layout
  * lives on an inner `<Frame>`. A COMPONENT node defaults to a fixed 100x100
@@ -1188,7 +1193,7 @@ function overrideProps(
  * page, and a `<Frame>` sitting on it is scenery with geometry of its own.
  */
 function componentSizing(node: UidxNode): Partial<SceneNode> {
-  if (node.attrs.width || node.attrs.height || node.attrs.layoutMode) return {}
+  if (shapesItself(node)) return {}
   return {
     layoutMode: 'VERTICAL',
     primaryAxisSizing: 'HUG',

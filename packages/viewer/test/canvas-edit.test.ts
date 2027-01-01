@@ -875,6 +875,15 @@ describe('rotate', () => {
     expect(typeof h.commits.at(-1)!.changes.rotation).toBe('number')
   })
 
+  it('moves a selected frame dragged by its name, which starts in the corner zone', () => {
+    const h = harness()
+    h.select('box')
+    h.editor.nameAt = () => 'box'
+    h.drag([105, 90], [125, 130])
+    expect(h.rotateCommits).toHaveLength(0)
+    expect(h.moveCommits).toHaveLength(1)
+  })
+
   /** `box` spans (100,100)–(300,200): its top-centre grip is at (200, 100). */
   const KNOB: [number, number] = [200, 100 - ROTATE_HANDLE_STEM]
 
