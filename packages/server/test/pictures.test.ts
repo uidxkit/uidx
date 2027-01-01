@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -64,6 +64,24 @@ describe('page pictures', () => {
     await server.workspace!.refreshMembers()
     expect(await index()).toEqual({})
     expect(await files()).toEqual(['.gitignore'])
+  })
+
+  it('keeps a picture when several viewers store the same page at once', async () => {
+    const keys = [...'0123456789'].map((digit) => digit.repeat(64))
+    await Promise.all(keys.map((key) => put('welcome.uidx', key)))
+    expect(Object.keys(await index())).toEqual(['welcome.uidx'])
+    expect(await files()).toHaveLength(2)
+  })
+
+  it('clears up after a crash, keeping the newest picture', async () => {
+    await put('welcome.uidx', A)
+    const old = (await files()).find((name) => name.endsWith('.png'))!
+    const cache = join(dir, '.uidx-cache')
+    await writeFile(join(cache, old.replace(A, B)), PNG)
+    await utimes(join(cache, old), 1, 1)
+    await writeFile(join(cache, 'half.tmp'), 'x')
+    expect(await index()).toEqual({ 'welcome.uidx': B })
+    expect(await files()).toEqual(['.gitignore', old.replace(A, B)])
   })
 
   it('refuses what is not a picture of a page here', async () => {

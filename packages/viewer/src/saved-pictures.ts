@@ -122,7 +122,8 @@ export interface PictureSources {
 /** The digest a picture is stored under, or null where the browser cannot make one. */
 export async function pictureKey(sources: PictureSources): Promise<string | null> {
   // An edit still on its way to the file: its values are ahead of its source.
-  if (sources.doc.predicted || !globalThis.crypto?.subtle) return null
+  if (sources.doc.predicted || sources.tokenDocs.some((doc) => doc.predicted)) return null
+  if (!globalThis.crypto?.subtle) return null
   const text = JSON.stringify([
     sources.build,
     sources.width,

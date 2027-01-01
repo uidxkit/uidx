@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseOrThrow } from '@uidx/format'
 
 import { createAssetStore } from '../src/asset-store'
+import { fontLibraryError } from '../src/font-library'
 import { componentIndex } from '../src/layer-rows'
 import {
   createThumbnailer,
@@ -517,6 +518,23 @@ id: user
   it('keeps nothing drawn with artwork that did not load', async () => {
     const kept = disk()
     await session(kept).thumbnailer.request(request(using(component('gone.png'))))
+    expect(kept.size).toBe(0)
+  })
+
+  it('keeps nothing drawn while a project font is missing', async () => {
+    const kept = disk()
+    fontLibraryError.value = 'Could not load Brand Regular.'
+    await session(kept).thumbnailer.request(request())
+    fontLibraryError.value = ''
+    expect(kept.size).toBe(0)
+  })
+
+  it('keeps nothing drawn from an edit that has not reached its file', async () => {
+    const kept = disk()
+    await session(kept).thumbnailer.request(request({ doc: { ...DOC, predicted: true } }))
+    await session(kept).thumbnailer.request(
+      request({ revision: 2, tokenDocs: [{ ...DOC, predicted: true }] }),
+    )
     expect(kept.size).toBe(0)
   })
 

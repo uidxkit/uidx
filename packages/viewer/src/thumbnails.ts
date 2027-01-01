@@ -5,7 +5,7 @@ import { toSceneGraph, type SceneResult, type TokenIndex, type TokenResolver } f
 import { assetRefs, type JsonValue, type UidxDocument, type UidxNode } from '@uidx/format'
 
 import { createAssetStore, type AssetFetch, type AssetStore } from './asset-store'
-import { projectFontIds } from './font-library'
+import { fontLibraryError, projectFontIds } from './font-library'
 import { seedFonts } from './fonts'
 import { definitionsOf, loadPicture, pictureKey, savePicture } from './saved-pictures'
 
@@ -344,7 +344,8 @@ export function createThumbnailer(options: ThumbnailerOptions = {}): Thumbnailer
 
     const bytes = await renderPage(request)
     if (bytes === null || disposed) return null
-    if (key !== null)
+    // A project font that did not load was drawn with another in its place.
+    if (key !== null && !fontLibraryError.value)
       // Not waited for: the tile has its picture, and saving is for next time.
       void (options.saved?.save ?? savePicture)(request.file, key, bytes).then((ok) => {
         if (ok) options.saved?.stored(request.file, key)

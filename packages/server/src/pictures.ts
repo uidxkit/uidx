@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { MiddlewareHost, ViewerPlugin } from './static-viewer.js'
 import type { Workspace } from './workspace.js'
@@ -36,15 +36,48 @@ export class PictureStore {
     this.dir = join(root, CACHE_DIR)
   }
 
-  /** The key held for each of these pages. Pictures of any other page are deleted. */
-  async index(pages: readonly string[]): Promise<Record<string, string>> {
+  /**
+   * One change to the folder at a time. Two viewers storing the same page at once
+   * would otherwise each delete the other's picture as the older one.
+   */
+  private queue: Promise<unknown> = Promise.resolve()
+  private alone<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(work)
+    this.queue = next.catch(() => undefined)
+    return next
+  }
+
+  /** The key held for each of these pages. Everything else in the folder is deleted. */
+  index(pages: readonly string[]): Promise<Record<string, string>> {
+    return this.alone(() => this.readIndex(pages))
+  }
+
+  /** Keeps one picture of a page, in place of the one before it. */
+  write(file: string, key: string, bytes: Buffer): Promise<void> {
+    return this.alone(() => this.store(file, key, bytes))
+  }
+
+  private async readIndex(pages: readonly string[]): Promise<Record<string, string>> {
     const fileOf = new Map(pages.map((file) => [pageId(file), file]))
     const out: Record<string, string> = {}
-    for (const name of await this.stored()) {
-      const [, id, key] = STORED.exec(name)!
-      const file = fileOf.get(id!)
-      if (file !== undefined) out[file] = key!
-      else await rm(join(this.dir, name), { force: true })
+    // Newest first: a crash between storing a picture and deleting the one before
+    // it leaves both.
+    const found = await Promise.all(
+      (await this.names()).map(async (name) => ({
+        name,
+        at: await stat(join(this.dir, name)).then(
+          (info) => info.mtimeMs,
+          () => 0,
+        ),
+      })),
+    )
+    for (const { name } of found.sort((a, b) => b.at - a.at)) {
+      const [, id, key] = STORED.exec(name) ?? []
+      const file = id === undefined ? undefined : fileOf.get(id)
+      if (file !== undefined && !(file in out)) out[file] = key!
+      // Also half-written files, which a crash leaves and nothing else would clear.
+      else if (id !== undefined || name.endsWith('.tmp'))
+        await rm(join(this.dir, name), { force: true })
     }
     return out
   }
@@ -54,8 +87,7 @@ export class PictureStore {
     return readFile(join(this.dir, `${pageId(file)}-${key}.png`)).catch(() => null)
   }
 
-  /** Keeps one picture of a page, in place of the one before it. */
-  async write(file: string, key: string, bytes: Buffer): Promise<void> {
+  private async store(file: string, key: string, bytes: Buffer): Promise<void> {
     await mkdir(this.dir).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'EEXIST') throw error
     })
@@ -72,8 +104,8 @@ export class PictureStore {
     } finally {
       await rm(partial, { force: true })
     }
-    for (const other of await this.stored())
-      if (other !== name && other.startsWith(`${id}-`))
+    for (const other of await this.names())
+      if (STORED.test(other) && other !== name && other.startsWith(`${id}-`))
         await rm(join(this.dir, other), { force: true })
   }
 
@@ -85,9 +117,8 @@ export class PictureStore {
     )
   }
 
-  private async stored(): Promise<string[]> {
-    if (!(await this.isOurs())) return []
-    return (await readdir(this.dir)).filter((name) => STORED.test(name))
+  private async names(): Promise<string[]> {
+    return (await this.isOurs()) ? readdir(this.dir) : []
   }
 }
 
@@ -96,6 +127,11 @@ export class PictureStore {
  * picture, and `PUT` with the same two stores one.
  */
 export function picturesRoutePlugin(holder: { current: Workspace | null }): ViewerPlugin {
+  let opened: { dir: string; store: PictureStore } | undefined
+  const storeOf = (dir: string): PictureStore => {
+    if (opened?.dir !== dir) opened = { dir, store: new PictureStore(dir) }
+    return opened.store
+  }
   const configure = (server: MiddlewareHost): void => {
     server.middlewares.use(PICTURE_ROUTE, (request, response) => {
       const answer = (status: number, body: object): void => {
@@ -110,7 +146,7 @@ export function picturesRoutePlugin(holder: { current: Workspace | null }): View
 
       const workspace = holder.current
       if (!workspace) return answer(503, { error: 'The document is not ready.' })
-      const store = new PictureStore(workspace.manifest.dir)
+      const store = storeOf(workspace.manifest.dir)
       const query = new URL(request.url ?? '/', 'http://localhost').searchParams
       const page = query.get('page')
       const key = query.get('key') ?? ''
