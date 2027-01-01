@@ -489,7 +489,7 @@ function textAt(text: string, indent: string, eol: '\r\n' | '\n'): string {
 
 /**
  * Where a child of `parent` goes at `index`: straight after the sibling before
- * it, or, for an undo, back between the same comments. `exact` says that nothing
+ * it and any comment that ends that sibling's line, or, for an undo, back between the same comments. `exact` says that nothing
  * around the place has changed, so the remembered text fits as it is.
  */
 export function insertionPoint(
@@ -500,18 +500,24 @@ export function insertionPoint(
   was: UidxPlace | undefined,
 ): { at: number; exact: boolean } {
   const slot = Math.max(0, Math.min(index, siblings.length))
-  const start = slot === 0 ? parent.openTagLoc.end : siblings[slot - 1]!.loc.end
-  if (!was || parent.selfClosing) return { at: start, exact: false }
-  const gap = source.slice(start, siblings[slot]?.loc.start ?? closeTagStart(source, parent))
-  if (commentsIn(gap) === null) return { at: start, exact: false }
-  if (gap === was.before + was.after) return { at: start + was.before.length, exact: true }
+  const before = slot === 0 ? parent.openTagLoc.end : siblings[slot - 1]!.loc.end
+  if (parent.selfClosing) return { at: before, exact: false }
+  const gap = source.slice(before, siblings[slot]?.loc.start ?? closeTagStart(source, parent))
+  const comments = commentsIn(gap)
+  if (comments === null) return { at: before, exact: false }
+  // A comment that ends the line of what comes before is about that, not this.
+  const line = gap.search(/\r?\n/)
+  const own = comments.filter((c) => c.start < line)
+  const start = before + (own.at(-1)?.end ?? 0)
+  if (!was) return { at: start, exact: false }
+  if (gap === was.before + was.after) return { at: before + was.before.length, exact: true }
   if (was.before !== '' && gap.startsWith(was.before)) {
-    return { at: start + was.before.length, exact: false }
+    return { at: before + was.before.length, exact: false }
   }
   // Something was added in front of it: what followed it still marks the place.
   const rest = gap.length - was.after.length
   if (was.after.trim() !== '' && gap.endsWith(was.after) && commentsIn(gap.slice(0, rest))) {
-    return { at: start + rest, exact: false }
+    return { at: before + rest, exact: false }
   }
   return { at: start, exact: false }
 }

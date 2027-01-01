@@ -52,8 +52,14 @@ function unreadableIn(value: JsonValue): JsonValue[] {
 export function unreadableColors(doc: UidxDocument): Diagnostic[] {
   const out: Diagnostic[] = []
 
-  const report = (node: UidxNode, attr: UidxAttr, prop: string, colors: JsonValue[]): void => {
-    let from = 0
+  /** Reports what is found from `from` in the attribute's text on, and returns where it ended. */
+  const report = (
+    node: UidxNode,
+    attr: UidxAttr,
+    prop: string,
+    colors: JsonValue[],
+    from = 0,
+  ): number => {
     for (const color of colors) {
       const shown = typeof color === 'string' ? `'${color}'` : serializeJson5(color)
       // Pointed at the color itself where its spelling can be found, because a
@@ -74,6 +80,7 @@ export function unreadableColors(doc: UidxDocument): Diagnostic[] {
         ),
       )
     }
+    return from
   }
 
   const walk = (node: UidxNode): void => {
@@ -84,12 +91,14 @@ export function unreadableColors(doc: UidxDocument): Diagnostic[] {
     // An instance's overrides are the same attributes, one level down.
     const overrides = node.attrs.overrides
     if (overrides && isRecord(overrides.value)) {
+      // One search through all of them, in the order they are written: two
+      // layers given the same color are two places to fix.
+      let from = 0
       for (const [layer, props] of Object.entries(overrides.value)) {
         if (!isRecord(props)) continue
-        for (const prop of PAINT_PROPS) {
-          const value = props[prop]
-          if (value !== undefined)
-            report(node, overrides, `${prop} of "${layer}"`, unreadableIn(value))
+        for (const [prop, value] of Object.entries(props)) {
+          if (!(PAINT_PROPS as readonly string[]).includes(prop)) continue
+          from = report(node, overrides, `${prop} of "${layer}"`, unreadableIn(value), from)
         }
       }
     }

@@ -1628,4 +1628,15 @@ td.value {
     padding: 7px;
   }
 }
+@container (max-width: 400px) {
+  .tier-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tier-top {
+    grid-row: auto;
+  }
+  .collection-heading {
+    flex-wrap: wrap;
+  }
+}
 </style>

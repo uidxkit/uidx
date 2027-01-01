@@ -162,6 +162,26 @@ describe('the comments directly above a layer move with it', () => {
   })
 })
 
+describe('a comment that ends the line of a layer stays with that layer', () => {
+  const after = (patch: UidxPatch): string => undoes(SRC, [patch])
+
+  it('when another layer is moved in under it', () => {
+    expect(after({ op: 'move-node', address: 'sidebar#title', newParent: 'sidebar', index: 3 }))
+      .toContain(`<Rectangle name="b" /> {/* about b */}
+    {/* first of two */}
+    {/* second of two */}
+    <Text name="title" characters="Hi"/>
+    <Rectangle name="c" />`)
+  })
+
+  it('when a new layer is drawn under it', () => {
+    const node = { element: 'Frame' as const, attrs: { name: 'new' } }
+    expect(after({ op: 'insert-node', parent: 'sidebar', index: 4, node })).toContain(
+      `{/* about b */}\n    <Frame name="new" />\n    <Rectangle name="c" />`,
+    )
+  })
+})
+
 describe('a layer changed by someone else before the undo', () => {
   const remove: UidxPatch[] = [{ op: 'remove-node', address: 'sidebar#logo' }]
   const undoOn = (edit: (source: string) => string, patches = remove): string => {

@@ -82,3 +82,23 @@ it('looks inside what an instance overrides', () => {
     expect.stringContaining('i: fills of "root" has the color'),
   ])
 })
+
+it('points at each override on its own line, in the order they are written', () => {
+  const paint = `[{ type: 'SOLID', color: '#ff0000' }]`
+  const doc = parseOrThrow(
+    page('').replace(
+      '</Page>',
+      `  <Instance name="i" component="C" overrides={{
+    box: { strokes: ${paint},
+      fills: ${paint} },
+    label: { fills: ${paint} },
+  }} />\n</Page>`,
+    ),
+  )
+  const found = unreadableColors(doc)
+  const first = doc.source.slice(0, doc.source.indexOf('box:')).split('\n').length
+  expect(found.map((d) => d.line)).toEqual([first, first + 1, first + 2])
+  expect(found.map((d) => doc.source.slice(d.loc.start, d.loc.end))).toEqual(
+    Array(3).fill(`'#ff0000'`),
+  )
+})
