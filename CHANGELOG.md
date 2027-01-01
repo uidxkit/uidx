@@ -6,6 +6,8 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+## 0.1.17 — 2027-01-01
+
 - The overview shows its page pictures right away. They are kept on disk in
   `.uidx-cache/`, next to `uidx.json`, and only pages whose design, components,
   tokens, images or fonts changed are drawn again. The folder is left out of Git
