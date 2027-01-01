@@ -6,6 +6,11 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+## 0.1.18 — 2027-01-01
+
+- Importing an SVG with a very long or malformed path no longer freezes the canvas.
+  The path library, `svgpath`, is updated to 2.8.0 for its two security fixes.
+
 ## 0.1.17 — 2027-01-01
 
 - The overview shows its page pictures right away. They are kept on disk in

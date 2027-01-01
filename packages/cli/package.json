@@ -1,6 +1,6 @@
 {
   "name": "@uidxkit/uidx",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "type": "module",
   "bin": {
     "uidx": "./dist/uidx.js"
@@ -37,7 +37,7 @@
     "@modelcontextprotocol/sdk": "^1.32.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "tsup": "^8.3.5",
     "typescript": "^5.7.2",
     "vitest": "^5.1.2"
