@@ -50,6 +50,8 @@ describe('assign popup', () => {
     expect(wrapper.emitted()).not.toHaveProperty('variable')
 
     await search.setValue('md')
+    await search.trigger('keydown', { key: 'Enter', isComposing: true })
+    expect(wrapper.emitted()).not.toHaveProperty('variable')
     await search.trigger('keydown', { key: 'Enter' })
     expect(wrapper.emitted('variable')).toEqual([['radius#md']])
 

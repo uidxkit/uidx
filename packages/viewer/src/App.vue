@@ -1530,7 +1530,12 @@ function onKeyDown(event: KeyboardEvent): void {
   if (!sceneDoc.value) return
   // There is no "select all layers" yet, and the browser's own answer paints
   // every label in the panels as selected text.
-  if ((event.metaKey || event.ctrlKey) && !event.altKey && event.code === 'KeyA') {
+  if (
+    (event.metaKey || event.ctrlKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    event.code === 'KeyA'
+  ) {
     if (view.value.kind === 'page' && !isTextTarget(event)) event.preventDefault()
     return
   }

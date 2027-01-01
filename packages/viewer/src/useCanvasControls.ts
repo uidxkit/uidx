@@ -1082,9 +1082,10 @@ export function createCanvasController(
   const nearRotateGrip = (node: EditableNode, point: Point): boolean => {
     if (onRotateHandle(node, point)) return true
     // A frame's name starts right above its corner, and is there to drag it by.
-    if (editor.nameAt?.(point.x, point.y) === node.id) return false
+    // Asked only inside the zone: it costs a hit test, and hover runs this.
+    const onName = (): boolean => editor.nameAt?.(point.x, point.y) === node.id
     const drawn = editor.handlesOf?.(node.id)
-    if (!drawn) return inRotateZone(screenRectOf(node), point, screenRotationOf(node))
+    if (!drawn) return inRotateZone(screenRectOf(node), point, screenRotationOf(node)) && !onName()
     const reach = ROTATE_ZONE / Math.max(editor.state.zoom, 0.01)
     const grab = grabRadius(editor.state.zoom)
     const centre = { x: (drawn.nw.x + drawn.se.x) / 2, y: (drawn.nw.y + drawn.se.y) / 2 }
@@ -1096,7 +1097,7 @@ export function createCanvasController(
       const outward =
         Math.hypot(point.x - centre.x, point.y - centre.y) >
         Math.hypot(at.x - centre.x, at.y - centre.y)
-      if (outward) return true
+      if (outward) return !onName()
     }
     return false
   }
