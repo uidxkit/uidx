@@ -71,6 +71,9 @@ import {
 /** How long the view must hold still, after a wheel tick or a drag, to count as settled. */
 export const NAVIGATION_SETTLE_MS = 120
 
+/** How long after an arrow key is released the nudge is saved, so quick taps are one move. */
+export const NUDGE_SETTLE_MS = 300
+
 /** Roughly matches the feel of trackpad zoom in other design tools. */
 export const ZOOM_SENSITIVITY = 0.0015
 export const MIN_ZOOM = 0.02
@@ -294,8 +297,8 @@ export interface CanvasLike {
 }
 
 export interface KeyTarget {
-  addEventListener(type: string, handler: EventListener): void
-  removeEventListener(type: string, handler: EventListener): void
+  addEventListener(type: string, handler: EventListener, options?: boolean): void
+  removeEventListener(type: string, handler: EventListener, options?: boolean): void
 }
 
 export interface CanvasController {
@@ -308,6 +311,8 @@ export interface CanvasController {
    * pointer next moves. A no-op between gestures.
    */
   reapplyPreview(): void
+  /** Forgets a nudge not saved yet, for when its page is no longer the one open. */
+  dropNudge(): void
   /** Abandons a half-drawn pen path — for when the tool is put away (D11). */
   cancelPen(): void
   /** Steps back out of a node's points, without committing anything (D12). */
@@ -543,6 +548,7 @@ export function createCanvasController(
   }
 
   const onPointerDown = (event: PointerEvent): void => {
+    commitNudge()
     // Middle button, or space held — the two conventions people already have.
     if (event.button === 1 || spaceHeld) {
       panning = true
@@ -1208,6 +1214,7 @@ export function createCanvasController(
   }
 
   const startGesture = (point: Point): void => {
+    commitNudge()
     if (options.writable?.() === false) return
     if (!armed || !editor.graph) return
     const node = editor.graph.getNode(armed.id)
@@ -1515,6 +1522,42 @@ export function createCanvasController(
     style.cursor = draggable ? 'move' : 'default'
   }
 
+  /**
+   * A run of arrow presses not saved yet: the layer, where it started, and where
+   * it is now. Held down, a key repeats some thirty times a second, and a save
+   * and an undo step for each made a stutter of the move and a chore of undoing
+   * it. So the run is previewed like a drag and committed once.
+   */
+  let nudging: { id: string; from: Point; at: Point } | null = null
+  let nudgeSettling: ReturnType<typeof setTimeout> | undefined
+  /** The arrows still down. One may be let go while another carries the run on. */
+  const heldArrows = new Set<string>()
+
+  const dropNudge = (): void => {
+    clearTimeout(nudgeSettling)
+    heldArrows.clear()
+    nudging = null
+  }
+
+  /**
+   * Saves the run. Called once the keys have been up for a moment, and before
+   * anything else the author does, so the file and undo see the two in order.
+   */
+  const commitNudge = (): void => {
+    const run = nudging
+    dropNudge()
+    if (!run || !editor.graph?.getNode(run.id)) return
+    if (options.writable?.() === false) {
+      // It cannot be saved, so the canvas must not go on showing it.
+      previewMove(run.id, run.from)
+      return
+    }
+    if (options.onMove) options.onMove(run.id, run.at)
+    else editor.updateNode?.(run.id, run.at)
+    editor.commitMove?.(new Map([[run.id, run.from]]))
+    notify()
+  }
+
   /** Arrow keys move the selection, sharing the drag's arithmetic and its commit. */
   const nudge = (event: KeyboardEvent): boolean => {
     if (isTypingTarget(event) || options.writable?.() === false) return false
@@ -1522,18 +1565,40 @@ export function createCanvasController(
     // author's attention is a point rather than the node — so nudging the node
     // would move the whole shape out from under the point they were aiming at.
     // Nudging the *point* is not built; declining is the honest half of that.
-    if (vertexEdit) return false
+    // A layer the pointer is dragging is already being moved.
+    if (vertexEdit || gesture) return false
     const node = soleSelection()
     if (!node || !canMove(node)) return false
-    const next = nudged({ x: node.x, y: node.y }, event.key, event.shiftKey === true)
+    if (nudging && nudging.id !== node.id) commitNudge()
+    const from = nudging?.at ?? { x: node.x, y: node.y }
+    const next = nudged(from, event.key, event.shiftKey === true)
     if (!next) return false
     event.preventDefault?.()
-    if (options.onMove) options.onMove(node.id, next)
-    else editor.updateNode?.(node.id, next)
-    editor.commitMove?.(new Map([[node.id, { x: node.x, y: node.y }]]))
-    notify()
+    // No timer while a key is down: the pause before it repeats is longer.
+    clearTimeout(nudgeSettling)
+    heldArrows.add(event.key)
+    nudging = { id: node.id, from: nudging?.from ?? { ...from }, at: { ...next } }
+    previewMove(node.id, next)
     return true
   }
+
+  /** Whether a key press can only carry a nudge on, rather than begin something else. */
+  const continuesNudge = (event: KeyboardEvent): boolean =>
+    event.key === 'Shift' ||
+    (/^Arrow/.test(event.key) &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !isTypingTarget(event))
+
+  /**
+   * Undo, Delete, a field in the panel: whatever the key does must find the
+   * move already made. The shell listens on the window too, and may have got
+   * there first, so this one is captured.
+   */
+  const beforeKey = ((event: KeyboardEvent): void => {
+    if (nudging && !continuesNudge(event)) commitNudge()
+  }) as EventListener
 
   const endPan = (event: PointerEvent): void => {
     if (panning) {
@@ -1781,6 +1846,10 @@ export function createCanvasController(
   }
   const onKeyUp = (event: KeyboardEvent): void => {
     if (event.code === 'Space') spaceHeld = false
+    if (heldArrows.delete(event.key) && heldArrows.size === 0 && nudging) {
+      clearTimeout(nudgeSettling)
+      nudgeSettling = setTimeout(commitNudge, NUDGE_SETTLE_MS)
+    }
   }
 
   const listeners: [string, EventListener][] = [
@@ -1818,14 +1887,27 @@ export function createCanvasController(
   }
   const keyDown = onKeyDown as EventListener
   const keyUp = onKeyUp as EventListener
+  keyTarget.addEventListener('keydown', beforeKey, true)
   keyTarget.addEventListener('keydown', keyDown)
   keyTarget.addEventListener('keyup', keyUp)
+  // Captured, so the move is saved before a panel, or the page list, acts.
+  const leaving = ['pointerdown', 'popstate', 'pagehide', 'blur']
+  for (const type of leaving) keyTarget.addEventListener(type, commitNudge, true)
 
   return {
     zoom: () => editor.state.zoom,
     reapplyPreview() {
       if (gesture && lastAdvance) advance(lastAdvance.point, lastAdvance)
+      if (!nudging) return
+      const node = editor.graph?.getNode(nudging.id)
+      if (!node || !canMove(node)) return dropNudge()
+      // A direction the keys have not moved it in is still the file's to say.
+      for (const axis of ['x', 'y'] as const)
+        if (nudging.at[axis] === nudging.from[axis])
+          nudging.at[axis] = nudging.from[axis] = node[axis]
+      previewMove(nudging.id, nudging.at)
     },
+    dropNudge,
     refreshVectorEdit() {
       if (!vertexEdit || vertexEdit.drag) return
       const path = options.vertexPathOf?.(vertexEdit.id)
@@ -1861,8 +1943,11 @@ export function createCanvasController(
       leaveVertexEdit()
     },
     destroy() {
+      commitNudge()
       clearTimeout(settling)
+      for (const type of leaving) keyTarget.removeEventListener(type, commitNudge, true)
       for (const [type, handler] of listeners) canvas.removeEventListener(type, handler)
+      keyTarget.removeEventListener('keydown', beforeKey, true)
       keyTarget.removeEventListener('keydown', keyDown)
       keyTarget.removeEventListener('keyup', keyUp)
     },
@@ -1877,6 +1962,8 @@ export interface CanvasControls {
   entered: Ref<string | null>
   /** Re-runs the in-flight gesture's preview after a remote document applies. */
   reapplyPreview(): void
+  /** Forgets a nudge not saved yet, for when its page is no longer the one open. */
+  dropNudge(): void
   /** Abandons a half-drawn pen path (D11). */
   cancelPen(): void
   /** Steps back out of a node's points (D12). */
@@ -2012,6 +2099,7 @@ export function useCanvasControls(
     selection,
     entered,
     reapplyPreview: () => controller?.reapplyPreview(),
+    dropNudge: () => controller?.dropNudge(),
     cancelPen: () => controller?.cancelPen(),
     cancelVertexEdit: () => controller?.cancelVertexEdit(),
     refreshVectorEdit: () => controller?.refreshVectorEdit(),

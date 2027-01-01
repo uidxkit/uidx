@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Subpath, VertexOverlay } from '../src/vertex-edit'
 import {
   createCanvasController,
+  NUDGE_SETTLE_MS,
   type CanvasLike,
   type EditableNode,
   type KeyTarget,
@@ -38,7 +39,12 @@ class FakeTarget implements CanvasLike, KeyTarget {
 function harness(
   over: Partial<Record<string, Partial<EditableNode>>> = {},
   /** With `hooks`, the host commits moves and rotations, as `CanvasPane` does. */
-  options: { hooks?: boolean; active?: () => boolean } = {},
+  options: {
+    hooks?: boolean
+    active?: () => boolean
+    writable?: () => boolean
+    keyTarget?: KeyTarget
+  } = {},
 ) {
   const nodes: Record<string, EditableNode> = {
     page: { id: 'page', x: 0, y: 0, width: 1000, height: 1000, layoutMode: 'NONE' },
@@ -298,8 +304,9 @@ function harness(
   /** The tool the toolbar has armed, as the controller reads it: a live getter. */
   let tool: string | null = null
   const controller = createCanvasController(canvas, editor, {
-    keyTarget: keys,
+    keyTarget: options.keyTarget ?? keys,
     active: options.active,
+    writable: options.writable,
     ...(options.hooks
       ? {
           onMove: (id: string, at: { x: number; y: number }) => moves.push({ id, at }),
@@ -954,10 +961,23 @@ describe('rotate', () => {
 })
 
 describe('arrow-key nudge', () => {
-  it('moves the selection one pixel and commits', () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  type Harness = ReturnType<typeof harness>
+  const down = (h: Harness, key: string, mods: Record<string, unknown> = {}) =>
+    h.keys.fire('keydown', { key, code: key, ...mods })
+  const up = (h: Harness, key: string) => h.keys.fire('keyup', { key, code: key })
+  const settle = () => vi.advanceTimersByTime(NUDGE_SETTLE_MS)
+
+  it('moves the selection one pixel and commits once the key is up', () => {
     const h = harness()
     h.select('box')
-    h.keys.fire('keydown', { key: 'ArrowRight', code: 'ArrowRight' })
+    down(h, 'ArrowRight')
+    expect(h.nodes.box).toMatchObject({ x: 101, y: 100 })
+    expect(h.moveCommits).toHaveLength(0)
+    up(h, 'ArrowRight')
+    settle()
     expect(h.nodes.box).toMatchObject({ x: 101, y: 100 })
     expect(h.moveCommits).toHaveLength(1)
   })
@@ -965,27 +985,177 @@ describe('arrow-key nudge', () => {
   it('moves ten with shift', () => {
     const h = harness()
     h.select('box')
-    h.keys.fire('keydown', { key: 'ArrowDown', code: 'ArrowDown', shiftKey: true })
+    down(h, 'ArrowDown', { shiftKey: true })
     expect(h.nodes.box).toMatchObject({ x: 100, y: 110 })
   })
 
-  it('hands the nudge to the host when the host commits, like a drag', () => {
+  it('makes one commit of a held key, from where the layer started', () => {
     const h = harness({}, { hooks: true })
     h.select('box')
-    h.keys.fire('keydown', { key: 'ArrowRight', code: 'ArrowRight' })
-    expect(h.moves).toEqual([{ id: 'box', at: { x: 101, y: 100 } }])
+    for (let i = 0; i < 30; i += 1) {
+      down(h, 'ArrowRight', { repeat: i > 0 })
+      // The pause before a key repeats is longer than the one that settles.
+      vi.advanceTimersByTime(i === 0 ? 500 : 33)
+    }
+    expect(h.nodes.box).toMatchObject({ x: 130, y: 100 })
+    expect(h.moves).toHaveLength(0)
+    up(h, 'ArrowRight')
+    settle()
+    expect(h.moves).toEqual([{ id: 'box', at: { x: 130, y: 100 } }])
     expect(h.commits).toHaveLength(0)
-    expect(h.moveCommits).toHaveLength(1)
+    expect(h.moveCommits).toEqual([new Map([['box', { x: 100, y: 100 }]])])
+  })
+
+  it('groups quick taps, with and without shift, and not slow ones', () => {
+    const h = harness({}, { hooks: true })
+    h.select('box')
+    down(h, 'ArrowRight')
+    up(h, 'ArrowRight')
+    vi.advanceTimersByTime(NUDGE_SETTLE_MS - 1)
+    down(h, 'Shift')
+    down(h, 'ArrowDown', { shiftKey: true })
+    up(h, 'ArrowDown')
+    settle()
+    expect(h.moves).toEqual([{ id: 'box', at: { x: 101, y: 110 } }])
+    down(h, 'ArrowRight')
+    up(h, 'ArrowRight')
+    settle()
+    expect(h.moves).toHaveLength(2)
+  })
+
+  it('is one commit when one arrow is let go while another is still down', () => {
+    const h = harness({}, { hooks: true })
+    h.select('box')
+    down(h, 'ArrowRight')
+    down(h, 'ArrowDown')
+    up(h, 'ArrowDown')
+    vi.advanceTimersByTime(520)
+    expect(h.moves).toHaveLength(0)
+    down(h, 'ArrowRight', { repeat: true })
+    up(h, 'ArrowRight')
+    settle()
+    expect(h.moves).toEqual([{ id: 'box', at: { x: 102, y: 101 } }])
+    expect(h.moveCommits).toEqual([new Map([['box', { x: 100, y: 100 }]])])
+  })
+
+  it('commits at once when something else begins, and only once', () => {
+    const begins: Record<string, (h: Harness) => void> = {
+      undo: (h) => h.keys.fire('keydown', { key: 'z', code: 'KeyZ', ctrlKey: true }),
+      'a key in a field': (h) =>
+        h.keys.fire('keydown', { key: '4', code: 'Digit4', target: { tagName: 'INPUT' } }),
+      'a press on the canvas': (h) =>
+        h.canvas.fire('pointerdown', { button: 0, clientX: 150, clientY: 150, pointerId: 1 }),
+      'a press on a panel': (h) => h.keys.fire('pointerdown', {}),
+      'going back a page': (h) => h.keys.fire('popstate', {}),
+      'leaving the window': (h) => h.keys.fire('blur', {}),
+      'closing the page': (h) => h.keys.fire('pagehide', {}),
+      teardown: (h) => h.controller.destroy(),
+    }
+    for (const [name, begin] of Object.entries(begins)) {
+      const h = harness({}, { hooks: true })
+      h.select('box')
+      down(h, 'ArrowRight')
+      begin(h)
+      expect(h.moves, name).toEqual([{ id: 'box', at: { x: 101, y: 100 } }])
+      settle()
+      expect(h.moves, name).toHaveLength(1)
+    }
+  })
+
+  it('has the move made before a shortcut the shell listens for first', () => {
+    const order: string[] = []
+    // The shell's own listener is on the window before the canvas has loaded.
+    const shell = (event: KeyboardEvent): void => {
+      if (event.key === 'Delete') order.push(`delete after ${h.moves.length} move`)
+    }
+    window.addEventListener('keydown', shell)
+    const h = harness({}, { hooks: true, keyTarget: window })
+    const press = (type: string, key: string) =>
+      document.body.dispatchEvent(new KeyboardEvent(type, { key, code: key, bubbles: true }))
+    h.select('box')
+    press('keydown', 'ArrowRight')
+    press('keyup', 'ArrowRight')
+    press('keydown', 'Delete')
+    window.removeEventListener('keydown', shell)
+    h.controller.destroy()
+    expect(order).toEqual(['delete after 1 move'])
+    expect(h.moves).toEqual([{ id: 'box', at: { x: 101, y: 100 } }])
+  })
+
+  it('commits the first layer when another is selected mid-run', () => {
+    const h = harness({}, { hooks: true })
+    h.select('box')
+    down(h, 'ArrowRight')
+    h.select('inner')
+    down(h, 'ArrowRight')
+    expect(h.moves).toEqual([{ id: 'box', at: { x: 101, y: 100 } }])
+    up(h, 'ArrowRight')
+    settle()
+    expect(h.moves.at(-1)).toEqual({ id: 'inner', at: { x: 11, y: 20 } })
+  })
+
+  it('keeps its place when the file changes underneath it', () => {
+    const h = harness({}, { hooks: true })
+    h.select('box')
+    down(h, 'ArrowRight')
+    Object.assign(h.nodes.box!, { x: 100, y: 150 })
+    h.controller.reapplyPreview()
+    // The keys moved it sideways only, so how far down it is stays the file's.
+    expect(h.nodes.box).toMatchObject({ x: 101, y: 150 })
+    down(h, 'ArrowRight')
+    up(h, 'ArrowRight')
+    settle()
+    expect(h.moves).toEqual([{ id: 'box', at: { x: 102, y: 150 } }])
+  })
+
+  it('forgets a run whose layer or page is gone', () => {
+    for (const lose of [
+      (h: Harness) => {
+        delete h.nodes.box
+        h.controller.reapplyPreview()
+      },
+      (h: Harness) => h.controller.dropNudge(),
+    ]) {
+      const h = harness({}, { hooks: true })
+      h.select('box')
+      down(h, 'ArrowRight')
+      lose(h)
+      up(h, 'ArrowRight')
+      settle()
+      expect(h.moves).toHaveLength(0)
+    }
+  })
+
+  it('goes back when the file can no longer be written', () => {
+    const on = { writable: true }
+    const h = harness({}, { hooks: true, writable: () => on.writable })
+    h.select('box')
+    down(h, 'ArrowRight')
+    on.writable = false
+    up(h, 'ArrowRight')
+    settle()
+    expect(h.moves).toHaveLength(0)
+    expect(h.nodes.box).toMatchObject({ x: 100, y: 100 })
+  })
+
+  it('leaves a layer alone while the pointer is dragging it', () => {
+    const h = harness({}, { hooks: true })
+    h.select('box')
+    h.canvas.fire('pointerdown', { button: 0, clientX: 150, clientY: 150, pointerId: 1 })
+    h.canvas.fire('pointermove', { clientX: 190, clientY: 150, pointerId: 1 })
+    down(h, 'ArrowRight')
+    up(h, 'ArrowRight')
+    h.canvas.fire('pointerup', { button: 0, clientX: 190, clientY: 150, pointerId: 1 })
+    settle()
+    expect(h.moves).toEqual([{ id: 'box', at: { x: 140, y: 100 } }])
   })
 
   it('leaves the caret alone when the press came from a text field', () => {
     const h = harness()
     h.select('box')
-    h.keys.fire('keydown', {
-      key: 'ArrowRight',
-      code: 'ArrowRight',
-      target: { tagName: 'INPUT', isContentEditable: false },
-    })
+    down(h, 'ArrowRight', { target: { tagName: 'INPUT', isContentEditable: false } })
+    up(h, 'ArrowRight')
+    settle()
     expect(h.moveCommits).toHaveLength(0)
     expect(h.nodes.box).toMatchObject({ x: 100 })
   })
@@ -993,18 +1163,18 @@ describe('arrow-key nudge', () => {
   it('nudges from a press that landed on the page itself', () => {
     const h = harness()
     h.select('box')
-    h.keys.fire('keydown', {
-      key: 'ArrowRight',
-      code: 'ArrowRight',
-      target: { tagName: 'BODY', isContentEditable: false },
-    })
+    down(h, 'ArrowRight', { target: { tagName: 'BODY', isContentEditable: false } })
+    up(h, 'ArrowRight')
+    settle()
     expect(h.moveCommits).toHaveLength(1)
   })
 
   it('refuses to nudge a node its parent places', () => {
     const h = harness()
     h.select('flowed')
-    h.keys.fire('keydown', { key: 'ArrowRight', code: 'ArrowRight' })
+    down(h, 'ArrowRight')
+    up(h, 'ArrowRight')
+    settle()
     expect(h.moveCommits).toHaveLength(0)
   })
 })

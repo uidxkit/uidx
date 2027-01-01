@@ -762,6 +762,13 @@ watch(
     }
   },
 )
+// Addresses repeat between pages, so a nudge left waiting would move whatever
+// layer has the same one on the page that just opened.
+watch(
+  () => props.page,
+  () => controls.dropNudge(),
+  { flush: 'sync' },
+)
 
 function worldMatrixOf(id: string): number[] | null {
   const graph = editor.graph
