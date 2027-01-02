@@ -381,4 +381,15 @@ describe('an edit over several pages', () => {
     channel.disconnected()
     expect(rollbacks.map((r) => r.retryable)).toEqual([false, true])
   })
+
+  it('changes what a waiting edit will send, and not one that left', () => {
+    const { channel, sent } = harness()
+    channel.dispatch('a.uidx', 1, [PATCH])
+    channel.dispatch('a.uidx', 1, [PATCH])
+    expect(channel.fileOf('p2')).toBe('a.uidx')
+    const patches = [{ ...PATCH, value: 3 } as UidxPatch]
+    expect([channel.rewrite('p1', patches), channel.rewrite('p2', patches)]).toEqual([false, true])
+    channel.accept(applied('a.uidx', 'p1', 2))
+    expect(sent[1]).toMatchObject({ patchId: 'p2', patches })
+  })
 })

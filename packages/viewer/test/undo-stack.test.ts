@@ -245,6 +245,28 @@ describe('the history runner', () => {
     expect(stack.entries.map((e) => e.label)).toEqual(['one', 'later'])
   })
 
+  it('leaves nothing to redo after a newer edit, though the redo was refused late', () => {
+    const { stack, runner, sent } = setup('one')
+    runner.request('undo')
+    runner.answered(sent[0]!, true)
+    runner.request('redo')
+    stack.authorStep('later').add('p.uidx', [set(false)], [set(true)])
+    runner.answered(sent[1]!, false)
+    expect(stack.entries.map((e) => e.label)).toEqual(['later'])
+    expect(stack.canRedo).toBe(false)
+  })
+
+  it('undoes to what the page was when the edit landed', () => {
+    const stack = createUndoStack()
+    const step = stack.authorStep('one')
+    expect(step.correct('p.uidx', [])).toBeNull()
+    step.add('p.uidx', [set(false)], [set(true)])
+    const entry = stack.undo()!
+    const inverse = [{ ...set(true), prop: 'locked' }]
+    expect(step.correct('p.uidx', inverse)).toBe(entry)
+    expect(entry.files.get('p.uidx')).toEqual({ forward: [set(false)], inverse })
+  })
+
   it('does not bring back an edit that was refused itself', () => {
     const stack = createUndoStack()
     const edit = stack.authorStep('one')

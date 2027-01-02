@@ -98,6 +98,10 @@ export interface PatchChannel {
    * parts. Returns false, and leaves it, when any of it was sent already.
    */
   withdraw(patchIds: readonly string[]): boolean
+  /** The page an unanswered part is for. */
+  fileOf(patchId: string): string | undefined
+  /** Changes what a part that still waits will send. False when it has left. */
+  rewrite(patchId: string, patches: readonly UidxPatch[]): boolean
   /** Feed every server message here; unrelated ones are ignored. */
   accept(message: ServerMessage): void
   /** The connection went down: whatever is unanswered will never be answered. */
@@ -223,6 +227,15 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
       for (const entry of entries) options.onRollback(entry, 'dropped', false)
       // A page it was keeping for itself goes to whoever is next.
       for (const { file, patchId, baseRevision } of entries) next(file, patchId, baseRevision)
+      return true
+    },
+
+    fileOf: (patchId) => inFlight.get(patchId)?.file,
+
+    rewrite(patchId, patches) {
+      const entry = inFlight.get(patchId)
+      if (!entry || entry.sent) return false
+      entry.patches = patches
       return true
     },
 

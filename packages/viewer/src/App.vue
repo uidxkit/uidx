@@ -535,7 +535,7 @@ const socket = createUidxSocket({
               // older when other edits were queued ahead of it.
               diffToPatches(incoming, previous ?? pending.before),
             )
-          }
+          } else if (previous) correctInverse(message.patchId, previous)
         }
         // Somebody else's revision joins the history (spec §5). Its patches
         // are the delta itself when one came; otherwise a diff.
@@ -1147,7 +1147,10 @@ const pendingInverse = new Map<
  * step, and a page other than the open one is known by this to be our own write
  * when it lands, not somebody else's to record again.
  */
-const unanswered = new Map<string, { file: string; step: AuthorStep }>()
+const unanswered = new Map<
+  string,
+  { file: string; step: AuthorStep; patches: readonly UidxPatch[]; before: UidxDocument }
+>()
 
 function labelFor(patches: readonly UidxPatch[]): string {
   const first = patches[0]
@@ -1214,10 +1217,10 @@ function dispatchAll(
         inverse = null // a batch we cannot invert up front; the confirmation will
       }
     }
-    return [{ file, baseRevision: at, patches, baseDoc: base, inverse }]
+    return [{ file, baseRevision: at, patches, baseDoc: base, baseline, inverse }]
   })
   const ids = channel.dispatchAll(edits)
-  edits.forEach(({ file, patches, baseDoc, inverse }, i) => {
+  edits.forEach(({ file, patches, baseDoc, baseline, inverse }, i) => {
     const patchId = ids[i]
     if (!patchId) return
     if (file === entry.value) inFlight.push(patchId, patches)
@@ -1225,11 +1228,34 @@ function dispatchAll(
       historyPatchIds.set(patchId, step)
       return
     }
-    unanswered.set(patchId, { file, step })
+    unanswered.set(patchId, { file, step, patches, before: baseline })
     if (inverse) step.add(file, [...patches], inverse)
     else pendingInverse.set(patchId, { file, forward: [...patches], before: baseDoc, step })
   })
   return ids
+}
+
+/**
+ * An edit's undo is worked out against what was on screen. When that included a
+ * change the server then refused, or the page moved on, undoing it has to go back
+ * to `previous` instead: what the page really was when the edit landed.
+ */
+function correctInverse(patchId: string, previous: UidxDocument): void {
+  const made = unanswered.get(patchId)
+  if (!made || made.before === previous) return
+  let inverse: UidxPatch[]
+  try {
+    inverse = inversePatches(previous, made.patches)
+  } catch {
+    return
+  }
+  const corrected = made.step.correct(made.file, inverse)
+  if (!corrected) return
+  // Its undo may have been asked for already, and still be waiting.
+  for (const [id, { entry: asked, direction }] of historyPatchIds) {
+    if (asked !== corrected || direction !== 'undo' || channel.fileOf(id) !== made.file) continue
+    if (channel.rewrite(id, inverse) && inFlight.has(id)) inFlight.push(id, inverse)
+  }
 }
 
 const undoRuns = createHistoryRunner(

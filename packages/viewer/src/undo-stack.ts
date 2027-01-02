@@ -15,6 +15,12 @@ export interface StackEntry {
 export interface AuthorStep {
   /** Records one page's part. The first part puts the step on the stack. */
   add(file: string, forward: UidxPatch[], inverse: UidxPatch[]): void
+  /**
+   * The edit landed on a page that was not what it was made on: an undo or an
+   * edit before it was refused, say. This is what undoing it has to write.
+   * Returns the entry, or null when it no longer holds this page.
+   */
+  correct(file: string, inverse: UidxPatch[]): StackEntry | null
   /** The page refused its part, so there is nothing to undo in it. */
   drop(file: string): void
 }
@@ -87,8 +93,12 @@ export function createUndoStack(): UndoStack {
 
   /** How many undos and redos were asked before each of the author's own edits. */
   const made = new WeakMap<StackEntry, number>()
+  let lastMade = -1
   const push = (entry: StackEntry): void => {
-    if (entry.origin === 'author') made.set(entry, takes)
+    if (entry.origin === 'author') {
+      made.set(entry, takes)
+      lastMade = takes
+    }
     past.push(entry)
     if (past.length > MAX_ENTRIES) past.shift()
     future.length = 0
@@ -108,6 +118,12 @@ export function createUndoStack(): UndoStack {
           }
           entry.files.set(file, { forward, inverse })
           bump()
+        },
+        correct(file, inverse) {
+          const part = entry?.files.get(file)
+          if (!entry || !part) return null
+          entry.files.set(file, { forward: part.forward, inverse })
+          return entry
         },
         drop(file) {
           if (!entry?.files.delete(file) || entry.files.size) return
@@ -183,8 +199,11 @@ export function createUndoStack(): UndoStack {
         if (at !== -1) list.splice(at, 1)
       }
       const order = taken.get(entry)
-      // An edit that was refused itself has left nothing to undo.
-      if (order !== undefined && entry.files.size) {
+      // A new edit by the author ends what could be redone before it, also when
+      // the redo was still under way.
+      const over = !stands && order !== undefined && lastMade >= order
+      // And an edit that was refused itself has left nothing to undo.
+      if (order !== undefined && !over && entry.files.size) {
         // On top, also when somebody else's edit landed in the meantime: the key
         // that asked for it should find it. Only what the author did after asking
         // is newer, and several come back in their old order.
