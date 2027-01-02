@@ -39,8 +39,12 @@ export interface UndoStack {
    * was: still to be undone when its change stands, still to be redone when not.
    */
   putBack(entry: StackEntry, stands: boolean): void
-  /** What a redo would bring back. */
-  readonly next: StackEntry | null
+  /** Undoes what the last `undo()` or `redo()` of the entry did to the stack. */
+  takeBack(entry: StackEntry, direction: 'undo' | 'redo'): void
+  /** Counts entries, undos and redos, so that one can be told to be the older. */
+  readonly time: number
+  /** When the author last made an edit. */
+  readonly lastEdit: number
   readonly canUndo: boolean
   readonly canRedo: boolean
   readonly entries: readonly StackEntry[]
@@ -85,30 +89,48 @@ export function historyBatches(
 export function createUndoStack(): UndoStack {
   const past: StackEntry[] = []
   const future: StackEntry[] = []
-  /** When each entry was last undone or redone, to put several back in order. */
+  let time = 0
+  let lastEdit = 0
+  /** When each entry was made, which is the order of both lists. */
+  const made = new WeakMap<StackEntry, number>()
+  /** When each entry was last undone or redone. */
   const taken = new WeakMap<StackEntry, number>()
-  /** Entries handed back: when they were taken, and how many were by their return. */
-  const returned = new WeakMap<StackEntry, { order: number; takes: number }>()
-  let takes = 0
   const version = shallowRef(0)
   const bump = (): void => {
     version.value += 1
   }
 
-  /** How many undos and redos were asked before each of the author's own edits. */
-  const made = new WeakMap<StackEntry, number>()
-  let lastMade = -1
   const push = (entry: StackEntry): void => {
-    if (entry.origin === 'author') {
-      made.set(entry, takes)
-      lastMade = takes
-    }
+    made.set(entry, ++time)
+    if (entry.origin === 'author') lastEdit = time
     past.push(entry)
     if (past.length > MAX_ENTRIES) past.shift()
     future.length = 0
     bump()
   }
 
+  const remove = (entry: StackEntry): void => {
+    for (const list of [past, future]) {
+      const at = list.indexOf(entry)
+      if (at !== -1) list.splice(at, 1)
+    }
+    bump()
+  }
+
+  /** Moves an entry to its place by age: newest last in `past`, first in `future`. */
+  const place = (
+    entry: StackEntry,
+    to: StackEntry[],
+    passes: (other: StackEntry) => boolean = () => true,
+  ): void => {
+    remove(entry)
+    const nearer = (other: StackEntry): boolean =>
+      to === past ? made.get(other)! > made.get(entry)! : made.get(other)! < made.get(entry)!
+    let at = to.length
+    while (at > 0 && nearer(to[at - 1]!) && passes(to[at - 1]!)) at -= 1
+    to.splice(at, 0, entry)
+    bump()
+  }
   return {
     authorStep(label) {
       let entry: StackEntry | null = null
@@ -134,11 +156,7 @@ export function createUndoStack(): UndoStack {
         },
         drop(file) {
           if (!entry?.files.delete(file) || entry.files.size) return
-          for (const list of [past, future]) {
-            const at = list.indexOf(entry)
-            if (at !== -1) list.splice(at, 1)
-          }
-          bump()
+          remove(entry)
         },
       }
     },
@@ -179,13 +197,14 @@ export function createUndoStack(): UndoStack {
           merged.files.set(file, slot)
         }
       }
+      made.set(merged, made.get(run.at(-1)!)!)
       past.splice(start, run.length, merged)
       bump()
     },
     undo() {
       const entry = past.pop() ?? null
       if (entry) {
-        taken.set(entry, ++takes)
+        taken.set(entry, ++time)
         future.push(entry)
         bump()
       }
@@ -194,42 +213,32 @@ export function createUndoStack(): UndoStack {
     redo() {
       const entry = future.pop() ?? null
       if (entry) {
-        taken.set(entry, ++takes)
+        taken.set(entry, ++time)
         past.push(entry)
         bump()
       }
       return entry
     },
     putBack(entry, stands) {
-      for (const list of [past, future]) {
-        const at = list.indexOf(entry)
-        if (at !== -1) list.splice(at, 1)
-      }
-      const order = taken.get(entry)
-      // A new edit by the author ends what could be redone before it, also when
-      // the redo was still under way.
-      const over = !stands && order !== undefined && lastMade >= order
-      // And an edit that was refused itself has left nothing to undo.
-      if (order !== undefined && !over && entry.files.size) {
-        // On top, also when somebody else's edit landed in the meantime: the key
-        // that asked for it should find it. Only what the author did after asking
-        // is newer, and several come back in their old order.
-        const list = stands ? past : future
-        const above = (other: StackEntry): boolean => {
-          if ((made.get(other) ?? -1) >= order) return true
-          const back = returned.get(other)
-          return back !== undefined && back.order < order && back.takes >= order
-        }
-        let at = list.length
-        while (at > 0 && above(list[at - 1]!)) at -= 1
-        list.splice(at, 0, entry)
-        returned.set(entry, { order, takes })
-      }
-      bump()
+      const asked = taken.get(entry) ?? 0
+      // An edit that was refused itself has left nothing to undo. And a new edit
+      // by the author ends what could be redone before it, also when the redo
+      // was still under way.
+      if (!entry.files.size || (!stands && lastEdit > asked)) return remove(entry)
+      // Above somebody else's edit that landed in the meantime: the key that
+      // asked for it should find it.
+      const arrived = (other: StackEntry): boolean =>
+        other.origin !== 'author' && made.get(other)! > asked
+      place(entry, stands ? past : future, (other) => !arrived(other))
     },
-    get next() {
-      void version.value
-      return future.at(-1) ?? null
+    takeBack(entry, direction) {
+      place(entry, direction === 'undo' ? past : future)
+    },
+    get time() {
+      return time
+    },
+    get lastEdit() {
+      return lastEdit
     },
     get canUndo() {
       void version.value
@@ -258,10 +267,12 @@ export interface HistoryStep {
 export interface HistoryRunner {
   request(direction: HistoryStep['direction']): void
   /**
-   * The edit turned out to have changed nothing, so it leaves the history. An
-   * undo of it that still waits is meant for the change before it.
+   * One page of an edit changed nothing, and with its last page the edit leaves
+   * the history. An undo of it may be waiting. When the edit was refused, that
+   * undo has what it wanted. When the page already said the same (`same`), the
+   * author saw no edit, so the undo is meant for the change before it.
    */
-  skip(edit: AuthorStep, file: string): void
+  drop(edit: AuthorStep, file: string, same: boolean): void
   /** Call once per step that was sent. `written` is false when it changed nothing. */
   answered(step: HistoryStep, written: boolean): void
 }
@@ -270,10 +281,10 @@ export interface HistoryRunner {
  * Keeps the stack true to the files while undos and redos are under way.
  *
  * Every step is sent at once, so that it keeps its place among the edits made
- * before and after it. A step is only worth sending when the one before it on
- * the same entry worked: after a refused undo there is nothing to redo, and a
- * redo anyway could make a second copy of a layer that never left. So that one
- * is withdrawn, which it still can be, because it waits for the same page.
+ * before and after it. What it was sent for can turn out wrong: an undo before
+ * it was refused, or the edit it undoes changed nothing. The steps behind it
+ * then point at the wrong entries. They still wait for the same page, so they
+ * are withdrawn, and the same keys are asked again of the history as it is.
  */
 export function createHistoryRunner(
   stack: UndoStack,
@@ -282,57 +293,106 @@ export function createHistoryRunner(
   /** Takes back a step that has not left yet. False when it has. */
   withdraw: (step: HistoryStep) => boolean,
 ): HistoryRunner {
-  /** The unanswered steps of each entry, in the order they were asked. */
-  const open = new Map<StackEntry, HistoryStep[]>()
+  type Direction = HistoryStep['direction']
+  type Step = HistoryStep & { at: number }
+  /** The unanswered steps, in the order they were asked. */
+  const open: Step[] = []
   /** For an entry with steps under way: whether its change is in the files now. */
   const stands = new WeakMap<StackEntry, boolean>()
   /** And whether it will be if all of them work, which is where the stack has it. */
   const asked = new WeakMap<StackEntry, boolean>()
 
-  const request = (direction: HistoryStep['direction']): void => {
+  const busy = (entry: StackEntry): boolean => open.some((step) => step.entry === entry)
+
+  const request = (direction: Direction): void => {
     const entry = stack[direction]()
     if (!entry) return
-    const step: HistoryStep = { entry, direction }
-    const steps = open.get(entry)
-    if (steps) steps.push(step)
-    else {
-      open.set(entry, [step])
-      stands.set(entry, direction === 'undo')
-    }
+    if (!busy(entry)) stands.set(entry, direction === 'undo')
     asked.set(entry, direction === 'redo')
+    const step: Step = { entry, direction, at: stack.time }
+    open.push(step)
     send(step)
+  }
+
+  /** Once nothing more is asked of an entry, its place follows from the files. */
+  const settle = (entry: StackEntry): void => {
+    const stood = stands.get(entry)!
+    if (!busy(entry) && stood !== asked.get(entry)) stack.putBack(entry, stood)
+  }
+
+  /** Withdraws those of the steps that still wait, and returns them. */
+  const pull = (steps: readonly Step[]): Step[] => {
+    const pulled: Step[] = []
+    for (const step of [...steps].reverse()) {
+      if (!withdraw(step)) continue
+      open.splice(open.indexOf(step), 1)
+      stack.takeBack(step.entry, step.direction)
+      asked.set(step.entry, step.direction === 'undo')
+      pulled.unshift(step)
+    }
+    return pulled
+  }
+
+  /** The step that asks for the opposite of one that came to nothing. */
+  const answerTo = (direction: Direction, later: readonly Step[]): Step | undefined => {
+    let depth = 0
+    return later.find((step) => {
+      if (step.direction === direction) depth += 1
+      else if (depth-- === 0) return true
+      return false
+    })
+  }
+
+  /** Whether the author made an edit after these, which then may not pass it. */
+  const overtaken = (steps: readonly Step[]): boolean =>
+    steps.length > 0 && stack.lastEdit > steps[0]!.at
+
+  /** Withdraws the entry's next step if it asks for what is already so. */
+  const cancelNext = (entry: StackEntry): void => {
+    const next = open.find((step) => step.entry === entry)
+    if (next && (next.direction === 'redo') === stands.get(entry) && withdraw(next)) {
+      open.splice(open.indexOf(next), 1)
+    }
   }
 
   return {
     request,
-    skip(edit, file) {
+    drop(edit, file, same) {
       const { entry } = edit
-      const steps = entry && open.get(entry)
-      // On several pages the rest of it did change something.
-      if (!entry || !steps || entry.files.size > 1) return edit.drop(file)
-      const undone = stack.next === entry
-      if (!steps.every(withdraw)) return
-      open.delete(entry)
+      const first = open.findIndex((step) => step.entry === entry)
+      // On several pages the rest of it may have changed something.
+      if (!entry || first === -1 || entry.files.size > 1) return edit.drop(file)
+      const later = open.slice(first)
+      if (overtaken(later)) {
+        for (const step of later) {
+          if (step.entry === entry && withdraw(step)) open.splice(open.indexOf(step), 1)
+        }
+        return edit.drop(file)
+      }
+      const undo = same ? undefined : later[0]
+      const redo = undo && answerTo(undo.direction, later.slice(1))
+      const pulled = pull(later)
       edit.drop(file)
-      if (undone) request('undo')
+      for (const step of pulled) if (step !== undo && step !== redo) request(step.direction)
     },
     answered(step, written) {
+      const at = open.indexOf(step as Step)
+      if (at === -1) return
+      open.splice(at, 1)
       const { entry, direction } = step
-      const steps = open.get(entry)
-      const at = steps?.indexOf(step) ?? -1
-      if (!steps || at === -1) return
-      steps.splice(at, 1)
-      if (written) stands.set(entry, direction === 'redo')
-      else {
-        const next = steps[at]
-        const pointless = next && (next.direction === 'redo') === stands.get(entry)
-        if (pointless && withdraw(next)) steps.splice(steps.indexOf(next), 1)
+      if (written) {
+        stands.set(entry, direction === 'redo')
+        return settle(entry)
       }
-      if (steps.length) return
-      open.delete(entry)
-      // Nothing more is asked of it, so its place follows from the files.
-      const stood = stands.get(entry)!
-      if (stood !== asked.get(entry)) stack.putBack(entry, stood)
+      const later = open.slice(at)
+      if (overtaken(later)) {
+        cancelNext(entry)
+        return settle(entry)
+      }
+      const opposite = answerTo(direction, later)
+      const pulled = pull(later)
+      settle(entry)
+      for (const other of pulled) if (other !== opposite) request(other.direction)
     },
   }
 }

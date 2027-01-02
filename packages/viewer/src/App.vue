@@ -1066,12 +1066,12 @@ const channel = createPatchChannel({
     // Nothing was written, so there is nothing to undo. An edit lost with the
     // connection may have been, and keeps its step.
     const recorded = unanswered.get(entry.patchId)
-    if (outcome !== 'dropped') recorded?.step.drop(recorded.file)
     unanswered.delete(entry.patchId)
     landed.delete(entry.patchId)
     pendingInverse.delete(entry.patchId)
     dropPrediction(entry.patchId)
-    // Last, because it can withdraw a redo that was waiting for this.
+    // Last, because these ask again for what was waiting for this.
+    if (recorded && outcome !== 'dropped') undoRuns.drop(recorded.step, recorded.file, false)
     historyAnswered(entry.patchId, !retryable)
   },
   onNotice: (next) => (patchNotice.value = next),
@@ -1283,7 +1283,7 @@ function changedNothing(patchId: string): void {
   const page = recorded && pages.value.get(recorded.file)
   if (recorded && page) {
     correctInverse(patchId, page)
-    undoRuns.skip(recorded.step, recorded.file)
+    undoRuns.drop(recorded.step, recorded.file, true)
   }
   pendingInverse.delete(patchId)
   pendingCollections.delete(patchId)
