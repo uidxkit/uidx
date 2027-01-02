@@ -239,7 +239,27 @@ export class FileSession {
     return run
   }
 
+  /**
+   * Keeps the page still for an edit that spans several: resolves once all that
+   * was asked for so far has landed, and whatever comes next waits until the
+   * returned function is called.
+   */
+  async hold(): Promise<() => void> {
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const before = this.queue
+    this.queue = before.then(() => held)
+    await before
+    return release
+  }
+
   private async patchNow(request: PatchRequest): Promise<ServerMessage> {
+    const prepared = this.prepare(request)
+    return 'type' in prepared ? prepared : this.commit(request, prepared.doc)
+  }
+
+  /** What the page would become, or the answer that refuses the edit. Writes nothing. */
+  prepare(request: PatchRequest): { doc: UidxDocument } | ServerMessage {
     const state = this.state
     const { patchId } = request
 
@@ -273,6 +293,14 @@ export class FileSession {
     } catch (err) {
       return this.refuse(patchId, (err as Error).message)
     }
+    return { doc }
+  }
+
+  /** Writes what `prepare` made. The page must not have changed in between. */
+  async commit(request: PatchRequest, doc: UidxDocument): Promise<ServerMessage> {
+    const state = this.state
+    const { patchId } = request
+    if (state.kind !== 'ok') return this.refuse(patchId, 'this page does not currently parse')
     const next = doc.source
 
     // A patch that changes nothing is not a revision. Dragging a value back to

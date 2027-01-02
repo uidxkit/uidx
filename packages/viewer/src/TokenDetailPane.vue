@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { Dependent } from '@uidx/schema'
 import type { TokenRow } from './tokens-view-model'
 import TokenSpecimen from './TokenSpecimen.vue'
@@ -23,6 +23,8 @@ const props = defineProps<{
   deleteWarnings: readonly Dependent[]
   /** Why delete is unavailable (a broken chain), or null when it may run. */
   deleteBlocked: string | null
+  /** Why the token can't take this name, or null. Only the shell sees every page. */
+  nameProblem?: (name: string) => string | null
 }>()
 
 const emit = defineEmits<{
@@ -35,6 +37,18 @@ const emit = defineEmits<{
 
 const confirming = ref<'rename' | 'delete' | null>(null)
 const newName = ref('')
+/** Why the last Rename was refused. The field stays open with what was typed. */
+const refusal = ref<string | null>(null)
+
+// The pane is reused for the next token, and a name typed for one token must
+// not be one Enter away from landing on another.
+watch(
+  () => props.row.address,
+  () => {
+    confirming.value = null
+    refusal.value = null
+  },
+)
 
 const files = computed(() => new Set(props.dependents.map((d) => d.file)).size)
 
@@ -53,16 +67,19 @@ function plural(n: number): string {
 
 function startRename(): void {
   newName.value = props.row.name
+  refusal.value = null
   confirming.value = 'rename'
 }
 
 function go(): void {
   const what = confirming.value
-  confirming.value = null
-  if (what === 'rename') {
-    const name = newName.value.trim()
-    if (name && name !== props.row.name) emit('rename', name)
+  const name = newName.value.trim()
+  if (what === 'rename' && name !== props.row.name) {
+    refusal.value = props.nameProblem?.(name) ?? null
+    if (refusal.value) return
   }
+  confirming.value = null
+  if (what === 'rename' && name && name !== props.row.name) emit('rename', name)
   if (what === 'delete') emit('delete')
 }
 
@@ -150,7 +167,14 @@ function describe(dependent: Dependent): string {
     <div v-if="confirming" class="confirm">
       <template v-if="confirming === 'rename'">
         <p>Every reference below is rewritten to the new name:</p>
-        <input v-model="newName" @keydown.enter="go" />
+        <input
+          v-model="newName"
+          aria-label="New token name"
+          :aria-invalid="refusal !== null"
+          @input="refusal = null"
+          @keydown.enter="go"
+        />
+        <p v-if="refusal" class="refusal" role="alert">{{ refusal }}</p>
       </template>
       <template v-else>
         <p>Each dependent below keeps the value it currently shows, then the token goes:</p>
@@ -348,6 +372,16 @@ h3 {
   margin-bottom: var(--gap-sm);
   padding: 3px 6px;
   width: 100%;
+}
+
+.confirm input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.confirm .refusal {
+  color: var(--danger-text);
+  margin: 0 0 var(--gap-sm);
+  overflow-wrap: anywhere;
 }
 
 .flatten-warning {

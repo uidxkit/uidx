@@ -267,3 +267,65 @@ describe('patch channel', () => {
     expect(send).not.toHaveBeenCalled()
   })
 })
+
+describe('an edit over several pages', () => {
+  const edit = (file: string) => ({ file, baseRevision: 1, patches: [PATCH] })
+  const applied = (file: string, patchId: string, revision: number): ServerMessage =>
+    ({ type: 'patch:applied', file, patchId, revision }) as ServerMessage
+
+  it('goes out as one message with a part per page, each answered by its id', () => {
+    const { channel, sent, rollbacks } = harness()
+    expect(
+      channel.dispatchAll([edit('a.uidx'), { ...edit('x'), patches: [] }, edit('b.uidx')]),
+    ).toEqual(['p1', null, 'p2'])
+    expect(sent).toEqual([
+      {
+        type: 'pages:patch',
+        parts: [
+          { ...edit('a.uidx'), patchId: 'p1' },
+          { ...edit('b.uidx'), patchId: 'p2' },
+        ],
+      },
+    ])
+    channel.accept(applied('a.uidx', 'p1', 2))
+    channel.accept({
+      type: 'patch:rejected',
+      file: 'b.uidx',
+      patchId: 'p2',
+      revision: 1,
+      reason: 'taken',
+    } as ServerMessage)
+    expect(channel.pending).toBe(0)
+    expect(rollbacks.map((r) => r.inFlight.file)).toEqual(['b.uidx'])
+  })
+
+  it('waits until every page is free, and takes the revisions they are at by then', () => {
+    const { channel, sent } = harness()
+    channel.dispatch('a.uidx', 1, [PATCH])
+    channel.dispatch('b.uidx', 1, [PATCH])
+    channel.dispatchAll([edit('a.uidx'), edit('b.uidx')])
+    channel.dispatch('b.uidx', 1, [PATCH])
+    expect(sent).toHaveLength(2)
+    channel.accept(applied('a.uidx', 'p1', 2))
+    expect(sent).toHaveLength(2)
+    channel.accept(applied('b.uidx', 'p2', 5))
+    expect(sent).toHaveLength(3)
+    expect(sent[2]).toMatchObject({
+      type: 'pages:patch',
+      parts: [
+        { file: 'a.uidx', baseRevision: 2 },
+        { file: 'b.uidx', baseRevision: 5 },
+      ],
+    })
+    // The edit made after it still waits for its page.
+    channel.accept(applied('b.uidx', 'p4', 6))
+    expect(sent[3]).toMatchObject({ type: 'node:patch', file: 'b.uidx', baseRevision: 6 })
+  })
+
+  it('is dropped on every page when the connection is down', () => {
+    const { channel, rollbacks } = harness(false)
+    expect(channel.dispatchAll([edit('a.uidx'), edit('b.uidx')])).toEqual([null, null])
+    expect(rollbacks.map((r) => r.outcome)).toEqual(['dropped', 'dropped'])
+    expect(channel.pending).toBe(0)
+  })
+})

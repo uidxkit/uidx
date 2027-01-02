@@ -356,6 +356,30 @@ describe('LayersPane', () => {
       expect(w.find('.rename-input').exists()).toBe(false)
     })
 
+    it('says why a name is refused and keeps the field open', async () => {
+      const nameProblem = (_: string, name: string) => (name === 'Taken' ? 'Already taken' : null)
+      const w = mount(LayersPane, { props: { doc: DOC, selection: [], nameProblem } })
+      const input = await startRename(w, 'Button/Primary#container/icon')
+      const label = '[data-address="Button/Primary#container/icon"] .label'
+      expect(w.find(label).exists()).toBe(false)
+      await input.setValue('Taken')
+      await input.trigger('keydown', { key: 'Enter' })
+      expect(w.emitted('patches')).toBeUndefined()
+      expect(w.get('.refusal').text()).toBe('Already taken')
+      // The field stands in for the label, with the message up as well.
+      expect(w.find(label).exists()).toBe(false)
+
+      await input.setValue('label')
+      expect(w.find('.refusal').exists()).toBe(false)
+      await input.trigger('keydown', { key: 'Enter' })
+      expect(w.get('.refusal').text()).toBe('There is already a layer called label here')
+
+      await input.setValue('Taken')
+      await input.trigger('blur')
+      expect(w.emitted('patches')).toBeUndefined()
+      expect(w.find('.rename-input').exists()).toBe(false)
+    })
+
     /**
      * A blur that cannot commit — here, a name a sibling already has — reverts
      * rather than leaving a red input the author has already clicked away

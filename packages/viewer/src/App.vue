@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { rootFontSizeOf, type UidxNode } from '@uidx/format'
+import { rootFontSizeOf, type UidxNode, tokenNameProblem } from '@uidx/format'
 import {
   computed,
   nextTick,
@@ -53,7 +53,12 @@ import FontsPane from './FontsPane.vue'
 import { fontGeneration, fontsInFileKey, openFontsKey } from './font-library'
 import WorkspaceStatus from './WorkspaceStatus.vue'
 import { canRemove, componentFrom, remapAddress } from './layer-moves'
-import { componentRenamePlan, offerableComponents } from './component-rename'
+import {
+  componentRenamePlan,
+  componentRenameProblem,
+  offerableComponents,
+  previewRename,
+} from './component-rename'
 import { newSlotFor, slotTargetFor } from './slot-edits'
 import { isDeleteKey, isTextTarget, isTypingTarget, toolFor } from './tool-keys'
 import { createInFlight } from './in-flight'
@@ -916,9 +921,21 @@ const deletePreview = computed(() => {
   }
 })
 
+function tokenRenameProblem(newName: string): string | null {
+  const row = selectedTokenRow.value
+  return row ? tokenNameProblem(pages.value, row.address, newName) : null
+}
+
+/** Why a layer can't take a name another page has a say in, or null. */
+function layerNameProblem(address: string, newName: string): string | null {
+  return entry.value && componentRenameProblem(pages.value, entry.value, address, newName)
+}
+
 function onTokenRename(newName: string): void {
   const row = selectedTokenRow.value
   if (!row) return
+  const problem = tokenRenameProblem(newName)
+  if (problem) return onRefused(problem)
   const plan = renameToken(pages.value, dependents.value, row.address, newName)
   commitAcrossPages(plan.byFile)
   selection.value = [`${row.address.slice(0, row.address.indexOf('#'))}#${newName}`]
@@ -1077,21 +1094,27 @@ const channel = createPatchChannel({
  * Cancelling leaves the file exactly as it was — the rail's optimistic
  * remap of its collapsed set is cosmetic and self-heals on the next rename.
  */
-const pendingRename = shallowRef<{
-  from: string
-  to: string
-  plan: import('@uidx/schema').RefactorPlan
-} | null>(null)
+const pendingRename = shallowRef<{ file: string; from: string; to: string } | null>(null)
+/**
+ * Worked out again whenever a page changes: another window can take the name,
+ * or place one more instance, while the dialog waits for its answer.
+ */
+const renamePreview = computed(() => {
+  const pending = pendingRename.value
+  return (
+    pending && previewRename(pages.value, dependents.value, pending.file, pending.from, pending.to)
+  )
+})
 
 function commitPatches(patches: UidxPatch[]): void {
   const page = entry.value
   if (page === null || revision.value === null) return
   // A lone set-name on an instantiated component is not one page's edit: the
   // engine rewrites every instance, and the author sees the radius first.
-  const plan = componentRenamePlan(pages.value, dependents.value, patches)
+  const plan = componentRenamePlan(pages.value, dependents.value, page, patches)
   if (plan) {
     const patch = patches[0] as { address: string; value: string }
-    pendingRename.value = { from: patch.address, to: patch.value, plan }
+    pendingRename.value = { file: page, from: patch.address, to: patch.value }
     return
   }
   dispatch(page, patches, true)
@@ -1151,35 +1174,49 @@ function withText(
  * screen, not the confirmed value both started from.
  */
 function dispatch(file: string, patches: readonly UidxPatch[], record: boolean): string | null {
-  const at = revisions.value.get(file)
-  const base = pages.value.get(file)
-  if (at === undefined || !base) return null
-  const baseline = file === entry.value ? (shown.value ?? base) : base
-  let inverse: UidxPatch[] | null = null
-  if (record) {
-    try {
-      inverse = inversePatches(withText(file, baseline, patches), patches)
-    } catch {
-      inverse = null // a batch we cannot invert up front; the confirmation will
+  return dispatchAll([[file, patches]], record)[0] ?? null
+}
+
+/** `dispatch` for an edit over several pages, which the server takes as one. */
+function dispatchAll(
+  batches: readonly (readonly [file: string, patches: readonly UidxPatch[]])[],
+  record: boolean,
+): (string | null)[] {
+  const edits = batches.flatMap(([file, patches]) => {
+    const at = revisions.value.get(file)
+    const base = pages.value.get(file)
+    if (at === undefined || !base) return []
+    const baseline = file === entry.value ? (shown.value ?? base) : base
+    let inverse: UidxPatch[] | null = null
+    if (record) {
+      try {
+        inverse = inversePatches(withText(file, baseline, patches), patches)
+      } catch {
+        inverse = null // a batch we cannot invert up front; the confirmation will
+      }
     }
-  }
-  const patchId = channel.dispatch(file, at, patches, base)
-  if (!patchId) return null
-  if (file === entry.value) inFlight.push(patchId, patches)
-  if (!record) historyPatchIds.add(patchId)
-  else if (inverse) undoStack.pushAuthor(file, [...patches], inverse, labelFor(patches))
-  else pendingInverse.set(patchId, { file, forward: [...patches], before: base })
-  return patchId
+    return [{ file, baseRevision: at, patches, baseDoc: base, inverse }]
+  })
+  const ids = channel.dispatchAll(edits)
+  edits.forEach(({ file, patches, baseDoc, inverse }, i) => {
+    const patchId = ids[i]
+    if (!patchId) return
+    if (file === entry.value) inFlight.push(patchId, patches)
+    if (!record) historyPatchIds.add(patchId)
+    else if (inverse) undoStack.pushAuthor(file, [...patches], inverse, labelFor(patches))
+    else pendingInverse.set(patchId, { file, forward: [...patches], before: baseDoc })
+  })
+  return ids
 }
 
 function applyHistory(item: StackEntry, direction: 'undo' | 'redo'): void {
   const open = entry.value
   const files = [...item.files.keys()].sort((a, b) => Number(a === open) - Number(b === open))
-  for (const file of files) {
-    const patches =
-      direction === 'undo' ? item.files.get(file)!.inverse : item.files.get(file)!.forward
-    if (patches.length) dispatch(file, patches, false)
-  }
+  const batches = files.map((file) => {
+    const { inverse, forward } = item.files.get(file)!
+    return [file, direction === 'undo' ? inverse : forward] as const
+  })
+  dispatchAll(batches, false)
 }
 
 function undo(): void {
@@ -1193,19 +1230,19 @@ function redo(): void {
 }
 
 function confirmComponentRename(): void {
-  const pending = pendingRename.value
-  if (!pending) return
+  const plan = renamePreview.value?.plan
+  if (!plan) return
   pendingRename.value = null
-  commitAcrossPages(pending.plan.byFile)
+  commitAcrossPages(plan.byFile)
 }
 
 /**
  * One edit that lands in several files (story F9).
  *
- * Deliberately several envelopes rather than one: C1's envelope is
- * page-addressed and carries the revision it was written against, and two pages
- * do not share a revision. So this is not atomic across files, and cannot be —
- * a rename whose second envelope goes stale leaves the document briefly
+ * One message with a part per page: each part carries the revision its page was
+ * at, and is answered on its own, because two pages do not share a revision. The
+ * server writes all of them or, when a name was taken or a page moved on in the
+ * meantime, none. Only a write that fails halfway leaves the document
  * disagreeing with itself, which `uidx check` reports precisely (UIDX405-407)
  * rather than leaving anyone to guess.
  *
@@ -1227,11 +1264,10 @@ function onRefused(reason: string): void {
 function commitAcrossPages(byFile: ReadonlyMap<string, readonly UidxPatch[]>): void {
   const open = entry.value
   const files = [...byFile.keys()].sort((a, b) => Number(a === open) - Number(b === open))
-  for (const file of files) {
-    const patches = byFile.get(file)
-    if (!patches?.length) continue
-    dispatch(file, patches, true)
-  }
+  dispatchAll(
+    files.map((file) => [file, byFile.get(file) ?? []] as const),
+    true,
+  )
 }
 
 function onPreview(address: string, prop: string, value: JsonValue): void {
@@ -1631,28 +1667,45 @@ onUnmounted(() => socket.close())
     />
 
     <!-- Spec §14: the rename waits here until its radius has been seen. -->
-    <div v-if="pendingRename" class="rename-confirm" role="dialog" aria-modal="true">
+    <div
+      v-if="pendingRename && renamePreview"
+      class="rename-confirm"
+      role="dialog"
+      aria-modal="true"
+    >
       <div class="rename-card">
-        <p>
-          Rename <strong>{{ pendingRename.from }}</strong> to
-          <strong>{{ pendingRename.to }}</strong> — updates
-          {{ pendingRename.plan.dependents.length }} instance{{
-            pendingRename.plan.dependents.length === 1 ? '' : 's'
-          }}
-          in {{ new Set(pendingRename.plan.dependents.map((d) => d.file)).size }} file{{
-            new Set(pendingRename.plan.dependents.map((d) => d.file)).size === 1 ? '' : 's'
-          }}:
+        <p v-if="renamePreview.problem" class="rename-problem" role="alert">
+          {{ renamePreview.problem }}
         </p>
-        <ul>
-          <li
-            v-for="dependent in pendingRename.plan.dependents"
-            :key="dependent.file + dependent.address"
-          >
-            {{ dependent.address }} — {{ dependent.file }}
-          </li>
-        </ul>
+        <template v-else-if="renamePreview.plan">
+          <p>
+            Rename <strong>{{ pendingRename.from }}</strong> to
+            <strong>{{ pendingRename.to }}</strong> — updates
+            {{ renamePreview.plan.dependents.length }} instance{{
+              renamePreview.plan.dependents.length === 1 ? '' : 's'
+            }}
+            in {{ new Set(renamePreview.plan.dependents.map((d) => d.file)).size }} file{{
+              new Set(renamePreview.plan.dependents.map((d) => d.file)).size === 1 ? '' : 's'
+            }}:
+          </p>
+          <ul>
+            <li
+              v-for="dependent in renamePreview.plan.dependents"
+              :key="dependent.file + dependent.address"
+            >
+              {{ dependent.address }} — {{ dependent.file }}
+            </li>
+          </ul>
+        </template>
         <div class="rename-actions">
-          <button type="button" class="go" @click="confirmComponentRename">Rename</button>
+          <button
+            type="button"
+            class="go"
+            :disabled="renamePreview.problem !== null"
+            @click="confirmComponentRename"
+          >
+            Rename
+          </button>
           <button type="button" @click="pendingRename = null">Cancel</button>
         </div>
       </div>
@@ -1731,6 +1784,7 @@ onUnmounted(() => socket.close())
             :doc="sceneDoc"
             :selection="selection"
             :components="components"
+            :name-problem="layerNameProblem"
             :vector-editing="vertexEditing"
             :writable="connection === 'open'"
             @edit-vector="editVector"
@@ -1851,6 +1905,7 @@ onUnmounted(() => socket.close())
             :dependents="selectedTokenDeps"
             :delete-warnings="deletePreview?.plan?.flattened ?? []"
             :delete-blocked="deletePreview?.blocked ?? null"
+            :name-problem="tokenRenameProblem"
             @close="selection = []"
             @jump="onTokenJump"
             @rename="onTokenRename"
@@ -2009,6 +2064,14 @@ onUnmounted(() => socket.close())
   list-style: none;
   margin: 0 0 var(--pad);
   padding: 0;
+}
+.rename-problem {
+  color: var(--danger-text);
+  overflow-wrap: anywhere;
+}
+.rename-actions button:disabled {
+  cursor: default;
+  opacity: 0.5;
 }
 .rename-actions {
   display: flex;

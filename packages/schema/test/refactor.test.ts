@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { applyPatches, inversePatches, parseOrThrow, type UidxDocument } from '@uidx/format'
+import {
+  applyPatches,
+  componentNameProblem,
+  inversePatches,
+  parseOrThrow,
+  tokenNameProblem,
+  type UidxDocument,
+} from '@uidx/format'
 
 import { buildTokenIndex } from '../src/token-index.js'
 import { buildDependentsIndex } from '../src/symbol-deps.js'
@@ -388,5 +395,72 @@ describe('renameComponent', () => {
       prop: 'props',
       value: { icon: 'Icon/Tick' },
     })
+  })
+})
+
+describe('a name that can not be taken', () => {
+  it('refuses a token name its collection already has, and plans nothing', () => {
+    const message = 'There is already a token called lonely in palette'
+    expect(tokenNameProblem(pages, 'palette#blue-500', 'lonely')).toBe(message)
+    expect(() => renameToken(pages, deps(), 'palette#blue-500', 'lonely')).toThrow(message)
+  })
+
+  it('allows a name only another collection has, and the name the token holds', () => {
+    expect(tokenNameProblem(pages, 'palette#blue-500', 'brand')).toBeNull()
+    expect(tokenNameProblem(pages, 'palette#blue-500', 'blue-500')).toBeNull()
+  })
+
+  it('finds the collection in another tokens page too', () => {
+    const more = doc(
+      'more',
+      `<Tokens>
+  <Collection name="palette">
+    <Variable name="red" type="FLOAT" value={1} />
+  </Collection>
+</Tokens>`,
+    )
+    const both = new Map([...pages, ['more.uidx', more]])
+    expect(tokenNameProblem(both, 'palette#blue-500', 'red')).toContain('already a token')
+  })
+
+  it.each(['a#b', 'a/b', 'a}b', '{a}', '', '  ', ' a'])('refuses the token name %j', (name) => {
+    expect(tokenNameProblem(pages, 'palette#blue-500', name)).not.toBeNull()
+    expect(() => renameToken(pages, deps(), 'palette#blue-500', name)).toThrow()
+  })
+
+  it('refuses a component name any page already has', () => {
+    const lib = new Map([
+      ['a.uidx', doc('a', `<Page><Component name="Card"><Frame name="r" /></Component></Page>`)],
+      ['b.uidx', doc('b', `<Page><Component name="Row"><Frame name="r" /></Component></Page>`)],
+    ])
+    const message = 'There is already a component called Row'
+    expect(componentNameProblem(lib, 'Card', 'Row')).toBe(message)
+    expect(() => renameComponent(lib, buildDependentsIndex(lib), 'Card', 'Row')).toThrow(message)
+    expect(componentNameProblem(lib, 'Card', 'App/Card')).toBeNull()
+    for (const name of ['a#b', '{a}', '']) {
+      expect(componentNameProblem(lib, 'Card', name)).not.toBeNull()
+    }
+  })
+})
+
+describe('the page a component is renamed on', () => {
+  const card = '<Page><Component name="Card"><Frame name="r" /></Component></Page>'
+  const all = new Map([
+    ['a.uidx', doc('a', card)],
+    ['frame.uidx', doc('frame', '<Page><Frame name="Card" /></Page>')],
+    ['use.uidx', doc('use', '<Page><Instance name="i" component="Card" /></Page>')],
+  ])
+
+  it.each(['frame.uidx', 'nowhere.uidx'])('has to declare it: %s does not', (file) => {
+    const index = buildDependentsIndex(all)
+    expect(() => renameComponent(all, index, 'Card', 'Knob', file)).toThrow(`in ${file}`)
+    expect(renameComponent(all, index, 'Card', 'Knob', 'a.uidx').dependents).toHaveLength(1)
+  })
+
+  it('is the only one that changes when another declares the name as well', () => {
+    const twice = new Map([...all, ['b.uidx', doc('b', card)]])
+    const plan = renameComponent(twice, buildDependentsIndex(twice), 'Card', 'Knob', 'b.uidx')
+    expect([...plan.byFile.keys()]).toEqual(['b.uidx'])
+    expect(plan.dependents).toEqual([])
   })
 })

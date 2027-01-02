@@ -28,6 +28,11 @@ const props = defineProps<{
    * is what the rail showed before instances existed.
    */
   components?: ReadonlyMap<string, UidxNode>
+  /**
+   * Why a layer can't take a name, or null. Asked of the shell because a
+   * component's name has to be free in every page, and this pane has one.
+   */
+  nameProblem?: (address: string, name: string) => string | null
 }>()
 
 /**
@@ -298,6 +303,8 @@ function toggleVisible(row: LayerRow): void {
 const editing = ref<string | null>(null)
 const draft = ref('')
 const invalid = ref<string | null>(null)
+/** Why the name was refused, shown under the field. */
+const refusal = ref('')
 
 function startRename(row: LayerRow): void {
   // The root <Page>'s name is the frontmatter `id`, not a `name` attribute.
@@ -324,6 +331,11 @@ function remapCollapsed(oldAddress: string, newAddress: string): void {
   )
 }
 
+/** What the shell holds against the typed name: another page may have it already. */
+function renameProblem(row: LayerRow): string | null {
+  return props.nameProblem?.(row.address, draft.value.trim()) ?? null
+}
+
 function commitRename(row: LayerRow): void {
   if (!props.doc) return
   // Typing the name it already has is not a refusal — there is nothing to
@@ -332,9 +344,15 @@ function commitRename(row: LayerRow): void {
   if (draft.value.trim() === row.name) return cancelRename(row.address)
 
   const patch = renameFor(props.doc, row.address, draft.value)
-  if (!patch) {
+  const problem = renameProblem(row)
+  if (!patch || problem) {
     // Refused before the write rather than after: the patcher would reject a
     // duplicate name too, but only once the edit had already left the rail.
+    refusal.value =
+      problem ??
+      (draft.value.trim() === ''
+        ? 'Type a name'
+        : `There is already a layer called ${draft.value.trim()} here`)
     invalid.value = row.address
     return
   }
@@ -380,8 +398,14 @@ function cancelRename(address: string): void {
 function blurRename(row: LayerRow): void {
   if (editing.value !== row.address) return
   const patch = props.doc ? renameFor(props.doc, row.address, draft.value) : null
-  if (!patch && draft.value.trim() !== row.name) return cancelRename(row.address)
+  const refused = !patch || renameProblem(row) !== null
+  if (refused && draft.value.trim() !== row.name) return cancelRename(row.address)
   commitRename(row)
+}
+
+/** Under the last visible row the message would be out of sight. */
+function revealRefusal(vnode: { el: HTMLElement }): void {
+  vnode.el.scrollIntoView?.({ block: 'nearest' })
 }
 
 /**
@@ -527,7 +551,7 @@ function reset(): void {
 
 <template>
   <div ref="scrollEl" class="layers" role="tree" @scroll.passive="onScroll">
-    <div class="spacer" :style="spacerStyle">
+    <div class="spacer" :style="spacerStyle" :data-refusing="invalid !== null">
       <div class="window" :style="windowStyle">
         <div
           v-for="row in rendered"
@@ -579,17 +603,26 @@ function reset(): void {
             />
           </svg>
 
-          <input
-            v-if="editing === row.address"
-            v-model="draft"
-            class="rename-input"
-            @vue:mounted="focusRename"
-            @input="invalid = null"
-            @keydown.enter.stop="commitRename(row)"
-            @keydown.esc.stop="cancelRename(row.address)"
-            @blur="blurRename(row)"
-            @click.stop
-          />
+          <template v-if="editing === row.address">
+            <input
+              v-model="draft"
+              class="rename-input"
+              @vue:mounted="focusRename"
+              @input="invalid = null"
+              @keydown.enter.stop="commitRename(row)"
+              @keydown.esc.stop="cancelRename(row.address)"
+              @blur="blurRename(row)"
+              @click.stop
+            />
+            <p
+              v-if="invalid === row.address"
+              class="refusal"
+              role="alert"
+              @vue:mounted="revealRefusal"
+            >
+              {{ refusal }}
+            </p>
+          </template>
           <!--
         A generated row is shown and does nothing (F3). It has no line in the
         file, so selecting it would fill the inspector with properties no patch
@@ -672,6 +705,10 @@ function reset(): void {
 .spacer {
   position: relative;
   contain: strict;
+}
+.spacer[data-refusing='true'] {
+  /* Lets the message under the last row hang below the list. */
+  contain: layout size;
 }
 .window {
   will-change: transform;
@@ -779,6 +816,23 @@ function reset(): void {
 }
 .row[data-invalid='true'] .rename-input {
   border-color: var(--danger);
+}
+.row[data-invalid='true'] {
+  position: relative;
+}
+.refusal {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: var(--pad);
+  left: calc(var(--pad) + var(--depth) * var(--indent));
+  margin: 0;
+  padding: var(--gap-sm);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--danger-text);
+  overflow-wrap: anywhere;
 }
 .row:hover .eye,
 .row[data-hidden='true'] .eye {

@@ -91,4 +91,39 @@ describe('TokenDetailPane', () => {
     await pane.find('button.deprecate').trigger('click')
     expect(pane.emitted('deprecate')![0]).toEqual([true])
   })
+
+  it('keeps the field open, with the name in it, when the name is refused', async () => {
+    const pane = mounted({
+      nameProblem: (name: string) => (name === 'taken' ? 'There is already one' : null),
+    })
+    await pane.get('.rename').trigger('click')
+    await pane.get('.confirm input').setValue('taken')
+    await pane.get('.go').trigger('click')
+    expect(pane.emitted('rename')).toBeUndefined()
+    expect(pane.get('.refusal').text()).toBe('There is already one')
+    expect((pane.get('.confirm input').element as HTMLInputElement).value).toBe('taken')
+
+    await pane.get('.confirm input').setValue('free')
+    expect(pane.find('.refusal').exists()).toBe(false)
+    await pane.get('.go').trigger('click')
+    expect(pane.emitted('rename')).toEqual([['free']])
+    expect(pane.find('.confirm').exists()).toBe(false)
+  })
+
+  it('drops the spaces around a typed name before it is checked or sent', async () => {
+    const asked: string[] = []
+    const pane = mounted({ nameProblem: (name: string) => (asked.push(name), null) })
+    await pane.get('.rename').trigger('click')
+    await pane.get('.confirm input').setValue('  padded  ')
+    await pane.get('.go').trigger('click')
+    expect(asked).toEqual(['padded'])
+    expect(pane.emitted('rename')).toEqual([['padded']])
+  })
+
+  it('drops a half-typed rename when another token is opened', async () => {
+    const pane = mounted()
+    await pane.get('.rename').trigger('click')
+    await pane.setProps({ row: { ...ROW, address: 'palette#red', name: 'red' } })
+    expect(pane.find('.confirm').exists()).toBe(false)
+  })
 })

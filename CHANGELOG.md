@@ -6,6 +6,11 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+- Renaming a token or a component to a name that is already in use, or that
+  can't be used, is refused before any page changes. A message under the field
+  says why. Before, the layers that used it silently switched to the other token
+  or component.
+
 ## 0.1.20 — 2027-01-01
 
 - Undoing a delete puts the layer back exactly as it was written, with its
