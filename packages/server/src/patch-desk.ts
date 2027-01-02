@@ -12,61 +12,79 @@ export interface PatchDeskOptions {
  * Takes the edits clients send to their pages.
  *
  * A page guards itself: its session writes one edit at a time and refuses one
- * made against an older revision. A token's or component's name belongs to the
- * whole document, though, and two windows can each be right about the page they
- * see and still give two components one name. So renames take turns here, and
- * each is checked against every page as the one before it left them. One that
- * can't go through is refused in full, before any of its pages is written.
+ * made against an older revision. Two kinds of edit need more than that.
+ *
+ * - A token's or component's name belongs to the whole document. Two windows can
+ *   each be right about the page they see and still give two components one name.
+ * - An edit over several pages is only right when all of it lands. Refused on one
+ *   page, it leaves instances of a component that is called something else now.
+ *
+ * So these take turns here, with their pages held still. All of it is worked out
+ * before any of it is written, and when one part can't go through none does.
+ * Only a disk that fails halfway can still split such an edit.
  */
 export class PatchDesk {
-  private renames: Promise<unknown> = Promise.resolve()
+  private turn: Promise<unknown> = Promise.resolve()
 
   constructor(private readonly options: PatchDeskOptions) {}
 
   /** Applies the parts of one edit in order, answering each through `reply`. */
-  apply(parts: readonly PagePatch[], reply: (message: ServerMessage) => void): Promise<void> {
-    if (!parts.some((part) => part.patches.some(isRename))) return this.write(parts, reply)
-    const run = this.renames.then(async () => {
-      const problem = await this.problemWith(parts)
-      if (problem === null) return this.write(parts, reply)
-      for (const part of parts) reply(this.refusal(part, problem))
-    })
-    this.renames = run.catch(() => undefined)
+  async apply(parts: readonly PagePatch[], reply: (message: ServerMessage) => void): Promise<void> {
+    const [only] = parts
+    if (only && parts.length === 1 && !only.patches.some(isRename)) {
+      const session = this.options.session(only.file)
+      reply(session ? await session.patch(only) : this.refusal(only, noPage(only.file)))
+      return
+    }
+    const run = this.turn.then(() => this.applyTogether(parts, reply))
+    this.turn = run.catch(() => undefined)
     return run
   }
 
-  private async write(
+  private async applyTogether(
     parts: readonly PagePatch[],
     reply: (message: ServerMessage) => void,
   ): Promise<void> {
-    for (const part of parts) {
-      const session = this.options.session(part.file)
-      reply(
-        session
-          ? await session.patch(part)
-          : this.refusal(part, `no page "${part.file}" in this document`),
-      )
+    const sessions = new Set(parts.flatMap((part) => this.options.session(part.file) ?? []))
+    const releases = await Promise.all([...sessions].map((session) => session.hold()))
+    try {
+      const ready = this.prepare(parts)
+      if (!Array.isArray(ready)) {
+        // On its own, a page's answer stands: a stale one is sent again.
+        if (parts.length === 1) return reply(ready)
+        const reason = ready.type === 'patch:rejected' ? ready.reason : movedOn(ready)
+        for (const part of parts) reply(this.refusal(part, reason))
+        return
+      }
+      for (const commit of ready) reply(await commit())
+    } finally {
+      for (const release of releases) release()
     }
   }
 
-  private async problemWith(parts: readonly PagePatch[]): Promise<string | null> {
-    // What is already on its way to these pages lands first.
-    for (const part of parts) await this.options.session(part.file)?.settled()
+  /** What writes each part, or the first answer that refuses one. */
+  private prepare(parts: readonly PagePatch[]): (() => Promise<ServerMessage>)[] | ServerMessage {
+    // Names first: "that name is taken" says more than "the page changed", and
+    // both are true for the second of two windows.
     const pages = this.options.pages()
     for (const part of parts) {
-      const renames = part.patches.filter(isRename)
-      if (!renames.length) continue
-      // On its own, a page answers for its revision, and the client can send the
-      // edit again. Here the other pages would be written by then.
-      if (parts.length > 1 && part.baseRevision !== this.options.session(part.file)?.revision) {
-        return `${part.file} changed while this was being renamed, so nothing was. Try again.`
-      }
-      for (const patch of renames) {
+      for (const patch of part.patches) {
         const problem = renameProblem(pages, part.file, patch)
-        if (problem) return problem
+        if (problem) return this.refusal(part, problem)
       }
     }
-    return null
+    const seen = new Set<string>()
+    const ready: (() => Promise<ServerMessage>)[] = []
+    for (const part of parts) {
+      const session = this.options.session(part.file)
+      if (!session) return this.refusal(part, noPage(part.file))
+      if (seen.has(part.file)) return this.refusal(part, `${part.file} is in this edit twice`)
+      seen.add(part.file)
+      const prepared = session.prepare(part)
+      if ('type' in prepared) return prepared
+      ready.push(() => session.commit(part, prepared.doc))
+    }
+    return ready
   }
 
   private refusal(part: PagePatch, reason: string): ServerMessage {
@@ -79,3 +97,8 @@ export class PatchDesk {
     }
   }
 }
+
+const noPage = (file: string): string => `no page "${file}" in this document`
+
+const movedOn = (message: ServerMessage): string =>
+  `${'file' in message ? message.file : 'A page'} changed at the same moment, so nothing was written. Try again.`

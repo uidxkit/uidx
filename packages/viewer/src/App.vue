@@ -1239,9 +1239,8 @@ function confirmComponentRename(): void {
  *
  * One message with a part per page: each part carries the revision its page was
  * at, and is answered on its own, because two pages do not share a revision. The
- * server refuses a name that was taken meanwhile before it writes any of them,
- * but past that point this is not atomic across files, and cannot be —
- * a rename whose second envelope goes stale leaves the document briefly
+ * server writes all of them or, when a name was taken or a page moved on in the
+ * meantime, none. Only a write that fails halfway leaves the document
  * disagreeing with itself, which `uidx check` reports precisely (UIDX405-407)
  * rather than leaving anyone to guess.
  *

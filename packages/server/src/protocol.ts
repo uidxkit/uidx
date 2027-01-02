@@ -96,8 +96,8 @@ export type NodePatchMessage = { type: 'node:patch' } & PagePatch
  * One edit over several pages, such as renaming a component and its instances.
  *
  * Written in order, and answered page by page, as if each part had come as a
- * `node:patch`. What the single message adds is that a name somebody else took
- * first is found out before any of the pages is written.
+ * `node:patch`. What the single message adds is that it lands on all of its
+ * pages or, when one of them can't take its part, on none.
  */
 export type PagesPatchMessage = { type: 'pages:patch'; parts: PagePatch[] }
 

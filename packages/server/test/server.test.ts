@@ -393,31 +393,75 @@ describe('renames over several pages (pages:patch)', () => {
     expect(await read('payment.uidx')).toContain('name="Payment"')
   })
 
-  it('writes nothing when the page that holds the name has moved on', async () => {
+  /** One page uses both components, so each rename is stale where the other landed. */
+  it('writes nothing of a rename whose other pages have moved on', async () => {
     const [a, b] = await open(4740)
-    b.socket.send(
+    const rename = (use: string, from: string, to: string) =>
       JSON.stringify({
-        type: 'node:patch',
-        ...part('button.uidx', 'p1', 'Button', 'name', 'Switch'),
-      }),
-    )
+        type: 'pages:patch',
+        parts: [
+          part('uses.uidx', 'p1', use, 'component', to),
+          part(`${from.toLowerCase()}.uidx`, 'p2', from, 'name', to),
+        ],
+      })
+    a.socket.send(rename('a', 'Button', 'Knob'))
+    b.socket.send(rename('b', 'Payment', 'Receipt'))
+    await waitFor(() => answers(a.messages).length === 2 && answers(b.messages).length === 2)
+
+    const [won, lost] = answers(a.messages)[0] === 'patch:applied' ? [a, b] : [b, a]
+    expect(answers(won.messages)).toEqual(['patch:applied', 'patch:applied'])
+    expect(answers(lost.messages)).toEqual(['patch:rejected', 'patch:rejected'])
+    const all = (await read('button.uidx')) + (await read('payment.uidx'))
+    const uses = await read('uses.uidx')
+    const names = won === a ? ['Knob', 'Payment'] : ['Button', 'Receipt']
+    for (const name of names) {
+      expect(all).toContain(`<Component name="${name}"`)
+      expect(uses).toContain(`component="${name}"`)
+    }
+    a.socket.close()
+    b.socket.close()
+  })
+
+  it('keeps an edit of one page out until the whole change is written', async () => {
+    const [a, b] = await open(4750)
     a.socket.send(
       JSON.stringify({
         type: 'pages:patch',
         parts: [
-          part('uses.uidx', 'p1', 'a', 'component', 'Knob'),
-          part('button.uidx', 'p2', 'Button', 'name', 'Knob'),
+          part('button.uidx', 'p1', 'Button', 'name', 'Knob'),
+          part('uses.uidx', 'p2', 'a', 'component', 'Knob'),
         ],
       }),
     )
-    // Whichever comes second is refused; neither leaves half a rename behind.
+    b.socket.send(
+      JSON.stringify({ type: 'node:patch', ...part('uses.uidx', 'p1', 'b', 'name', 'c') }),
+    )
     await waitFor(() => answers(a.messages).length === 2 && answers(b.messages).length === 1)
+    // The two arrive on different sockets, so either may be first. Never half.
+    const button = await read('button.uidx')
     const uses = await read('uses.uidx')
-    if (answers(b.messages)[0] === 'patch:applied') {
-      expect(answers(a.messages)).toEqual(['patch:rejected', 'patch:rejected'])
-      expect(uses).toContain('component="Button"')
-    } else {
-      expect(answers(a.messages)).toEqual(['patch:applied', 'patch:applied'])
-    }
+    const name = answers(a.messages)[0] === 'patch:applied' ? 'Knob' : 'Button'
+    expect(new Set(answers(a.messages)).size).toBe(1)
+    expect(button).toContain(`<Component name="${name}"`)
+    expect(uses).toContain(`component="${name}"`)
+    a.socket.close()
+    b.socket.close()
+  })
+
+  it('writes nothing when one page can not take its part', async () => {
+    const [a] = await open(4760)
+    a.socket.send(
+      JSON.stringify({
+        type: 'pages:patch',
+        parts: [
+          part('button.uidx', 'p1', 'Button', 'name', 'Knob'),
+          part('uses.uidx', 'p2', 'gone', 'component', 'Knob'),
+        ],
+      }),
+    )
+    await waitFor(() => answers(a.messages).length === 2)
+    expect(answers(a.messages)).toEqual(['patch:rejected', 'patch:rejected'])
+    expect(await read('button.uidx')).toContain('name="Button"')
+    a.socket.close()
   })
 })
