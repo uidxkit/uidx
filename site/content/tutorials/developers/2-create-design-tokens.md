@@ -50,7 +50,7 @@ In the browser, open the **tokens** page and scroll to the palette. Click the bl
 
 ## Add a token on screen
 
-In the palette, click **New token**. It appears with a temporary name and its details open on the right. Rename it to `ink`, close the details, and set its color to `#0F172A`.
+In the palette, click **New token** and choose **Color**. It appears with a temporary name and its details open on the right. Rename it to `ink`, close the details, and set its color to `#0F172A`.
 
 ![A new token, with its details on the right](/assets/tutorials/developers/2/03.webp)
 

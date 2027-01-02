@@ -22,6 +22,7 @@ import type {
   TokenRow,
   TokenTier,
 } from './tokens-view-model'
+import AddTokenMenu from './AddTokenMenu.vue'
 import TokenSpecimen from './TokenSpecimen.vue'
 import {
   TOKEN_TIERS,
@@ -55,7 +56,7 @@ export interface TokenEditIntent {
 const emit = defineEmits<{
   select: [address: string]
   edit: [payload: TokenEditIntent]
-  'add-token': [collection: string]
+  'add-token': [collection: string, type: VariableType]
   'add-collection': []
   'remove-collection': [collection: string]
   'open-tokens': [file: string]
@@ -117,11 +118,33 @@ async function revealCollection(name: string): Promise<void> {
   section.querySelector<HTMLButtonElement>('.add')?.focus({ preventScroll: true })
 }
 
+/**
+ * Called only after the shell receives the new token's successful write, and
+ * only when the author has not moved on. Scrolls this pane only, and only as far
+ * as the row needs. The keyboard follows, as the scroll may have taken the
+ * button that added the token out of view.
+ */
+async function revealToken(address: string): Promise<void> {
+  await nextTick()
+  const pane = paneEl.value
+  const row = Array.from(pane?.querySelectorAll<HTMLElement>('[data-row]') ?? []).find(
+    (element) => element.dataset.row === address,
+  )
+  if (!pane || !row) return
+  const view = pane.getBoundingClientRect()
+  const at = row.getBoundingClientRect()
+  const above = at.top - (view.top + (toolbarEl.value?.offsetHeight ?? 0) + 12)
+  const below = at.bottom - (view.bottom - 12)
+  if (above < 0) pane.scrollTo({ top: pane.scrollTop + above })
+  else if (below > 0) pane.scrollTo({ top: pane.scrollTop + Math.min(below, above) })
+  row.querySelector<HTMLButtonElement>('td.value button')?.focus({ preventScroll: true })
+}
+
 function focusCollectionTools(): void {
   toolbarEl.value?.querySelector<HTMLButtonElement>('.root')?.focus({ preventScroll: true })
 }
 
-defineExpose({ revealCollection, focusCollectionTools })
+defineExpose({ revealCollection, revealToken, focusCollectionTools })
 /** This page declares nothing, but the project has tokens to go to. */
 const elsewhere = computed(() =>
   props.groups.length === 0 && !props.canCreateCollections ? (props.tokenPages ?? []) : [],
@@ -188,6 +211,17 @@ function resetFilters(): void {
   activeType.value = 'all'
   activeCollection.value = 'all'
 }
+/** From all its rows: a filter may hide the ones that say what it holds. */
+function typesIn(collection: string): VariableType[] {
+  return props.groups.find((group) => group.name === collection)?.rows.map((row) => row.type) ?? []
+}
+function addToken(collection: string, type: VariableType): void {
+  // The new token has to be in sight, whatever its kind and temporary name.
+  query.value = ''
+  activeType.value = 'all'
+  emit('add-token', collection, type)
+}
+
 function tierCount(tier: TokenTier): number {
   return props.groups
     .filter((group) => group.tier === tier)
@@ -512,14 +546,11 @@ function chainText(cell: TokenCell): string {
             <span class="tier-badge" :data-tier="group.tier ?? 'unassigned'">{{
               tierLabel(group.tier)
             }}</span><span class="collection-count">{{ group.rows.length }} tokens</span
-            ><button
-              class="add"
-              type="button"
-              :aria-label="`Add token to ${group.name}`"
-              @click="emit('add-token', group.name)"
-            >
-              {{ group.rows.length ? '+ New token' : '+ Add first token' }}
-            </button>
+            ><AddTokenMenu
+              :collection="group.name"
+              :types="typesIn(group.name)"
+              @add="addToken(group.name, $event)"
+            />
             <button
               v-if="canCreateCollections"
               class="remove-collection"
@@ -1156,11 +1187,6 @@ h3 {
   font-size: 12px;
   font-weight: 500;
   margin: 0;
-}
-.collection-heading .add {
-  margin-left: auto;
-  padding: 4px 8px;
-  background: transparent;
 }
 .remove-collection {
   display: grid;

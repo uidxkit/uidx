@@ -53,6 +53,11 @@ export interface PageEdit {
 const MAX_REBASES = 3
 
 export interface PatchChannelOptions {
+  /**
+   * What sets this client's patch ids apart. The server repeats an id to every
+   * window, so with equal ids another window's edit passes for one of ours.
+   */
+  client?: string
   /** Returns false when the connection is down, which is a `dropped` outcome. */
   send(message: NodePatchMessage | PagesPatchMessage): boolean
   /**
@@ -189,10 +194,14 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
   const dispatchAll = (edits: readonly PageEdit[]): (string | null)[] => {
     const grouped = edits.filter((edit) => edit.patches.length).length > 1
     const entries = edits.map((edit): InFlight | null =>
-      // Unique within this client, which is all it has to be: the server echoes
-      // it back untouched and never compares ids across connections.
       edit.patches.length
-        ? { ...edit, patchId: `p${++counter}`, rebases: 0, sent: false, grouped }
+        ? {
+            ...edit,
+            patchId: `${options.client ?? ''}p${++counter}`,
+            rebases: 0,
+            sent: false,
+            grouped,
+          }
         : null,
     )
     const group = entries.filter((entry) => entry !== null)

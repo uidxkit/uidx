@@ -6,6 +6,18 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+## 0.1.22 — 2027-01-02
+
+- Adding a token asks whether it is a color or a number, so a new collection can
+  hold colors too. Before, every token in a new collection was a number. A
+  collection that holds texts or booleans offers those as well.
+- Adding a token clears a search or type filter that would hide it, and scrolls
+  to the new token.
+- Two tokens or collections added quickly after each other both get a name of
+  their own. Before, the second one could be refused.
+- Two windows that make their first change at the same moment no longer take each
+  other's change for their own.
+
 ## 0.1.21 — 2027-01-02
 
 - Renaming a token or a component to a name that is already in use, or that

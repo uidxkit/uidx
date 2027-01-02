@@ -20,7 +20,7 @@ Open the `Plant` page. Select the darker leaf, open its fill, and copy the color
 
 Open **tokens** in the list of pages. Scroll down to the collection called **palette**. The starter project has one color in it already: `ink`, for text.
 
-1. Choose **New token**. It arrives with a temporary name.
+1. Choose **New token**, then **Color**. It arrives with a temporary name.
 2. Select **Rename** and call it `leaf`.
 3. Click its value and paste the color you copied.
 

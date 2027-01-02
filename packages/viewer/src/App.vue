@@ -397,7 +397,48 @@ function renderThumb(card: PageCard): Promise<string | null> {
 /** The canvas, for applying an edit optimistically before the file answers. */
 const canvasPane = ref<InstanceType<typeof CanvasPane> | null>(null)
 const tokensPane = ref<InstanceType<typeof TokensPane> | null>(null)
-const pendingCollections = new Map<string, { file: string; name: string }>()
+/** What the Tokens tab shows once its write is confirmed, by patch id. */
+const pendingReveals = new Map<string, PendingReveal>()
+interface PendingReveal {
+  file: string
+  /** The collection a token goes into, or null for a new collection. */
+  collection: string | null
+  name: string
+  /** Where the author was when they asked for it. */
+  from: { selected: string; focus: Element | null }
+}
+
+function whereAuthorIs(): PendingReveal['from'] {
+  return { selected: selection.value.join(), focus: document.activeElement }
+}
+
+/** The names that adds on their way have taken, which no page shows yet. */
+function namesOnTheirWay(file: string, collection: string | null): string[] {
+  return [...pendingReveals.values()].flatMap((add) =>
+    add.file === file && add.collection === collection ? [add.name] : [],
+  )
+}
+
+/** Brings what was just written into view, and selects it when it is a token. */
+async function revealAdded({ collection, name }: PendingReveal): Promise<void> {
+  if (collection === null) await tokensPane.value?.revealCollection(name)
+  else {
+    const address = `${collection}#${name}`
+    selection.value = [address]
+    await tokensPane.value?.revealToken(address)
+  }
+  // That was us, not the author moving on, so a later add still gets its turn.
+  for (const add of pendingReveals.values()) add.from = whereAuthorIs()
+}
+
+/** Whether the author went on to something else since, which a late save must not take over. */
+function movedOn(from: PendingReveal['from']): boolean {
+  const focus = document.activeElement
+  return (
+    selection.value.join() !== from.selected ||
+    (focus !== from.focus && focus !== document.body && focus !== null)
+  )
+}
 /**
  * What the shell is telling the author, shown as a banner.
  *
@@ -568,11 +609,11 @@ const socket = createUidxSocket({
         // A page that merely declares a token the open page binds to still has
         // to reach here — but only the open page is what the canvas renders.
         if (entry.value === null || message.file === entry.value) showPage(message.file)
-        const created = message.patchId ? pendingCollections.get(message.patchId) : undefined
+        const created = message.patchId ? pendingReveals.get(message.patchId) : undefined
         if (created && message.patchId) {
-          pendingCollections.delete(message.patchId)
-          if (view.value.kind === 'tokens' && view.value.file === created.file)
-            void tokensPane.value?.revealCollection(created.name)
+          pendingReveals.delete(message.patchId)
+          const here = view.value.kind === 'tokens' && view.value.file === created.file
+          if (here && !movedOn(created.from)) void revealAdded(created)
         }
         break
       }
@@ -872,20 +913,21 @@ const TOKEN_SEED: Record<VariableType, JsonValue> = {
 }
 
 /**
- * A new token arrives named and typed like its neighbours — the collection's
- * first row picks the type, `new-token-N` picks the name — and is edited into
- * shape from there. (The design studies put the row straight into edit state;
+ * A new token arrives with the type the author chose, a starting value and
+ * `new-token-N` for a name, and is edited into shape from there. (The design studies put the row straight into edit state;
  * that refinement rides on the rename flow rather than a dialog here.)
  */
-function onAddToken(collection: string): void {
+function onAddToken(collection: string, type: VariableType): void {
   const group = tokenGroups.value.find((g) => g.name === collection)
   if (!group) return
   const declaring = pages.value.get(group.file)
   const node = declaring?.tree.children.find((c) => c.name === collection)
   if (!declaring || !node) return
-  const type = group.rows[0]?.type ?? 'FLOAT'
-  const name = freshName('new-token', (candidate) =>
-    tokenIndex.value.entries.has(`${collection}#${candidate}`),
+  const waiting = namesOnTheirWay(group.file, collection)
+  const name = freshName(
+    'new-token',
+    (candidate) =>
+      tokenIndex.value.entries.has(`${collection}#${candidate}`) || waiting.includes(candidate),
   )
   const built = addTokenPatch({
     collection,
@@ -893,11 +935,15 @@ function onAddToken(collection: string): void {
     name,
     type,
     value: TOKEN_SEED[type],
-    at: node.children.length,
+    // After the ones on their way too; a place past the end is the end.
+    at: node.children.length + waiting.length,
     modes: group.modes,
   })
-  commitAcrossPages(new Map([[built.file, built.patches]]))
-  selection.value = [`${collection}#${name}`]
+  const [patchId] = commitAcrossPages(new Map([[built.file, built.patches]]))
+  // Selected and shown when it is written. Another window may yet add a token
+  // of this name, and after a refusal that one is not ours to show.
+  if (!patchId) return
+  pendingReveals.set(patchId, { file: built.file, collection, name, from: whereAuthorIs() })
 }
 
 /** The token row the detail pane describes, when the selection is one of ours. */
@@ -1048,13 +1094,26 @@ function onAddCollection(): void {
   if (now.kind !== 'tokens') return
   const declaring = pages.value.get(now.file)
   if (!declaring || declaring.tree.element !== 'Tokens') return
-  const name = freshName('collection', (candidate) => tokenIndex.value.collections.has(candidate))
-  const built = addCollectionPatch({ file: now.file, name, at: declaring.tree.children.length })
+  const waiting = namesOnTheirWay(now.file, null)
+  const name = freshName(
+    'collection',
+    (candidate) => tokenIndex.value.collections.has(candidate) || waiting.includes(candidate),
+  )
+  const at = declaring.tree.children.length + waiting.length
+  const built = addCollectionPatch({ file: now.file, name, at })
   const patchId = dispatch(built.file, built.patches)
-  if (patchId) pendingCollections.set(patchId, { file: built.file, name })
+  if (patchId)
+    pendingReveals.set(patchId, {
+      file: built.file,
+      collection: null,
+      name,
+      from: whereAuthorIs(),
+    })
 }
 
 const channel = createPatchChannel({
+  // Not `randomUUID`, which a page opened over the network does not have.
+  client: `${Math.random().toString(36).slice(2, 10)}-`,
   send: (message) => socket.send(message),
   /**
    * Optimistic state is thrown away by re-rendering the document the server
@@ -1062,7 +1121,7 @@ const channel = createPatchChannel({
    * `doc` is still the authoritative version, so re-applying it is the rollback.
    */
   onRollback: (entry, outcome, retryable) => {
-    pendingCollections.delete(entry.patchId)
+    pendingReveals.delete(entry.patchId)
     // Nothing was written, so there is nothing to undo. An edit lost with the
     // connection may have been, and keeps its step.
     const recorded = unanswered.get(entry.patchId)
@@ -1286,7 +1345,7 @@ function changedNothing(patchId: string): void {
     undoRuns.drop(recorded.step, recorded.file, true)
   }
   pendingInverse.delete(patchId)
-  pendingCollections.delete(patchId)
+  pendingReveals.delete(patchId)
   if (inFlight.has(patchId)) dropPrediction(patchId)
 }
 
@@ -1367,13 +1426,13 @@ function onRefused(reason: string): void {
 function commitAcrossPages(
   byFile: ReadonlyMap<string, readonly UidxPatch[]>,
   last: string | null = entry.value,
-): void {
+): (string | null)[] {
   const batches = [...byFile]
     .filter(([, patches]) => patches.length > 0)
     .sort(([a], [b]) => Number(a === last) - Number(b === last))
-  if (!batches.length) return
+  if (!batches.length) return []
   const step = undoStack.authorStep(labelFor(batches.at(-1)![1]))
-  dispatchAll(batches, step)
+  return dispatchAll(batches, step)
 }
 
 function onPreview(address: string, prop: string, value: JsonValue): void {

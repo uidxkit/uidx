@@ -192,10 +192,93 @@ describe('TokensPane', () => {
     expect(pane.emitted('edit')).toBeUndefined()
   })
 
-  it('emits add-token with its collection', async () => {
+  it('asks what kind of token to add, and emits it with its collection', async () => {
     const pane = mounted()
+    const add = pane.find('.collection button.add')
+    expect(pane.find('[role="menu"]').exists()).toBe(false)
+    for (const type of ['COLOR', 'FLOAT']) {
+      await add.trigger('click')
+      expect(add.attributes('aria-expanded')).toBe('true')
+      await pane.find(`[data-kind="${type}"]`).trigger('click')
+      expect(pane.emitted('add-token')!.at(-1)).toEqual(['palette', type])
+      expect(pane.find('[role="menu"]').exists()).toBe(false)
+    }
+  })
+
+  it('closes the menu on Escape and on a click elsewhere, adding nothing', async () => {
+    const pane = mounted()
+    const add = pane.find('.collection button.add')
+    await add.trigger('click')
+    await pane.find('[role="menuitem"]').trigger('keydown', { key: 'Escape' })
+    expect(pane.find('[role="menu"]').exists()).toBe(false)
+    await add.trigger('click')
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await pane.vm.$nextTick()
+    expect(pane.find('[role="menu"]').exists()).toBe(false)
+    expect(pane.emitted('add-token')).toBeUndefined()
+  })
+
+  it('offers text and boolean only where the collection holds one', async () => {
+    const pane = mounted()
+    const kinds = async () => {
+      await pane.find('.collection button.add').trigger('click')
+      const found = pane.findAll('[data-kind]').map((item) => item.attributes('data-kind'))
+      await pane.find('.collection button.add').trigger('click')
+      return found
+    }
+    expect(await kinds()).toEqual(['COLOR', 'FLOAT'])
+    const group = { name: 'copy', file: 'core.uidx', modes: ['default'], tier: 'semantic' as const }
+    await pane.setProps({ groups: [{ ...group, rows: [{ ...BRAND, type: 'STRING' }] }] })
+    expect(await kinds()).toEqual(['COLOR', 'FLOAT', 'STRING'])
+  })
+
+  it('moves the one highlight with the pointer as well as the arrows', async () => {
+    const pane = mount(TokensPane, { props: mounted().props(), attachTo: document.body })
+    const focused = () => (document.activeElement as HTMLElement).dataset.kind
     await pane.find('.collection button.add').trigger('click')
-    expect(pane.emitted('add-token')![0]).toEqual(['palette'])
+    await pane.vm.$nextTick()
+    expect(focused()).toBe('COLOR')
+    await pane.find('[data-kind="FLOAT"]').trigger('pointermove')
+    expect(focused()).toBe('FLOAT')
+    await pane.find('[data-kind="FLOAT"]').trigger('keydown', { key: 'ArrowUp' })
+    expect(focused()).toBe('COLOR')
+  })
+
+  it('scrolls to a new token and moves the keyboard from its button to its value', async () => {
+    const pane = mount(TokensPane, { props: mounted().props(), attachTo: document.body })
+    const scrollTo = vi.fn()
+    pane.find<HTMLElement>('.tokens-pane').element.scrollTo = scrollTo
+    const box = (top: number, bottom: number) => ({ top, bottom }) as DOMRect
+    const rects = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.dataset.row ? box(2000, 2040) : box(0, 800)
+      })
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    const add = pane.find<HTMLButtonElement>('[data-collection="palette"] .add')
+    const value = pane.find('[data-row="palette#stale"] td.value button')
+
+    add.element.focus()
+    await pane.vm.revealToken('palette#stale')
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1252 })
+    expect(document.activeElement).toBe(value.element)
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true })
+
+    await pane.vm.revealToken('palette#gone')
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(value.element)
+    rects.mockRestore()
+    focus.mockRestore()
+  })
+
+  it('clears a search or type filter that would hide the new token', async () => {
+    const pane = mounted()
+    await pane.find('input[type="search"]').setValue('blue')
+    await pane.find('[data-type-filter="color"]').trigger('click')
+    await pane.find('.collection button.add').trigger('click')
+    await pane.find('[data-kind="FLOAT"]').trigger('click')
+    expect(pane.find<HTMLInputElement>('input[type="search"]').element.value).toBe('')
+    expect(pane.find('[data-type-filter="color"]').attributes('aria-pressed')).toBe('false')
   })
 
   it('offers explicit collection removal without selecting a token', async () => {
@@ -316,7 +399,8 @@ describe('token library navigation', () => {
     })
     expect(pane.text()).toContain('This collection is ready for its first token.')
     await pane.find('.collection button.add').trigger('click')
-    expect(pane.emitted('add-token')![0]).toEqual(['empty'])
+    await pane.find('[data-kind="COLOR"]').trigger('click')
+    expect(pane.emitted('add-token')![0]).toEqual(['empty', 'COLOR'])
   })
 })
 
