@@ -6,6 +6,8 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+## 0.1.21 — 2027-01-02
+
 - Renaming a token or a component to a name that is already in use, or that
   can't be used, is refused before any page changes. A message under the field
   says why. Before, the layers that used it silently switched to the other token
@@ -15,6 +17,9 @@ describe migrations when an existing document or integration is affected.
   more. Texts that end in a backslash or spell out `&amp;` also stay as typed.
 - One Ctrl+Z undoes a whole token rename, token delete, collection delete or
   component rename. Before, every page it changed took its own Ctrl+Z.
+- A change over several pages is saved on all of them or on none. Two windows
+  that rename at the same moment no longer leave half a rename behind, or two
+  components with one name.
 
 ## 0.1.20 — 2027-01-01
 
