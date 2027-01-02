@@ -67,6 +67,12 @@ function keys(event: KeyboardEvent): void {
   all[(to + all.length) % all.length]?.focus()
 }
 
+/** The pointer and the arrows move one highlight, the one Enter picks. */
+function point(event: PointerEvent): void {
+  const item = event.currentTarget as HTMLButtonElement
+  if (item !== document.activeElement) item.focus({ preventScroll: true })
+}
+
 function outside(event: PointerEvent): void {
   if (!root.value?.contains(event.target as Node)) open.value = false
 }
@@ -94,6 +100,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', outside))
         role="menuitem"
         tabindex="-1"
         :data-kind="kind.type"
+        @pointermove="point"
         @click="pick(kind.type)"
       >
         <i aria-hidden="true">{{ kind.glyph }}</i><span
@@ -151,10 +158,10 @@ onUnmounted(() => document.removeEventListener('pointerdown', outside))
   text-align: left;
   cursor: pointer;
 }
-.kinds button:hover,
-.kinds button:focus-visible {
+.kinds button:focus {
   background: var(--raised);
-  outline: none;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .kinds i {
   width: 14px;

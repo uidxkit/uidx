@@ -232,6 +232,45 @@ describe('TokensPane', () => {
     expect(await kinds()).toEqual(['COLOR', 'FLOAT', 'STRING'])
   })
 
+  it('moves the one highlight with the pointer as well as the arrows', async () => {
+    const pane = mount(TokensPane, { props: mounted().props(), attachTo: document.body })
+    const focused = () => (document.activeElement as HTMLElement).dataset.kind
+    await pane.find('.collection button.add').trigger('click')
+    await pane.vm.$nextTick()
+    expect(focused()).toBe('COLOR')
+    await pane.find('[data-kind="FLOAT"]').trigger('pointermove')
+    expect(focused()).toBe('FLOAT')
+    await pane.find('[data-kind="FLOAT"]').trigger('keydown', { key: 'ArrowUp' })
+    expect(focused()).toBe('COLOR')
+  })
+
+  it('scrolls to the new token once it is written, and not for any other row', async () => {
+    const pane = mounted()
+    const scrollTo = vi.fn()
+    pane.find<HTMLElement>('.tokens-pane').element.scrollTo = scrollTo
+    const box = (top: number, bottom: number) => ({ top, bottom }) as DOMRect
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset.row ? box(2000, 2040) : box(0, 800)
+    })
+    const added = (name: string) => ({ ...BLUE, address: `palette#${name}`, name })
+    const grow = (row: TokenRow) =>
+      pane.props('groups').map((g) => (g.name === 'palette' ? { ...g, rows: [...g.rows, row] } : g))
+
+    await pane.setProps({ groups: grow(added('other')), selection: ['palette#other'] })
+    expect(scrollTo).not.toHaveBeenCalled()
+
+    await pane.find('.collection button.add').trigger('click')
+    await pane.find('[data-kind="COLOR"]').trigger('click')
+    await pane.setProps({ selection: ['palette#new-token'] })
+    expect(scrollTo).not.toHaveBeenCalled()
+    await pane.setProps({ groups: grow(added('new-token')) })
+    await pane.vm.$nextTick()
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1252 })
+    vi.restoreAllMocks()
+  })
+
   it('clears a search or type filter that would hide the new token', async () => {
     const pane = mounted()
     await pane.find('input[type="search"]').setValue('blue')

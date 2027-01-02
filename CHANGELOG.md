@@ -11,7 +11,8 @@ describe migrations when an existing document or integration is affected.
 - Adding a token asks whether it is a color or a number, so a new collection can
   hold colors too. Before, every token in a new collection was a number. A
   collection that holds texts or booleans offers those as well.
-- Adding a token clears a search or type filter that would hide it.
+- Adding a token clears a search or type filter that would hide it, and scrolls
+  to the new token.
 
 ## 0.1.21 — 2027-01-02
 

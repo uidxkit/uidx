@@ -191,13 +191,45 @@ function resetFilters(): void {
 }
 /** From all its rows: a filter may hide the ones that say what it holds. */
 function typesIn(collection: string): VariableType[] {
-  return props.groups.find((group) => group.name === collection)?.rows.map((row) => row.type) ?? []
+  return rowsIn(collection).map((row) => row.type)
+}
+function rowsIn(collection: string): readonly TokenRow[] {
+  return props.groups.find((group) => group.name === collection)?.rows ?? []
 }
 function addToken(collection: string, type: VariableType): void {
   // The new token has to be in sight, whatever its kind and temporary name.
   query.value = ''
   activeType.value = 'all'
+  adding = { collection, known: new Set(rowsIn(collection).map((row) => row.address)) }
   emit('add-token', collection, type)
+}
+
+/** The add that waits for its row: the write may be refused, or take a moment. */
+let adding: { collection: string; known: ReadonlySet<string> } | null = null
+watch([() => props.groups, () => props.selection], () => {
+  const [address] = props.selection
+  if (!adding || address === undefined || adding.known.has(address)) return
+  if (!address.startsWith(`${adding.collection}#`)) adding = null
+  else if (rowsIn(adding.collection).some((row) => row.address === address)) {
+    adding = null
+    void revealRow(address)
+  }
+})
+
+/** Scrolls this pane only, and only as far as the row needs. */
+async function revealRow(address: string): Promise<void> {
+  await nextTick()
+  const pane = paneEl.value
+  const row = Array.from(pane?.querySelectorAll<HTMLElement>('[data-row]') ?? []).find(
+    (element) => element.dataset.row === address,
+  )
+  if (!pane || !row) return
+  const view = pane.getBoundingClientRect()
+  const at = row.getBoundingClientRect()
+  const above = at.top - (view.top + (toolbarEl.value?.offsetHeight ?? 0) + 12)
+  const below = at.bottom - (view.bottom - 12)
+  if (above < 0) pane.scrollTo({ top: pane.scrollTop + above })
+  else if (below > 0) pane.scrollTo({ top: pane.scrollTop + Math.min(below, above) })
 }
 function tierCount(tier: TokenTier): number {
   return props.groups
