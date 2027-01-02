@@ -80,7 +80,9 @@ export function findOpenTagEnd(source: string, start: number): number {
   for (let i = start + 1; i < source.length; i++) {
     const c = source[i]!
     if (quote) {
-      if (c === '\\') i++
+      // A backslash escapes in an expression's strings, and is a plain character
+      // in an attribute's own: `name="a\"` ends at that quote.
+      if (c === '\\' && depth > 0) i++
       else if (c === quote) quote = null
       continue
     }

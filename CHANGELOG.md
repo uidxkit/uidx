@@ -10,6 +10,9 @@ describe migrations when an existing document or integration is affected.
   can't be used, is refused before any page changes. A message under the field
   says why. Before, the layers that used it silently switched to the other token
   or component.
+- A text with a single `{` or `}`, such as the label of a button, can be saved
+  and read back. Before, it was refused, or the page could not be opened any
+  more. Texts that end in a backslash or spell out `&amp;` also stay as typed.
 
 ## 0.1.20 — 2027-01-01
 
