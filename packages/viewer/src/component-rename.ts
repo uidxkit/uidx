@@ -21,14 +21,15 @@ import { renameComponent, type DependentsIndex, type RefactorPlan } from '@uidx/
 export function componentRenamePlan(
   pages: ReadonlyMap<string, UidxDocument>,
   deps: DependentsIndex,
+  file: string,
   patches: readonly UidxPatch[],
 ): RefactorPlan | null {
   if (patches.length !== 1) return null
   const patch = patches[0]!
   if (patch.op !== 'set' || patch.prop !== 'name' || typeof patch.value !== 'string') return null
-  if (!isComponent(pages, patch.address)) return null
+  if (!isComponent(pages, file, patch.address)) return null
   if ((deps.ofComponent.get(patch.address) ?? []).length === 0) return null
-  return renameComponent(pages, deps, patch.address, patch.value)
+  return renameComponent(pages, deps, patch.address, patch.value, file)
 }
 
 /**
@@ -37,10 +38,11 @@ export function componentRenamePlan(
  */
 export function componentRenameProblem(
   pages: ReadonlyMap<string, UidxDocument>,
+  file: string,
   address: string,
   name: string,
 ): string | null {
-  return isComponent(pages, address) ? componentNameProblem(pages, address, name) : null
+  return isComponent(pages, file, address) ? componentNameProblem(pages, address, name) : null
 }
 
 export type RenamePreview = { plan: RefactorPlan; problem: null } | { plan: null; problem: string }
@@ -49,26 +51,31 @@ export type RenamePreview = { plan: RefactorPlan; problem: null } | { plan: null
 export function previewRename(
   pages: ReadonlyMap<string, UidxDocument>,
   deps: DependentsIndex,
+  file: string,
   from: string,
   to: string,
 ): RenamePreview {
-  const problem = isComponent(pages, from)
+  const problem = isComponent(pages, file, from)
     ? componentNameProblem(pages, from, to)
     : `There is no component called ${from} any more`
   return problem
     ? { plan: null, problem }
-    : { plan: renameComponent(pages, deps, from, to), problem: null }
+    : { plan: renameComponent(pages, deps, from, to, file), problem: null }
 }
 
-/** A top-level component's address is its bare name, so one scan answers it. */
-function isComponent(pages: ReadonlyMap<string, UidxDocument>, address: string): boolean {
-  for (const doc of pages.values()) {
-    if (doc.tree.element === 'Tokens') continue
-    for (const node of doc.tree.children) {
-      if (node.element === 'Component' && node.name === address) return true
-    }
-  }
-  return false
+/**
+ * Whether `address` is a component on `file`, the page it was picked on. A
+ * top-level component's address is its bare name, and a frame on another page
+ * may have the same one.
+ */
+function isComponent(
+  pages: ReadonlyMap<string, UidxDocument>,
+  file: string,
+  address: string,
+): boolean {
+  const tree = pages.get(file)?.tree
+  if (!tree || tree.element === 'Tokens') return false
+  return tree.children.some((node) => node.element === 'Component' && node.name === address)
 }
 
 /**

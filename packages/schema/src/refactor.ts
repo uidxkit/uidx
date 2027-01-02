@@ -255,8 +255,9 @@ export function renameComponent(
   deps: DependentsIndex,
   name: string,
   newName: string,
+  /** The page it was picked on, for a project that declares the name twice. */
+  declaringFile: string | null = fileDeclaringComponent(pages, name),
 ): RefactorPlan {
-  const declaringFile = fileDeclaringComponent(pages, name)
   if (declaringFile === null) {
     throw new Error(`no <Component> named ${JSON.stringify(name)} in this document`)
   }

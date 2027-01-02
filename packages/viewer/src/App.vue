@@ -928,7 +928,7 @@ function tokenRenameProblem(newName: string): string | null {
 
 /** Why a layer can't take a name another page has a say in, or null. */
 function layerNameProblem(address: string, newName: string): string | null {
-  return componentRenameProblem(pages.value, address, newName)
+  return entry.value && componentRenameProblem(pages.value, entry.value, address, newName)
 }
 
 function onTokenRename(newName: string): void {
@@ -1094,14 +1094,16 @@ const channel = createPatchChannel({
  * Cancelling leaves the file exactly as it was — the rail's optimistic
  * remap of its collapsed set is cosmetic and self-heals on the next rename.
  */
-const pendingRename = shallowRef<{ from: string; to: string } | null>(null)
+const pendingRename = shallowRef<{ file: string; from: string; to: string } | null>(null)
 /**
  * Worked out again whenever a page changes: another window can take the name,
  * or place one more instance, while the dialog waits for its answer.
  */
 const renamePreview = computed(() => {
   const pending = pendingRename.value
-  return pending && previewRename(pages.value, dependents.value, pending.from, pending.to)
+  return (
+    pending && previewRename(pages.value, dependents.value, pending.file, pending.from, pending.to)
+  )
 })
 
 function commitPatches(patches: UidxPatch[]): void {
@@ -1109,10 +1111,10 @@ function commitPatches(patches: UidxPatch[]): void {
   if (page === null || revision.value === null) return
   // A lone set-name on an instantiated component is not one page's edit: the
   // engine rewrites every instance, and the author sees the radius first.
-  const plan = componentRenamePlan(pages.value, dependents.value, patches)
+  const plan = componentRenamePlan(pages.value, dependents.value, page, patches)
   if (plan) {
     const patch = patches[0] as { address: string; value: string }
-    pendingRename.value = { from: patch.address, to: patch.value }
+    pendingRename.value = { file: page, from: patch.address, to: patch.value }
     return
   }
   dispatch(page, patches, true)
