@@ -356,4 +356,29 @@ describe('an edit over several pages', () => {
     refuse('p2', true)
     expect(rollbacks.map((r) => r.retryable)).toEqual([false, true])
   })
+
+  it('takes back an edit that waits, and keeps the order of the rest', () => {
+    const { channel, sent, rollbacks } = harness()
+    channel.dispatch('a.uidx', 1, [PATCH])
+    const ids = channel.dispatchAll([edit('a.uidx'), edit('b.uidx')]) as string[]
+    channel.dispatch('b.uidx', 1, [PATCH])
+    channel.dispatch('a.uidx', 1, [PATCH])
+    expect(sent).toHaveLength(1)
+    expect(channel.withdraw(['p1'])).toBe(false)
+    expect(channel.withdraw(ids)).toBe(true)
+    expect(rollbacks.map((r) => r.inFlight.patchId)).toEqual(ids)
+    // It was keeping b for itself, which is free now. The edit to a still waits.
+    expect(sent).toHaveLength(2)
+    expect(sent[1]).toMatchObject({ type: 'node:patch', file: 'b.uidx', patchId: 'p4' })
+    channel.accept(applied('a.uidx', 'p1', 2))
+    expect(sent[2]).toMatchObject({ file: 'a.uidx', patchId: 'p5', baseRevision: 2 })
+  })
+
+  it('says an edit that never left can be asked for again after a lost connection', () => {
+    const { channel, rollbacks } = harness()
+    channel.dispatch('a.uidx', 1, [PATCH])
+    channel.dispatch('a.uidx', 1, [PATCH])
+    channel.disconnected()
+    expect(rollbacks.map((r) => r.retryable)).toEqual([false, true])
+  })
 })

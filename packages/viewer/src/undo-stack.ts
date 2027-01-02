@@ -85,7 +85,10 @@ export function createUndoStack(): UndoStack {
     version.value += 1
   }
 
+  /** How many undos and redos were asked before each of the author's own edits. */
+  const made = new WeakMap<StackEntry, number>()
   const push = (entry: StackEntry): void => {
+    if (entry.origin === 'author') made.set(entry, takes)
     past.push(entry)
     if (past.length > MAX_ENTRIES) past.shift()
     future.length = 0
@@ -183,9 +186,11 @@ export function createUndoStack(): UndoStack {
       // An edit that was refused itself has left nothing to undo.
       if (order !== undefined && entry.files.size) {
         // On top, also when somebody else's edit landed in the meantime: the key
-        // that asked for it should find it. Several come back in their old order.
+        // that asked for it should find it. Only what the author did after asking
+        // is newer, and several come back in their old order.
         const list = stands ? past : future
         const above = (other: StackEntry): boolean => {
+          if ((made.get(other) ?? -1) >= order) return true
           const back = returned.get(other)
           return back !== undefined && back.order < order && back.takes >= order
         }
@@ -227,58 +232,59 @@ export interface HistoryRunner {
 }
 
 /**
- * Sends undos and redos, one at a time for each entry.
+ * Keeps the stack true to the files while undos and redos are under way.
  *
- * The stack moves at once, so ten quick Ctrl+Z take ten entries. But a redo
- * pressed before its undo is answered can't be sent yet. Should the undo be
- * refused, there is nothing to redo, and sending it anyway could make a second
- * copy of a layer that never left. So it waits, with everything asked after it,
- * and a step whose result is there already is not sent at all.
+ * Every step is sent at once, so that it keeps its place among the edits made
+ * before and after it. A step is only worth sending when the one before it on
+ * the same entry worked: after a refused undo there is nothing to redo, and a
+ * redo anyway could make a second copy of a layer that never left. So that one
+ * is withdrawn, which it still can be, because it waits for the same page.
  */
 export function createHistoryRunner(
   stack: UndoStack,
+  /** Sends a step. Calls `answered` itself when there was nothing to send. */
   send: (step: HistoryStep) => void,
+  /** Takes back a step that has not left yet. False when it has. */
+  withdraw: (step: HistoryStep) => boolean,
 ): HistoryRunner {
-  const queue: HistoryStep[] = []
-  const sent = new Map<StackEntry, HistoryStep>()
+  /** The unanswered steps of each entry, in the order they were asked. */
+  const open = new Map<StackEntry, HistoryStep[]>()
   /** For an entry with steps under way: whether its change is in the files now. */
   const stands = new WeakMap<StackEntry, boolean>()
-
-  const busy = (entry: StackEntry): boolean =>
-    sent.has(entry) || queue.some((step) => step.entry === entry)
-
-  /** Once nothing more is asked of the entry, its place follows from the files. */
-  const finish = ({ entry, direction }: HistoryStep): void => {
-    if (busy(entry)) return
-    const stood = stands.get(entry)!
-    if (stood !== (direction === 'redo')) stack.putBack(entry, stood)
-  }
-
-  const drain = (): void => {
-    while (queue.length && !sent.has(queue[0]!.entry)) {
-      const step = queue.shift()!
-      if (stands.get(step.entry) === (step.direction === 'redo')) finish(step)
-      else {
-        sent.set(step.entry, step)
-        send(step)
-      }
-    }
-  }
+  /** And whether it will be if all of them work, which is where the stack has it. */
+  const asked = new WeakMap<StackEntry, boolean>()
 
   return {
     request(direction) {
       const entry = stack[direction]()
       if (!entry) return
-      if (!busy(entry)) stands.set(entry, direction === 'undo')
-      queue.push({ entry, direction })
-      drain()
+      const step: HistoryStep = { entry, direction }
+      const steps = open.get(entry)
+      if (steps) steps.push(step)
+      else {
+        open.set(entry, [step])
+        stands.set(entry, direction === 'undo')
+      }
+      asked.set(entry, direction === 'redo')
+      send(step)
     },
     answered(step, written) {
-      if (sent.get(step.entry) !== step) return
-      sent.delete(step.entry)
-      if (written) stands.set(step.entry, step.direction === 'redo')
-      finish(step)
-      drain()
+      const { entry, direction } = step
+      const steps = open.get(entry)
+      const at = steps?.indexOf(step) ?? -1
+      if (!steps || at === -1) return
+      steps.splice(at, 1)
+      if (written) stands.set(entry, direction === 'redo')
+      else {
+        const next = steps[at]
+        const pointless = next && (next.direction === 'redo') === stands.get(entry)
+        if (pointless && withdraw(next)) steps.splice(steps.indexOf(next), 1)
+      }
+      if (steps.length) return
+      open.delete(entry)
+      // Nothing more is asked of it, so its place follows from the files.
+      const stood = stands.get(entry)!
+      if (stood !== asked.get(entry)) stack.putBack(entry, stood)
     },
   }
 }

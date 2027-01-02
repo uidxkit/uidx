@@ -63,7 +63,7 @@ watch(
   overflow: auto;
   padding: 20px;
   background: var(--canvas-bg);
-  color: var(--danger);
+  color: var(--danger-text);
   font-family: var(--ui-font);
   font-size: 12px;
 }

@@ -1069,7 +1069,7 @@ const channel = createPatchChannel({
     const authoritative = doc.value
     doc.value = null
     doc.value = authoritative
-    // Last, because it can send the next undo or redo that was waiting for this.
+    // Last, because it can withdraw a redo that was waiting for this.
     historyAnswered(entry.patchId, !retryable)
   },
   onNotice: (next) => (patchNotice.value = next),
@@ -1232,13 +1232,24 @@ function dispatchAll(
   return ids
 }
 
-const undoRuns = createHistoryRunner(undoStack, (step) => {
-  const batches = historyBatches(step.entry, step.direction, entry.value)
-  const ids = dispatchAll(batches, step)
-  // Nothing is on its way: the page is gone, or the connection is down. Only
-  // the second is worth asking for again.
-  if (!ids.some((id) => id)) undoRuns.answered(step, !ids.length)
-})
+const undoRuns = createHistoryRunner(
+  undoStack,
+  (step) => {
+    const batches = historyBatches(step.entry, step.direction, entry.value)
+    const ids = dispatchAll(batches, step)
+    // Nothing is on its way: the page is gone, or the connection is down. Only
+    // the second is worth asking for again.
+    if (!ids.some((id) => id)) undoRuns.answered(step, !ids.length)
+  },
+  (step) => {
+    const ids = [...historyPatchIds].flatMap(([id, other]) => (other === step ? [id] : []))
+    // Not an answer to the step, so it is forgotten before it is rolled back.
+    for (const id of ids) historyPatchIds.delete(id)
+    if (channel.withdraw(ids)) return true
+    for (const id of ids) historyPatchIds.set(id, step)
+    return false
+  },
+)
 
 /**
  * One page's answer to an undo or redo. The step is over with the last of them,
@@ -2018,7 +2029,7 @@ onUnmounted(() => socket.close())
 }
 .banner[data-kind='rejected'] {
   background: color-mix(in srgb, var(--danger) 18%, transparent);
-  color: var(--danger);
+  color: var(--danger-text);
   border-bottom-color: var(--danger);
 }
 .dismiss {

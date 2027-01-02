@@ -20,6 +20,7 @@ describe migrations when an existing document or integration is affected.
   component rename. Before, every page it changed took its own Ctrl+Z.
 - Undoing the delete of a collection puts every attribute back in its old place,
   and undo writes a value back with the spacing and comments it had.
+- Error messages are easier to read: their red is lighter on the dark panels.
 - A change over several pages is saved on all of them or on none, also when one
   of the files can't be written. An undo refused that way, or because a page
   changed at that moment, is still there for the next Ctrl+Z. Two windows

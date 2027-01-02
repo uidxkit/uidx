@@ -35,6 +35,8 @@ export interface InFlight {
   baseDoc?: UidxDocument
   /** How many times this patch has been re-sent after a stale answer. */
   rebases: number
+  /** False while it waits for its page to be free. */
+  sent: boolean
   /** Sent with other pages, which land together or not at all. */
   grouped: boolean
 }
@@ -91,6 +93,11 @@ export interface PatchChannel {
    * was sent.
    */
   dispatchAll(edits: readonly PageEdit[]): (string | null)[]
+  /**
+   * Takes back an edit that still waits for its pages, given the ids of all its
+   * parts. Returns false, and leaves it, when any of it was sent already.
+   */
+  withdraw(patchIds: readonly string[]): boolean
   /** Feed every server message here; unrelated ones are ignored. */
   accept(message: ServerMessage): void
   /** The connection went down: whatever is unanswered will never be answered. */
@@ -160,6 +167,7 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
     const sent = options.send(
       parts.length === 1 ? { type: 'node:patch', ...parts[0]! } : { type: 'pages:patch', parts },
     )
+    for (const entry of entries) entry.sent = sent
     if (!sent) {
       for (const entry of entries) {
         sending.delete(entry.file)
@@ -167,6 +175,7 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
           entry.patchId,
           'dropped',
           'Not connected to the uidx server — that edit did not reach the file.',
+          true,
         )
       }
     }
@@ -178,7 +187,9 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
     const entries = edits.map((edit): InFlight | null =>
       // Unique within this client, which is all it has to be: the server echoes
       // it back untouched and never compares ids across connections.
-      edit.patches.length ? { ...edit, patchId: `p${++counter}`, rebases: 0, grouped } : null,
+      edit.patches.length
+        ? { ...edit, patchId: `p${++counter}`, rebases: 0, sent: false, grouped }
+        : null,
     )
     const group = entries.filter((entry) => entry !== null)
     for (const entry of group) {
@@ -199,6 +210,21 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
       return dispatchAll([{ file, baseRevision, patches, baseDoc }])[0] ?? null
     },
     dispatchAll,
+
+    withdraw(patchIds) {
+      const entries = patchIds.flatMap((id) => inFlight.get(id) ?? [])
+      if (entries.length !== patchIds.length || entries.some((entry) => entry.sent)) return false
+      for (const { patchId, file } of entries) {
+        inFlight.delete(patchId)
+        groups.delete(patchId)
+        const line = waiting.get(file)?.filter((other) => other.patchId !== patchId)
+        if (line) waiting.set(file, line)
+      }
+      for (const entry of entries) options.onRollback(entry, 'dropped', false)
+      // A page it was keeping for itself goes to whoever is next.
+      for (const { file, patchId, baseRevision } of entries) next(file, patchId, baseRevision)
+      return true
+    },
 
     accept(message) {
       switch (message.type) {
@@ -275,6 +301,7 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
           'dropped',
           'The connection to the uidx server was lost before your last edit was confirmed. ' +
             'Check that it is still there once the canvas is back.',
+          inFlight.get(patchId)?.sent === false,
         )
       }
     },

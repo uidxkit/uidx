@@ -208,7 +208,7 @@ const kpis = computed(() => {
   font-variant-numeric: tabular-nums;
 }
 .kpi[data-alarm='true'] .kpi-value {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 .kpi-note {
   color: var(--text-faint);

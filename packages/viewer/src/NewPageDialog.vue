@@ -114,7 +114,7 @@ p {
   color: var(--text-faint);
 }
 .error {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 .actions {
   display: flex;

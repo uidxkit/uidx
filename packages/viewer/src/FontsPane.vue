@@ -810,7 +810,7 @@ h2 {
 }
 .remove:hover:not(:disabled) {
   background: var(--raised);
-  color: var(--danger);
+  color: var(--danger-text);
 }
 .bundled-styles {
   display: flex;
@@ -999,7 +999,7 @@ h2 {
   line-height: 1.6;
 }
 .error {
-  color: var(--danger);
+  color: var(--danger-text);
   border-color: color-mix(in srgb, var(--danger) 40%, var(--line));
 }
 footer {

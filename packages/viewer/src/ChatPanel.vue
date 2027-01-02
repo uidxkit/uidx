@@ -579,7 +579,7 @@ async function revert(turnId: string): Promise<void> {
 .failed p {
   flex: 1;
   margin: 0;
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .compose {

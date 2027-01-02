@@ -1174,7 +1174,7 @@ h3 {
   color: var(--text-faint);
 }
 .remove-collection:hover {
-  color: var(--danger);
+  color: var(--danger-text);
   background: color-mix(in srgb, var(--danger) 8%, transparent);
   border-color: color-mix(in srgb, var(--danger) 20%, transparent);
 }

@@ -2421,7 +2421,7 @@ onUnmounted(() => unwatchGraph?.())
   padding: 20px;
   overflow: auto;
   background: var(--overlay);
-  color: var(--danger);
+  color: var(--danger-text);
   font-family: var(--ui-font);
   font-size: 12px;
 }
@@ -2445,7 +2445,7 @@ onUnmounted(() => unwatchGraph?.())
   margin-right: 8px;
 }
 .code {
-  color: var(--danger);
+  color: var(--danger-text);
   font-weight: 700;
   margin-right: 8px;
 }

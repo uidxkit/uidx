@@ -140,7 +140,7 @@ function confirm(): void {
   font-size: var(--ui-size-sm);
 }
 .hint[data-problem='true'] {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 .actions {
   display: flex;

@@ -176,8 +176,17 @@ describe('the history runner', () => {
     const stack = createUndoStack()
     for (const label of labels) stack.authorStep(label).add('p.uidx', [set(false)], [set(true)])
     const sent: HistoryStep[] = []
-    const runner = createHistoryRunner(stack, (step) => sent.push(step))
-    return { stack, runner, sent, log: () => sent.map((s) => `${s.direction} ${s.entry.label}`) }
+    const log: string[] = []
+    const name = (s: HistoryStep) => `${s.direction} ${s.entry.label}`
+    const runner = createHistoryRunner(
+      stack,
+      (step) => {
+        sent.push(step)
+        log.push(name(step))
+      },
+      (step) => log.push(`not ${name(step)}`) > 0,
+    )
+    return { stack, runner, sent, log: () => log }
   }
 
   it('leaves an entry where it was when undoing or redoing it wrote nothing', () => {
@@ -193,46 +202,47 @@ describe('the history runner', () => {
     expect(log()).toEqual(['undo one', 'undo one', 'redo one'])
   })
 
-  it('sends undos of different entries without waiting', () => {
+  it('sends every step at once, so later edits stay behind it', () => {
     const { runner, log } = setup('one', 'two')
-    runner.request('undo')
-    runner.request('undo')
-    expect(log()).toEqual(['undo two', 'undo one'])
+    for (const direction of ['undo', 'undo', 'redo'] as const) runner.request(direction)
+    expect(log()).toEqual(['undo two', 'undo one', 'redo one'])
   })
 
-  it('does not redo what a refused undo never took away', () => {
+  it('takes back the redo of an undo that was refused', () => {
     const { stack, runner, sent, log } = setup('one')
     runner.request('undo')
     runner.request('redo')
-    expect(log()).toEqual(['undo one'])
+    stack.authorStep('later').add('p.uidx', [set(false)], [set(true)])
     runner.answered(sent[0]!, false)
-    expect(log()).toEqual(['undo one'])
-    expect([stack.canUndo, stack.canRedo]).toEqual([true, false])
-    runner.request('undo')
-    expect(log()).toEqual(['undo one', 'undo one'])
+    expect(log()).toEqual(['undo one', 'redo one', 'not redo one'])
+    expect(stack.entries.map((e) => e.label)).toEqual(['one', 'later'])
   })
 
-  it('redoes once the undo is in, in the order asked', () => {
-    const { stack, runner, sent, log } = setup('one', 'two')
-    for (const direction of ['undo', 'undo', 'redo', 'redo'] as const) runner.request(direction)
-    runner.answered(sent[1]!, true)
-    // "two" is still on its way out, and "one" may not pass it.
-    expect(log()).toEqual(['undo two', 'undo one', 'redo one'])
+  it('keeps the redo of an undo that worked', () => {
+    const { stack, runner, sent, log } = setup('one')
+    runner.request('undo')
+    runner.request('redo')
     runner.answered(sent[0]!, true)
-    runner.answered(sent[2]!, false)
-    expect(log()).toEqual(['undo two', 'undo one', 'redo one', 'redo two'])
-    runner.answered(sent[3]!, true)
-    expect(stack.entries.map((e) => e.label)).toEqual(['two'])
-    expect(stack.canRedo).toBe(true)
+    runner.answered(sent[1]!, false)
+    expect(log()).toEqual(['undo one', 'redo one'])
+    expect([stack.canUndo, stack.canRedo]).toEqual([false, true])
   })
 
   it('ends where a third press asked when the first was refused', () => {
     const { stack, runner, sent, log } = setup('one')
     for (const direction of ['undo', 'redo', 'undo'] as const) runner.request(direction)
     runner.answered(sent[0]!, false)
-    expect(log()).toEqual(['undo one', 'undo one'])
-    runner.answered(sent[1]!, true)
+    expect(log()).toEqual(['undo one', 'redo one', 'undo one', 'not redo one'])
+    runner.answered(sent[2]!, true)
     expect([stack.canUndo, stack.canRedo]).toEqual([false, true])
+  })
+
+  it('puts a refused undo back below what the author did since', () => {
+    const { stack, runner, sent } = setup('one')
+    runner.request('undo')
+    stack.authorStep('later').add('p.uidx', [set(false)], [set(true)])
+    runner.answered(sent[0]!, false)
+    expect(stack.entries.map((e) => e.label)).toEqual(['one', 'later'])
   })
 
   it('does not bring back an edit that was refused itself', () => {
@@ -240,7 +250,11 @@ describe('the history runner', () => {
     const edit = stack.authorStep('one')
     edit.add('p.uidx', [set(false)], [set(true)])
     const sent: HistoryStep[] = []
-    const runner = createHistoryRunner(stack, (step) => sent.push(step))
+    const runner = createHistoryRunner(
+      stack,
+      (step) => sent.push(step),
+      () => false,
+    )
     runner.request('undo')
     edit.drop('p.uidx')
     runner.answered(sent[0]!, false)

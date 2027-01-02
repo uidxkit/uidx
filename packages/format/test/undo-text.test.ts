@@ -334,9 +334,13 @@ id: p
 
   it('takes nothing but white space from the one who asks', () => {
     const gone = applyPatches(ATTRS.source, remove('one', 'width')).source
-    const was = { after: 'name', gap: ' x={1} ' }
+    const was = { after: 'name', gap: ' x={1} ', equals: '=' }
     const patch: UidxPatch = { op: 'add', address: 'one', prop: 'width', value: 10, was }
     expect(applyPatches(gone, [patch]).source).not.toContain('x={1}')
+    const odd = { ...patch, was: { after: 'name', gap: ' ', equals: '={1} x=' } }
+    expect(applyPatches(gone, [odd]).source).toBe(
+      applyPatches(gone, [{ ...patch, was: { after: 'name', gap: ' ' } }]).source,
+    )
   })
 })
 
@@ -348,7 +352,7 @@ id: p
 ## Visual Contract
 
 <Page>
-  <Frame name="one" modes={{theme:'dark'}} width={ 10 } description={"d"}
+  <Frame name="one" modes = {{theme:'dark'}} width={ 10 } description={"d"}
     fills={[
       // the brand
       { type: "SOLID", color: '{theme#accent}' },

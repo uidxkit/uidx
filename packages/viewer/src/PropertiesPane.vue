@@ -2237,7 +2237,7 @@ h2 {
 }
 .meta[data-meta='status'][data-value='deprecated'] {
   border-color: var(--danger);
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 /* One segmented control, the width of the section: three formats and no room

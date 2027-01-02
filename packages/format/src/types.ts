@@ -440,6 +440,8 @@ export interface UidxAttrPlace {
   after: string | null
   /** The white space between the two. */
   gap: string
+  /** The equals sign with the white space around it, when there is any. */
+  equals?: string
 }
 
 /**

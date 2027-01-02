@@ -346,7 +346,8 @@ function addProp(
   // An undo: back where it stood, as long as what it followed is still there.
   const place = was && /^\s+$/.test(was.gap) ? endOfAttr(doc, node, was.after) : null
   if (was && place !== null) {
-    s.appendLeft(place, was.gap + text)
+    const equals = was.equals && /^\s*=\s*$/.test(was.equals) ? was.equals : '='
+    s.appendLeft(place, `${was.gap}${prop}${equals}${written}`)
     return { start: place, end: place }
   }
 
@@ -443,7 +444,12 @@ export function attrPlaceOf(
     if (other.loc.end === 0 || other.loc.end > start) continue
     if (!after || other.loc.end > after.loc.end) after = other
   }
-  return { after: after?.name ?? null, gap: doc.source.slice(start, at.start) }
+  const equals = doc.source.slice(at.start + prop.length, node.attrs[prop]!.valueLoc.start)
+  return {
+    after: after?.name ?? null,
+    gap: doc.source.slice(start, at.start),
+    ...(equals !== '=' && { equals }),
+  }
 }
 
 /** Offset just before an open tag's `>` or `/>`, past any trailing whitespace. */
