@@ -15,6 +15,8 @@ import {
   PAGE_CHILD_ELEMENTS,
   type Range,
   TOKENS_CHILD_ELEMENTS,
+  type UidxAttr,
+  type UidxAttrPlace,
   type UidxDocument,
   type UidxNode,
   type UidxNodeSpec,
@@ -132,7 +134,7 @@ function applyOne(doc: UidxDocument, s: MagicString, patch: UidxPatch, eol: '\r\
       case 'set':
         return setProp(doc, s, patch.address, patch.prop, patch.value)
       case 'add':
-        return addProp(doc, s, patch.address, patch.prop, patch.value, eol)
+        return addProp(doc, s, patch.address, patch.prop, patch.value, eol, patch.was)
       case 'remove':
         return removeProp(doc, s, patch.address, patch.prop)
       case 'set-mode':
@@ -318,6 +320,7 @@ function addProp(
   prop: string,
   value: UidxNodeSpec['attrs'][string],
   eol: '\r\n' | '\n',
+  was?: UidxAttrPlace,
 ): Range {
   const node = mustResolve(doc, address)
   if (node.attrs[prop]) {
@@ -326,8 +329,16 @@ function addProp(
     )
   }
 
-  const insertAt = openTagInsertionPoint(doc.source, node)
   const text = `${prop}=${serializeValue(value)}`
+
+  // An undo: back where it stood, as long as what it followed is still there.
+  const place = was && /^\s+$/.test(was.gap) ? endOfAttr(doc, node, was.after) : null
+  if (was && place !== null) {
+    s.appendLeft(place, was.gap + text)
+    return { start: place, end: place }
+  }
+
+  const insertAt = openTagInsertionPoint(doc.source, node)
 
   // Match the surrounding layout: attributes already on their own lines get a
   // new line at the same indent; a single-line tag stays single-line.
@@ -391,6 +402,36 @@ function removeProp(doc: UidxDocument, s: MagicString, address: string, prop: st
   while (start > 0 && /\s/.test(doc.source[start - 1]!)) start--
   s.remove(start, attr.loc.end)
   return { start, end: attr.loc.end }
+}
+
+/** Where the named attribute ends, or the tag name for null. Null when it is gone. */
+function endOfAttr(doc: UidxDocument, node: UidxNode, name: string | null): number | null {
+  if (name !== null) return node.attrs[name]?.loc.end ?? null
+  if (node.synthetic) return null
+  const tag = /^<[\w.:-]+/.exec(doc.source.slice(node.openTagLoc.start, node.openTagLoc.end))
+  return tag && node.openTagLoc.start + tag[0].length
+}
+
+/**
+ * Where an attribute stands in its tag, for the undo that puts it back.
+ * Undefined for one a prediction added, which is nowhere in the text yet.
+ */
+export function attrPlaceOf(
+  doc: UidxDocument,
+  node: UidxNode,
+  prop: string,
+): UidxAttrPlace | undefined {
+  const at = node.attrs[prop]?.loc
+  if (!at || at.end === 0) return undefined
+  let start = at.start
+  while (start > 0 && /\s/.test(doc.source[start - 1]!)) start--
+  if (start === at.start) return undefined
+  let after: UidxAttr | null = null
+  for (const other of Object.values(node.attrs)) {
+    if (other.loc.end === 0 || other.loc.end > start) continue
+    if (!after || other.loc.end > after.loc.end) after = other
+  }
+  return { after: after?.name ?? null, gap: doc.source.slice(start, at.start) }
 }
 
 /** Offset just before an open tag's `>` or `/>`, past any trailing whitespace. */

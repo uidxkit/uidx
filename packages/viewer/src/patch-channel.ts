@@ -59,7 +59,12 @@ export interface PatchChannelOptions {
    * arrives separately as `file:changed`; this is the signal to stop trusting
    * what the canvas is currently showing.
    */
-  onRollback(inFlight: InFlight, outcome: Exclude<PatchOutcome, 'applied'>): void
+  onRollback(
+    inFlight: InFlight,
+    outcome: Exclude<PatchOutcome, 'applied'>,
+    /** Nothing was wrong with the edit, so asking for it again can work. */
+    retryable: boolean,
+  ): void
   onNotice(notice: PatchNotice | null): void
   /**
    * Answers a stale rejection with patches safe to re-send against `revision`,
@@ -132,11 +137,16 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
     return post(group)
   }
 
-  const settle = (patchId: string, outcome: Exclude<PatchOutcome, 'applied'>, message: string) => {
+  const settle = (
+    patchId: string,
+    outcome: Exclude<PatchOutcome, 'applied'>,
+    message: string,
+    retryable = false,
+  ) => {
     const entry = inFlight.get(patchId)
     if (!entry) return
     inFlight.delete(patchId)
-    options.onRollback(entry, outcome)
+    options.onRollback(entry, outcome, retryable)
     options.onNotice({ kind: outcome, message })
   }
 
@@ -211,6 +221,7 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
               message.patchId,
               'stale',
               'A page changed at the same moment, so nothing was written. Try again.',
+              true,
             )
             next(message.file, message.patchId, message.revision)
             return
@@ -243,7 +254,7 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
           return
         }
         case 'patch:rejected':
-          settle(message.patchId, 'rejected', message.reason)
+          settle(message.patchId, 'rejected', message.reason, message.unwritten === true)
           next(message.file, message.patchId, message.revision)
           return
         default:

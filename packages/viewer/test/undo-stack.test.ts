@@ -143,4 +143,36 @@ describe('one author action over several pages (issue #99)', () => {
     stack.putBack(entry)
     expect([stack.canUndo, stack.canRedo]).toEqual([false, true])
   })
+
+  it('is there to ask for again when another edit landed before the refusal', () => {
+    const { stack } = deleteToken()
+    const entry = stack.undo()!
+    stack.pushExternal('a.uidx', [set(false)], [set(true)], 'h1')
+    stack.putBack(entry)
+    expect(stack.undo()).toBe(entry)
+    stack.redo()
+    stack.undo()
+    expect(stack.undo()?.origin).toBe('external')
+
+    stack.redo()
+    const redone = stack.redo()!
+    expect(redone).toBe(entry)
+    stack.pushExternal('a.uidx', [set(false)], [set(true)], 'h2')
+    stack.putBack(redone)
+    expect(stack.redo()).toBe(entry)
+  })
+
+  it('keeps the order of several refused at once', () => {
+    const stack = createUndoStack()
+    for (const name of ['one', 'two', 'three'])
+      stack.authorStep(name).add('p.uidx', [set(false)], [set(true)])
+    const [three, two] = [stack.undo()!, stack.undo()!]
+    stack.putBack(three)
+    stack.putBack(two)
+    expect(stack.entries.map((e) => e.label)).toEqual(['one', 'two', 'three'])
+    // And one refused later goes above what came back before it.
+    stack.authorStep('four').add('p.uidx', [set(false)], [set(true)])
+    stack.putBack(stack.undo()!)
+    expect(stack.entries.map((e) => e.label)).toEqual(['one', 'two', 'three', 'four'])
+  })
 })

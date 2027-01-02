@@ -1,6 +1,13 @@
 import { addressOf, resolve, resolveParent } from './parse.js'
 import { applyPatchesIncremental } from './incremental.js'
-import { PatchError, placeOf, tagTail, travellingSpan, withLeadingWhitespace } from './patch.js'
+import {
+  PatchError,
+  attrPlaceOf,
+  placeOf,
+  tagTail,
+  travellingSpan,
+  withLeadingWhitespace,
+} from './patch.js'
 import { predictDocument } from './predict.js'
 import type { UidxDocument, UidxNode, UidxNodeSpec, UidxPatch } from './types.js'
 
@@ -76,11 +83,21 @@ function invertOne(doc: UidxDocument, patch: UidxPatch): UidxPatch[] {
     case 'add':
       return [{ op: 'remove', address: addressAfter(doc, patch), prop: patch.prop }]
     case 'remove': {
-      const attr = mustResolve(doc, patch.address).attrs[patch.prop]
+      const node = mustResolve(doc, patch.address)
+      const attr = node.attrs[patch.prop]
       if (!attr) {
         throw new PatchError(`${patch.address} has no attribute "${patch.prop}" to restore`)
       }
-      return [{ op: 'add', address: patch.address, prop: patch.prop, value: attr.value }]
+      const was = attrPlaceOf(doc, node, patch.prop)
+      return [
+        {
+          op: 'add',
+          address: patch.address,
+          prop: patch.prop,
+          value: attr.value,
+          ...(was && { was }),
+        },
+      ]
     }
     case 'set-mode': {
       const variable = mustResolve(doc, patch.address)

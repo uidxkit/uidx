@@ -49,6 +49,10 @@ const TEXTS = [
   '/*',
   '//',
   '<b>',
+  'A\0B',
+  'A\x0012',
+  'half \ud83d emoji',
+  'whole 😀 emoji',
 ]
 
 describe('a text in a value reads back as it was typed', () => {

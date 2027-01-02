@@ -21,7 +21,7 @@ export interface PatchDeskOptions {
  *
  * So these take turns here, with their pages held still. All of it is worked out
  * before any of it is written, and when one part can't go through none does.
- * Only a disk that fails halfway can still split such an edit.
+ * That holds for a page the disk refuses too: the ones before it are put back.
  */
 export class PatchDesk {
   private turn: Promise<unknown> = Promise.resolve()
@@ -61,18 +61,48 @@ export class PatchDesk {
         }
         return
       }
-      for (const commit of ready) reply(await commit())
+      if (ready.length === 1) return reply(await ready[0]!.session.commit(parts[0]!, ready[0]!.doc))
+      for (const message of await this.writeAll(ready)) reply(message)
     } finally {
       for (const release of releases) release()
     }
   }
 
-  /** What writes each part, or the first answer that refuses one. */
-  private prepare(parts: readonly PagePatch[]): (() => Promise<ServerMessage>)[] | ServerMessage {
+  /** Writes every page, or puts back the ones it wrote when another can't be. */
+  private async writeAll(ready: readonly ReadyPart[]): Promise<ServerMessage[]> {
+    let problem: string | null = null
+    const written: ReadyPart[] = []
+    for (const item of ready) {
+      problem = await item.session.write(item.doc)
+      if (problem !== null) break
+      written.push(item)
+    }
+    if (problem === null) return ready.map(({ session, part, doc }) => session.accept(part, doc))
+
+    // A page that can't be put back either holds the edit, and says so.
+    const stuck = new Set<ReadyPart>()
+    for (const item of written) if (await item.session.restore(item.doc)) stuck.add(item)
+    const reason = stuck.size
+      ? `${problem}. Only ${[...stuck].map(({ part }) => part.file).join(', ')} changed.`
+      : `${problem}. No page was changed.`
+    return [
+      ...[...stuck].map(({ session, part, doc }) => session.accept(part, doc)),
+      // Last, so that the reason is what stays on screen.
+      ...ready
+        .filter((item) => !stuck.has(item))
+        .map(({ part }): ServerMessage => ({
+          ...this.refusal(part, reason),
+          ...(!stuck.size && { unwritten: true }),
+        })),
+    ]
+  }
+
+  /** What each part would write, or the first answer that refuses one. */
+  private prepare(parts: readonly PagePatch[]): ReadyPart[] | ServerMessage {
     const before = this.options.pages()
     const after = new Map(before)
     const seen = new Set<string>()
-    const ready: (() => Promise<ServerMessage>)[] = []
+    const ready: ReadyPart[] = []
     for (const part of parts) {
       const session = this.options.session(part.file)
       if (!session) return this.refusal(part, noPage(part.file))
@@ -86,7 +116,7 @@ export class PatchDesk {
         return taken || prepared
       }
       after.set(part.file, prepared.doc)
-      ready.push(() => session.commit(part, prepared.doc))
+      ready.push({ session, part, doc: prepared.doc })
     }
     for (const part of parts) {
       for (const patch of part.patches) {
@@ -109,7 +139,7 @@ export class PatchDesk {
     return null
   }
 
-  private refusal(part: PagePatch, reason: string): ServerMessage {
+  private refusal(part: PagePatch, reason: string): Refusal {
     return { type: 'patch:rejected', ...this.addressed(part), reason }
   }
 
@@ -120,6 +150,15 @@ export class PatchDesk {
       revision: this.options.session(part.file)?.revision ?? 0,
     }
   }
+}
+
+type Refusal = Extract<ServerMessage, { type: 'patch:rejected' }>
+
+/** One page's part of an edit, and the page as it will be. */
+interface ReadyPart {
+  session: FileSession
+  part: PagePatch
+  doc: UidxDocument
 }
 
 const noPage = (file: string): string => `no page "${file}" in this document`

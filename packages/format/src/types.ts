@@ -356,7 +356,8 @@ export interface UidxDocument {
 export type UidxPatch =
   // property ops
   | { op: 'set'; address: string; prop: string; value: JsonValue }
-  | { op: 'add'; address: string; prop: string; value: JsonValue }
+  /** `was` is for an undo: the attribute goes back between the same neighbours. */
+  | { op: 'add'; address: string; prop: string; value: JsonValue; was?: UidxAttrPlace }
   | { op: 'remove'; address: string; prop: string }
   /**
    * Sets one mode's value on a `<Variable>` (story: tokens view).
@@ -422,6 +423,14 @@ export type UidxPatch =
        */
       attrs?: Record<string, JsonValue | null>
     }
+
+/** Where an attribute stood in its tag. */
+export interface UidxAttrPlace {
+  /** The attribute before it, or null when it came straight after the tag name. */
+  after: string | null
+  /** The white space between the two. */
+  gap: string
+}
 
 /**
  * A layer's place in the text between its two neighbours. All three parts

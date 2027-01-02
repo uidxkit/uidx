@@ -273,3 +273,68 @@ it('undoing the delete of an item on a large page parses that item alone', () =>
   expect(back.fellBack).toBe(false)
   expect(back.doc.source).toBe(doc.source)
 })
+
+describe('an attribute an undo puts back', () => {
+  const ATTRS = parseOrThrow(`---
+id: p
+---
+
+## Visual Contract
+
+<Page>
+  <Frame name="one" width={10}   height={20} description="d" />
+  <Frame
+    name="two"
+    width={10}
+    height={20}  description="d"
+  >
+    <Text characters="Hi" name="t" />
+  </Frame>
+</Page>
+`)
+  const remove = (address: string, ...props: string[]): UidxPatch[] =>
+    props.map((prop) => ({ op: 'remove', address, prop }))
+  const CASES: [string, UidxPatch[]][] = [
+    ['in the middle', remove('one', 'width')],
+    ['straight after the tag name', remove('two#t', 'characters')],
+    ['at the end', remove('two', 'description')],
+    ['in several tags', [...remove('one', 'width'), ...remove('two', 'width')]],
+    ['beside another that went', remove('two', 'width', 'height')],
+    ['beside another, the other way round', remove('two', 'height', 'width')],
+    [
+      'after a change to the one before it',
+      [{ op: 'set', address: 'one', prop: 'width', value: 12345 }, ...remove('one', 'height')],
+    ],
+  ]
+  it.each(CASES)('stands where it stood: %s', (_, patches) => {
+    const gone = applyPatches(ATTRS.source, patches)
+    expect(gone.source).not.toBe(ATTRS.source)
+    for (const undo of [
+      inversePatches(ATTRS, patches),
+      diffToPatches(parseOrThrow(gone.source), ATTRS),
+    ]) {
+      expect(applyPatches(gone.source, undo).source).toBe(ATTRS.source)
+      const back = applyPatchesIncremental(parseOrThrow(gone.source), undo).doc
+      expect(back.source).toBe(ATTRS.source)
+      expect(back.tree).toEqual(ATTRS.tree)
+      expect(Object.keys(back.tree.children[0]!.attrs)).toEqual(
+        Object.keys(ATTRS.tree.children[0]!.attrs),
+      )
+    }
+  })
+
+  it('goes at the end when what it followed is gone', () => {
+    const undo = inversePatches(ATTRS, remove('one', 'height'))
+    const gone = applyPatches(ATTRS.source, remove('one', 'width', 'height')).source
+    expect(applyPatches(gone, undo).source).toContain(
+      '<Frame name="one" description="d" height={20} />',
+    )
+  })
+
+  it('takes nothing but white space from the one who asks', () => {
+    const gone = applyPatches(ATTRS.source, remove('one', 'width')).source
+    const was = { after: 'name', gap: ' x={1} ' }
+    const patch: UidxPatch = { op: 'add', address: 'one', prop: 'width', value: 10, was }
+    expect(applyPatches(gone, [patch]).source).not.toContain('x={1}')
+  })
+})

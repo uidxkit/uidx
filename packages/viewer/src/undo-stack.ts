@@ -72,6 +72,15 @@ export function historyBatches(
 export function createUndoStack(): UndoStack {
   const past: StackEntry[] = []
   const future: StackEntry[] = []
+  /**
+   * Where each undone or redone entry came from. Kept apart from the two lists,
+   * because an edit that lands before the answer clears redo, and an undo that
+   * is refused after that would be in neither.
+   */
+  const taken = new WeakMap<StackEntry, { from: StackEntry[]; order: number }>()
+  /** Entries handed back: when they were taken, and how many were by their return. */
+  const returned = new WeakMap<StackEntry, { order: number; takes: number }>()
+  let takes = 0
   const version = shallowRef(0)
   const bump = (): void => {
     version.value += 1
@@ -151,6 +160,7 @@ export function createUndoStack(): UndoStack {
     undo() {
       const entry = past.pop() ?? null
       if (entry) {
+        taken.set(entry, { from: past, order: ++takes })
         future.push(entry)
         bump()
       }
@@ -159,15 +169,31 @@ export function createUndoStack(): UndoStack {
     redo() {
       const entry = future.pop() ?? null
       if (entry) {
+        taken.set(entry, { from: future, order: ++takes })
         past.push(entry)
         bump()
       }
       return entry
     },
     putBack(entry) {
-      const [from, to] = past.at(-1) === entry ? [past, future] : [future, past]
-      if (from.at(-1) !== entry) return
-      to.push(from.pop()!)
+      const take = taken.get(entry)
+      if (!take) return
+      taken.delete(entry)
+      for (const list of [past, future]) {
+        const at = list.indexOf(entry)
+        if (at !== -1) list.splice(at, 1)
+      }
+      // On top, also when somebody else's edit landed in the meantime: the key
+      // that asked for it should find it. Several come back in their old order.
+      const { from, order } = take
+      let at = from.length
+      const above = (other: StackEntry): boolean => {
+        const back = returned.get(other)
+        return back !== undefined && back.order < order && back.takes >= order
+      }
+      while (at > 0 && above(from[at - 1]!)) at -= 1
+      from.splice(at, 0, entry)
+      returned.set(entry, { order, takes })
       bump()
     },
     get canUndo() {

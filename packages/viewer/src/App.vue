@@ -1047,7 +1047,7 @@ const channel = createPatchChannel({
    * last confirmed. The canvas has been showing an edit that did not land, and
    * `doc` is still the authoritative version, so re-applying it is the rollback.
    */
-  onRollback: (entry, outcome) => {
+  onRollback: (entry, outcome, retryable) => {
     pendingCollections.delete(entry.patchId)
     // Nothing was written, so there is nothing to undo. An edit lost with the
     // connection may have been, and keeps its step.
@@ -1057,8 +1057,8 @@ const channel = createPatchChannel({
     pendingInverse.delete(entry.patchId)
     const replayed = historyPatchIds.get(entry.patchId)
     historyPatchIds.delete(entry.patchId)
-    // None of its pages were written, so the same key should ask for it again.
-    if (replayed && entry.grouped && outcome === 'stale') {
+    // Nothing was written, so the same key should ask for it again.
+    if (replayed && retryable) {
       for (const [id, item] of historyPatchIds) if (item === replayed) historyPatchIds.delete(id)
       undoStack.putBack(replayed)
     }

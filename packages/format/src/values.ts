@@ -65,12 +65,17 @@ export function roundNumber(n: number, inColor: boolean): number {
   return Number.parseFloat(n.toFixed(inColor ? 4 : 3))
 }
 
+/** Half an emoji, which a UTF-8 file can't hold: it would be saved as U+FFFD. */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
+
 function quoteSingle(s: string): string {
   const text = s
     .replace(/\\/g, '\\\\')
     .replace(/'/g, "\\'")
     .replace(/\n/g, '\\n')
     .replace(/\r/g, '\\r')
+    .replaceAll('\0', '\\x00')
+    .replace(LONE_SURROGATE, (c) => `\\u${c.charCodeAt(0).toString(16)}`)
   return `'${closesItsBraces(s) ? text : text.replace(/\{/g, '\\x7b').replace(/\}/g, '\\x7d')}'`
 }
 
@@ -128,11 +133,14 @@ export function serializeJson5(value: JsonValue, inColor = false): string {
  * Strings become JSX string attributes (`"label"`). A string carrying a double
  * quote or a line break cannot be written that way, and one spelling out a
  * character reference (`&amp;`) would be read as the character it stands for,
- * so those fall back to an expression with single quotes.
+ * so those fall back to an expression with single quotes. So do a NUL and half
+ * an emoji, which do not survive being saved and read as plain text.
  */
 export function serializeValue(value: JsonValue): string {
   if (typeof value === 'string') {
-    return /["\n\r]|&#?\w+;/.test(value) ? `{${quoteSingle(value)}}` : quoteDouble(value)
+    const needsEscape =
+      /["\n\r]|&#?\w+;/.test(value) || value.includes('\0') || value.search(LONE_SURROGATE) !== -1
+    return needsEscape ? `{${quoteSingle(value)}}` : quoteDouble(value)
   }
   return `{${serializeJson5(value)}}`
 }

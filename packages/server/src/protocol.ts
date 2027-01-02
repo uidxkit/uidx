@@ -60,8 +60,17 @@ export type ServerMessage =
    * Distinct from `patch:stale`, which the client answers by re-syncing and
    * retrying. A rejection is not retryable, so it carries a reason meant to be
    * shown to the author rather than handled.
+   *
+   * `unwritten` marks the one refusal the edit is not to blame for: the disk
+   * would not take it. The same edit can work once that is put right.
    */
-  | ({ type: 'patch:rejected'; patchId: string; revision: number; reason: string } & PageRef)
+  | ({
+      type: 'patch:rejected'
+      patchId: string
+      revision: number
+      reason: string
+      unwritten?: true
+    } & PageRef)
   /** The document's shape, sent once on connect so a client knows what exists. */
   | { type: 'document:opened'; id: string; pages: string[]; entry: string }
   /**

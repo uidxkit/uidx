@@ -298,32 +298,61 @@ export class FileSession {
 
   /** Writes what `prepare` made. The page must not have changed in between. */
   async commit(request: PatchRequest, doc: UidxDocument): Promise<ServerMessage> {
-    const state = this.state
-    const { patchId } = request
-    if (state.kind !== 'ok') return this.refuse(patchId, 'this page does not currently parse')
-    const next = doc.source
+    const problem = await this.write(doc)
+    return problem === null
+      ? this.accept(request, doc)
+      : { ...this.refuse(request.patchId, problem), unwritten: true }
+  }
 
-    // A patch that changes nothing is not a revision. Dragging a value back to
-    // where it started should leave the file — and the diff — untouched.
-    if (next === state.doc.source) {
-      return { type: 'patch:applied', file: this.page, patchId, revision: state.revision }
-    }
+  /**
+   * Puts `doc` in the file, or says why that failed. Nobody is told yet: an edit
+   * over several pages is only made once all of them are written, and until then
+   * `restore` takes this one back.
+   */
+  async write(doc: UidxDocument): Promise<string | null> {
+    if (this.state.kind !== 'ok') return 'this page does not currently parse'
+    return doc.source === this.state.doc.source ? null : this.writeOut(doc.source)
+  }
 
-    const hash = sha256(next)
+  /** Takes back a `write` that was not accepted, or says why that failed. */
+  async restore(written: UidxDocument): Promise<string | null> {
+    if (this.state.kind !== 'ok' || written.source === this.state.doc.source) return null
+    const problem = await this.writeOut(this.state.doc.source)
+    // Its text is not in the file any more, so no echo of it will come.
+    if (problem === null) this.ledger.claim(sha256(written.source))
+    return problem
+  }
+
+  private async writeOut(source: string): Promise<string | null> {
+    const hash = sha256(source)
     // Recorded before the write, not after: the watcher can fire while `rename`
     // is still returning, and an echo that arrives before its own ledger entry
     // is exactly the flicker C2 exists to prevent.
     this.ledger.record(hash)
     try {
-      await writeAtomically(this.file, next)
+      await writeAtomically(this.file, source)
+      return null
     } catch (err) {
       // Nothing reached the file, so the entry would otherwise sit there and
       // swallow the next genuine external save that produced these bytes.
       this.ledger.claim(hash)
-      return this.refuse(patchId, `could not write ${this.file}: ${(err as Error).message}`)
+      return `could not write ${this.file}: ${(err as Error).message}`
+    }
+  }
+
+  /** Makes what `write` put in the file the page's next revision, and tells everyone. */
+  accept(request: PatchRequest, doc: UidxDocument): ServerMessage {
+    const state = this.state
+    const { patchId } = request
+    if (state.kind !== 'ok') return this.refuse(patchId, 'this page does not currently parse')
+
+    // A patch that changes nothing is not a revision. Dragging a value back to
+    // where it started should leave the file — and the diff — untouched.
+    if (doc.source === state.doc.source) {
+      return { type: 'patch:applied', file: this.page, patchId, revision: state.revision }
     }
 
-    this.lastHash = hash
+    this.lastHash = sha256(doc.source)
     this.state = { kind: 'ok', revision: state.revision + 1, doc }
     // A delta, not the document: the patches that made this revision, the
     // revision they applied to, and the hash to check the result against.
@@ -339,7 +368,7 @@ export class FileSession {
     return { type: 'patch:applied', file: this.page, patchId, revision: this.state.revision }
   }
 
-  private refuse(patchId: string, reason: string): ServerMessage {
+  private refuse(patchId: string, reason: string): ServerMessage & { type: 'patch:rejected' } {
     return {
       type: 'patch:rejected',
       file: this.page,

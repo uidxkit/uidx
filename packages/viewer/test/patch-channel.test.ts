@@ -10,14 +10,14 @@ function harness(
   rebase?: (entry: InFlight, revision: number) => UidxPatch[] | null,
 ) {
   const sent: unknown[] = []
-  const rollbacks: { inFlight: InFlight; outcome: string }[] = []
+  const rollbacks: { inFlight: InFlight; outcome: string; retryable: boolean }[] = []
   const notices: (PatchNotice | null)[] = []
   const channel = createPatchChannel({
     send: (message) => {
       sent.push(message)
       return sendable
     },
-    onRollback: (inFlight, outcome) => rollbacks.push({ inFlight, outcome }),
+    onRollback: (inFlight, outcome, retryable) => rollbacks.push({ inFlight, outcome, retryable }),
     onNotice: (notice) => notices.push(notice),
     ...(rebase ? { rebase } : {}),
   })
@@ -337,5 +337,23 @@ describe('an edit over several pages', () => {
     expect(sent).toHaveLength(1)
     expect(rollbacks.map((r) => r.outcome)).toEqual(['stale', 'stale'])
     expect(notices.at(-1)!.message).toContain('nothing was written')
+  })
+
+  it('says an edit can be asked for again only when nothing was wrong with it', () => {
+    const { channel, rollbacks } = harness()
+    const refuse = (patchId: string, unwritten?: true) =>
+      channel.accept({
+        type: 'patch:rejected',
+        file: 'a.uidx',
+        patchId,
+        revision: 1,
+        reason: 'no',
+        unwritten,
+      })
+    channel.dispatch('a.uidx', 1, [PATCH])
+    refuse('p1')
+    channel.dispatch('a.uidx', 1, [PATCH])
+    refuse('p2', true)
+    expect(rollbacks.map((r) => r.retryable)).toEqual([false, true])
   })
 })

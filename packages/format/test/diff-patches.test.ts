@@ -37,7 +37,13 @@ describe('diffToPatches (spec §5)', () => {
     expect(diffToPatches(a, b)).toEqual(
       expect.arrayContaining([
         { op: 'set', address: 'a', prop: 'cornerRadius', value: 8 },
-        { op: 'add', address: 'a', prop: 'opacity', value: 0.5 },
+        {
+          op: 'add',
+          address: 'a',
+          prop: 'opacity',
+          value: 0.5,
+          was: { after: 'cornerRadius', gap: ' ' },
+        },
         { op: 'remove', address: 'a', prop: 'visible' },
       ]),
     )

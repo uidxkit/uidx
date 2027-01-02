@@ -227,6 +227,12 @@ function takeAttribute(doc: UidxDocument, patch: PlainAttributePatch): UidxDocum
     if (k === patch.prop) continue
     if (a.loc.start >= from) attrs[k] = shiftAttr(a, delta)
   }
+  // An undo can put an attribute back among the others; a parse reads in order.
+  if (patch.op === 'add') {
+    attrs = Object.fromEntries(
+      Object.entries(attrs).sort(([, a], [, b]) => a.loc.start - b.loc.start),
+    )
+  }
   const tree = moveAfter(doc.tree, from, delta, node.address, attrs)
   return { ...doc, tree, source }
 }
