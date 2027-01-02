@@ -6,10 +6,28 @@ describe migrations when an existing document or integration is affected.
 
 ## Unreleased
 
+## 0.1.21 — 2027-01-02
+
 - Renaming a token or a component to a name that is already in use, or that
   can't be used, is refused before any page changes. A message under the field
   says why. Before, the layers that used it silently switched to the other token
   or component.
+- A text with a single `{` or `}`, such as the label of a button, can be saved
+  and read back. Before, it was refused, or the page could not be opened any
+  more. Texts that end in a backslash, spell out `&amp;` or hold a character a
+  file can't store also stay as typed.
+- One Ctrl+Z undoes a whole token rename, token delete, collection delete or
+  component rename. Before, every page it changed took its own Ctrl+Z.
+- Undoing the delete of a collection puts every attribute back in its old place,
+  and undo writes a value back with the spacing and comments it had.
+- After an edit that turns out to change nothing in the file, later changes to
+  the same value show on the canvas again, and that edit takes no Ctrl+Z.
+- Error messages are easier to read: their red is lighter on the dark panels.
+- A change over several pages is saved on all of them or on none, also when one
+  of the files can't be written. An undo refused that way, or because a page
+  changed at that moment, is still there for the next Ctrl+Z. Two windows
+  that rename at the same moment no longer leave half a rename behind, or two
+  components with one name.
 
 ## 0.1.20 — 2027-01-01
 

@@ -362,7 +362,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', closeOutside))
   cursor: default;
 }
 .tool.danger:hover:not(:disabled) {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 .tool svg {
   width: 18px;

@@ -355,8 +355,19 @@ export interface UidxDocument {
 
 export type UidxPatch =
   // property ops
-  | { op: 'set'; address: string; prop: string; value: JsonValue }
-  | { op: 'add'; address: string; prop: string; value: JsonValue }
+  //
+  // `text` is the value as somebody wrote it, for an undo that gives it back.
+  // It is used only when it says what `value` says.
+  | { op: 'set'; address: string; prop: string; value: JsonValue; text?: string }
+  /** `was` is for an undo too: the attribute goes back between the same neighbours. */
+  | {
+      op: 'add'
+      address: string
+      prop: string
+      value: JsonValue
+      text?: string
+      was?: UidxAttrPlace
+    }
   | { op: 'remove'; address: string; prop: string }
   /**
    * Sets one mode's value on a `<Variable>` (story: tokens view).
@@ -369,7 +380,7 @@ export type UidxPatch =
    * (UIDX127), so a missing child means the mode does not exist and the op
    * refuses.
    */
-  | { op: 'set-mode'; address: string; mode: string; value: JsonValue }
+  | { op: 'set-mode'; address: string; mode: string; value: JsonValue; text?: string }
   // structural ops
   /**
    * `was` is set by an undo only: where the layer stood and the text it had
@@ -422,6 +433,16 @@ export type UidxPatch =
        */
       attrs?: Record<string, JsonValue | null>
     }
+
+/** Where an attribute stood in its tag. */
+export interface UidxAttrPlace {
+  /** The attribute before it, or null when it came straight after the tag name. */
+  after: string | null
+  /** The white space between the two. */
+  gap: string
+  /** The equals sign with the white space around it, when there is any. */
+  equals?: string
+}
 
 /**
  * A layer's place in the text between its two neighbours. All three parts

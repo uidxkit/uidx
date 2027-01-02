@@ -80,7 +80,13 @@ describe('inversePatches (spec §5)', () => {
       inversePatches(doc, [{ op: 'add', address: 'doc#other', prop: 'visible', value: false }]),
     ).toEqual([{ op: 'remove', address: 'doc#other', prop: 'visible' }])
     expect(inversePatches(doc, [{ op: 'remove', address: 'doc#cover', prop: 'visible' }])).toEqual([
-      { op: 'add', address: 'doc#cover', prop: 'visible', value: true },
+      {
+        op: 'add',
+        address: 'doc#cover',
+        prop: 'visible',
+        value: true,
+        was: { after: 'width', gap: ' ' },
+      },
     ])
   })
 

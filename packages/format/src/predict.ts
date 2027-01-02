@@ -7,10 +7,15 @@ type AttributePatch = Extract<UidxPatch, { op: 'set' | 'add' | 'remove' | 'set-m
 const isAttributePatch = (p: UidxPatch): p is AttributePatch =>
   p.op === 'set' || p.op === 'add' || p.op === 'remove' || p.op === 'set-mode'
 
-const attr = (name: string, value: JsonValue, previous?: UidxAttr): UidxAttr => ({
+interface Written {
+  value: JsonValue
+  text?: string
+}
+
+const attr = (name: string, { value, text }: Written, previous?: UidxAttr): UidxAttr => ({
   name,
   value,
-  raw: serializeValue(value),
+  raw: text ?? serializeValue(value),
   loc: previous?.loc ?? { start: 0, end: 0 },
   valueLoc: previous?.valueLoc ?? { start: 0, end: 0 },
 })
@@ -62,7 +67,7 @@ function editFor(patch: AttributePatch): (node: UidxNode) => UidxNode {
         ...node,
         attrs: {
           ...node.attrs,
-          [patch.prop]: attr(patch.prop, patch.value, node.attrs[patch.prop]),
+          [patch.prop]: attr(patch.prop, patch, node.attrs[patch.prop]),
         },
       })
     case 'remove':
@@ -77,7 +82,7 @@ function editFor(patch: AttributePatch): (node: UidxNode) => UidxNode {
           child.element === 'Mode' && child.attrs.name?.value === patch.mode
             ? {
                 ...child,
-                attrs: { ...child.attrs, value: attr('value', patch.value, child.attrs.value) },
+                attrs: { ...child.attrs, value: attr('value', patch, child.attrs.value) },
               }
             : child,
         ),

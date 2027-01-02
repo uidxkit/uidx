@@ -35,6 +35,10 @@ export interface InFlight {
   baseDoc?: UidxDocument
   /** How many times this patch has been re-sent after a stale answer. */
   rebases: number
+  /** False while it waits for its page to be free. */
+  sent: boolean
+  /** Sent with other pages, which land together or not at all. */
+  grouped: boolean
 }
 
 /** One page's part of an edit, as the caller hands it over. */
@@ -57,7 +61,12 @@ export interface PatchChannelOptions {
    * arrives separately as `file:changed`; this is the signal to stop trusting
    * what the canvas is currently showing.
    */
-  onRollback(inFlight: InFlight, outcome: Exclude<PatchOutcome, 'applied'>): void
+  onRollback(
+    inFlight: InFlight,
+    outcome: Exclude<PatchOutcome, 'applied'>,
+    /** Nothing was wrong with the edit, so asking for it again can work. */
+    retryable: boolean,
+  ): void
   onNotice(notice: PatchNotice | null): void
   /**
    * Answers a stale rejection with patches safe to re-send against `revision`,
@@ -84,6 +93,15 @@ export interface PatchChannel {
    * was sent.
    */
   dispatchAll(edits: readonly PageEdit[]): (string | null)[]
+  /**
+   * Takes back an edit that still waits for its pages, given the ids of all its
+   * parts. Returns false, and leaves it, when any of it was sent already.
+   */
+  withdraw(patchIds: readonly string[]): boolean
+  /** The page an unanswered part is for. */
+  fileOf(patchId: string): string | undefined
+  /** Changes what a part that still waits will send. False when it has left. */
+  rewrite(patchId: string, patches: readonly UidxPatch[]): boolean
   /** Feed every server message here; unrelated ones are ignored. */
   accept(message: ServerMessage): void
   /** The connection went down: whatever is unanswered will never be answered. */
@@ -130,11 +148,16 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
     return post(group)
   }
 
-  const settle = (patchId: string, outcome: Exclude<PatchOutcome, 'applied'>, message: string) => {
+  const settle = (
+    patchId: string,
+    outcome: Exclude<PatchOutcome, 'applied'>,
+    message: string,
+    retryable = false,
+  ) => {
     const entry = inFlight.get(patchId)
     if (!entry) return
     inFlight.delete(patchId)
-    options.onRollback(entry, outcome)
+    options.onRollback(entry, outcome, retryable)
     options.onNotice({ kind: outcome, message })
   }
 
@@ -148,6 +171,7 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
     const sent = options.send(
       parts.length === 1 ? { type: 'node:patch', ...parts[0]! } : { type: 'pages:patch', parts },
     )
+    for (const entry of entries) entry.sent = sent
     if (!sent) {
       for (const entry of entries) {
         sending.delete(entry.file)
@@ -155,6 +179,7 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
           entry.patchId,
           'dropped',
           'Not connected to the uidx server — that edit did not reach the file.',
+          true,
         )
       }
     }
@@ -162,10 +187,13 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
   }
 
   const dispatchAll = (edits: readonly PageEdit[]): (string | null)[] => {
+    const grouped = edits.filter((edit) => edit.patches.length).length > 1
     const entries = edits.map((edit): InFlight | null =>
       // Unique within this client, which is all it has to be: the server echoes
       // it back untouched and never compares ids across connections.
-      edit.patches.length ? { ...edit, patchId: `p${++counter}`, rebases: 0 } : null,
+      edit.patches.length
+        ? { ...edit, patchId: `p${++counter}`, rebases: 0, sent: false, grouped }
+        : null,
     )
     const group = entries.filter((entry) => entry !== null)
     for (const entry of group) {
@@ -187,6 +215,30 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
     },
     dispatchAll,
 
+    withdraw(patchIds) {
+      const entries = patchIds.flatMap((id) => inFlight.get(id) ?? [])
+      if (entries.length !== patchIds.length || entries.some((entry) => entry.sent)) return false
+      for (const { patchId, file } of entries) {
+        inFlight.delete(patchId)
+        groups.delete(patchId)
+        const line = waiting.get(file)?.filter((other) => other.patchId !== patchId)
+        if (line) waiting.set(file, line)
+      }
+      for (const entry of entries) options.onRollback(entry, 'dropped', false)
+      // A page it was keeping for itself goes to whoever is next.
+      for (const { file, patchId, baseRevision } of entries) next(file, patchId, baseRevision)
+      return true
+    },
+
+    fileOf: (patchId) => inFlight.get(patchId)?.file,
+
+    rewrite(patchId, patches) {
+      const entry = inFlight.get(patchId)
+      if (!entry || entry.sent) return false
+      entry.patches = patches
+      return true
+    },
+
     accept(message) {
       switch (message.type) {
         case 'patch:applied': {
@@ -203,6 +255,16 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
           // re-applies against the revision the server actually has, and the
           // author never hears about the race.
           const entry = inFlight.get(message.patchId)
+          if (entry?.grouped) {
+            settle(
+              message.patchId,
+              'stale',
+              'A page changed at the same moment, so nothing was written. Try again.',
+              true,
+            )
+            next(message.file, message.patchId, message.revision)
+            return
+          }
           if (entry && options.rebase && entry.rebases < MAX_REBASES) {
             const rebased = options.rebase(entry, message.revision)
             if (rebased) {
@@ -231,7 +293,7 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
           return
         }
         case 'patch:rejected':
-          settle(message.patchId, 'rejected', message.reason)
+          settle(message.patchId, 'rejected', message.reason, message.unwritten === true)
           next(message.file, message.patchId, message.revision)
           return
         default:
@@ -252,6 +314,7 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
           'dropped',
           'The connection to the uidx server was lost before your last edit was confirmed. ' +
             'Check that it is still there once the canvas is back.',
+          inFlight.get(patchId)?.sent === false,
         )
       }
     },

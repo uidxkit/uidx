@@ -1,6 +1,14 @@
 import { addressOf, resolve, resolveParent } from './parse.js'
 import { applyPatchesIncremental } from './incremental.js'
-import { PatchError, placeOf, tagTail, travellingSpan, withLeadingWhitespace } from './patch.js'
+import {
+  PatchError,
+  attrPlaceOf,
+  spelling,
+  placeOf,
+  tagTail,
+  travellingSpan,
+  withLeadingWhitespace,
+} from './patch.js'
 import { predictDocument } from './predict.js'
 import type { UidxDocument, UidxNode, UidxNodeSpec, UidxPatch } from './types.js'
 
@@ -71,27 +79,54 @@ function invertOne(doc: UidxDocument, patch: UidxPatch): UidxPatch[] {
       if (!attr) {
         throw new PatchError(`${patch.address} has no attribute "${patch.prop}" to restore`)
       }
-      return [{ op: 'set', address: addressAfter(doc, patch), prop: patch.prop, value: attr.value }]
+      return [
+        {
+          op: 'set',
+          address: addressAfter(doc, patch),
+          prop: patch.prop,
+          value: attr.value,
+          ...spelling(attr),
+        },
+      ]
     }
     case 'add':
       return [{ op: 'remove', address: addressAfter(doc, patch), prop: patch.prop }]
     case 'remove': {
-      const attr = mustResolve(doc, patch.address).attrs[patch.prop]
+      const node = mustResolve(doc, patch.address)
+      const attr = node.attrs[patch.prop]
       if (!attr) {
         throw new PatchError(`${patch.address} has no attribute "${patch.prop}" to restore`)
       }
-      return [{ op: 'add', address: patch.address, prop: patch.prop, value: attr.value }]
+      const was = attrPlaceOf(doc, node, patch.prop)
+      return [
+        {
+          op: 'add',
+          address: patch.address,
+          prop: patch.prop,
+          value: attr.value,
+          ...spelling(attr),
+          ...(was && { was }),
+        },
+      ]
     }
     case 'set-mode': {
       const variable = mustResolve(doc, patch.address)
       const mode = variable.children.find(
         (c) => c.element === 'Mode' && c.attrs.name?.value === patch.mode,
       )
-      const value = mode?.attrs.value?.value
-      if (value === undefined) {
+      const attr = mode?.attrs.value
+      if (!attr) {
         throw new PatchError(`${patch.address} has no mode "${patch.mode}" to restore`)
       }
-      return [{ op: 'set-mode', address: patch.address, mode: patch.mode, value }]
+      return [
+        {
+          op: 'set-mode',
+          address: patch.address,
+          mode: patch.mode,
+          value: attr.value,
+          ...spelling(attr),
+        },
+      ]
     }
     case 'insert-node': {
       const name = patch.node.attrs.name

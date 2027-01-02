@@ -141,7 +141,7 @@ li {
   font-size: 11px;
 }
 .problem {
-  color: var(--danger);
+  color: var(--danger-text);
   font-size: 11px;
 }
 footer {
@@ -167,7 +167,7 @@ button:hover {
 .danger {
   background: color-mix(in srgb, var(--danger) 10%, var(--panel));
   border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
-  color: var(--danger);
+  color: var(--danger-text);
 }
 .danger:hover {
   background: color-mix(in srgb, var(--danger) 18%, var(--panel));
