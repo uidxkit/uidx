@@ -398,33 +398,41 @@ function renderThumb(card: PageCard): Promise<string | null> {
 const canvasPane = ref<InstanceType<typeof CanvasPane> | null>(null)
 const tokensPane = ref<InstanceType<typeof TokensPane> | null>(null)
 /** What the Tokens tab shows once its write is confirmed, by patch id. */
-const pendingReveals = new Map<
-  string,
-  | { file: string; kind: 'collection'; address: string }
-  | {
-      file: string
-      kind: 'token'
-      address: string
-      from: { selected: string; focus: Element | null }
-    }
->()
-
-/** Another add on its way has this name already, though no page shows it yet. */
-function onItsWay(kind: 'collection' | 'token', address: string): boolean {
-  return [...pendingReveals.values()].some((add) => add.kind === kind && add.address === address)
+const pendingReveals = new Map<string, PendingReveal>()
+interface PendingReveal {
+  file: string
+  /** The collection a token goes into, or null for a new collection. */
+  collection: string | null
+  name: string
+  /** Where the author was when they asked for it. */
+  from: { selected: string; focus: Element | null }
 }
 
-/** Selects a token that was just written, and brings its row into view. */
-async function showNewToken(address: string): Promise<void> {
-  selection.value = [address]
-  await tokensPane.value?.revealToken(address)
+function whereAuthorIs(): PendingReveal['from'] {
+  return { selected: selection.value.join(), focus: document.activeElement }
+}
+
+/** The names that adds on their way have taken, which no page shows yet. */
+function namesOnTheirWay(file: string, collection: string | null): string[] {
+  return [...pendingReveals.values()].flatMap((add) =>
+    add.file === file && add.collection === collection ? [add.name] : [],
+  )
+}
+
+/** Brings what was just written into view, and selects it when it is a token. */
+async function revealAdded({ collection, name }: PendingReveal): Promise<void> {
+  if (collection === null) await tokensPane.value?.revealCollection(name)
+  else {
+    const address = `${collection}#${name}`
+    selection.value = [address]
+    await tokensPane.value?.revealToken(address)
+  }
   // That was us, not the author moving on, so a later add still gets its turn.
-  const from = { selected: selection.value.join(), focus: document.activeElement }
-  for (const add of pendingReveals.values()) if (add.kind === 'token') add.from = from
+  for (const add of pendingReveals.values()) add.from = whereAuthorIs()
 }
 
 /** Whether the author went on to something else since, which a late save must not take over. */
-function movedOn(from: { selected: string; focus: Element | null }): boolean {
+function movedOn(from: PendingReveal['from']): boolean {
   const focus = document.activeElement
   return (
     selection.value.join() !== from.selected ||
@@ -604,11 +612,8 @@ const socket = createUidxSocket({
         const created = message.patchId ? pendingReveals.get(message.patchId) : undefined
         if (created && message.patchId) {
           pendingReveals.delete(message.patchId)
-          if (view.value.kind === 'tokens' && view.value.file === created.file) {
-            if (created.kind === 'token') {
-              if (!movedOn(created.from)) void showNewToken(created.address)
-            } else void tokensPane.value?.revealCollection(created.address)
-          }
+          const here = view.value.kind === 'tokens' && view.value.file === created.file
+          if (here && !movedOn(created.from)) void revealAdded(created)
         }
         break
       }
@@ -918,11 +923,11 @@ function onAddToken(collection: string, type: VariableType): void {
   const declaring = pages.value.get(group.file)
   const node = declaring?.tree.children.find((c) => c.name === collection)
   if (!declaring || !node) return
+  const waiting = namesOnTheirWay(group.file, collection)
   const name = freshName(
     'new-token',
     (candidate) =>
-      tokenIndex.value.entries.has(`${collection}#${candidate}`) ||
-      onItsWay('token', `${collection}#${candidate}`),
+      tokenIndex.value.entries.has(`${collection}#${candidate}`) || waiting.includes(candidate),
   )
   const built = addTokenPatch({
     collection,
@@ -930,19 +935,15 @@ function onAddToken(collection: string, type: VariableType): void {
     name,
     type,
     value: TOKEN_SEED[type],
-    at: node.children.length,
+    // After the ones on their way too; a place past the end is the end.
+    at: node.children.length + waiting.length,
     modes: group.modes,
   })
   const [patchId] = commitAcrossPages(new Map([[built.file, built.patches]]))
   // Selected and shown when it is written. Another window may yet add a token
   // of this name, and after a refusal that one is not ours to show.
   if (!patchId) return
-  pendingReveals.set(patchId, {
-    file: built.file,
-    kind: 'token',
-    address: `${collection}#${name}`,
-    from: { selected: selection.value.join(), focus: document.activeElement },
-  })
+  pendingReveals.set(patchId, { file: built.file, collection, name, from: whereAuthorIs() })
 }
 
 /** The token row the detail pane describes, when the selection is one of ours. */
@@ -1093,13 +1094,21 @@ function onAddCollection(): void {
   if (now.kind !== 'tokens') return
   const declaring = pages.value.get(now.file)
   if (!declaring || declaring.tree.element !== 'Tokens') return
+  const waiting = namesOnTheirWay(now.file, null)
   const name = freshName(
     'collection',
-    (candidate) => tokenIndex.value.collections.has(candidate) || onItsWay('collection', candidate),
+    (candidate) => tokenIndex.value.collections.has(candidate) || waiting.includes(candidate),
   )
-  const built = addCollectionPatch({ file: now.file, name, at: declaring.tree.children.length })
+  const at = declaring.tree.children.length + waiting.length
+  const built = addCollectionPatch({ file: now.file, name, at })
   const patchId = dispatch(built.file, built.patches)
-  if (patchId) pendingReveals.set(patchId, { file: built.file, kind: 'collection', address: name })
+  if (patchId)
+    pendingReveals.set(patchId, {
+      file: built.file,
+      collection: null,
+      name,
+      from: whereAuthorIs(),
+    })
 }
 
 const channel = createPatchChannel({
