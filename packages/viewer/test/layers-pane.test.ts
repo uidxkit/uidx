@@ -360,12 +360,14 @@ describe('LayersPane', () => {
       const nameProblem = (_: string, name: string) => (name === 'Taken' ? 'Already taken' : null)
       const w = mount(LayersPane, { props: { doc: DOC, selection: [], nameProblem } })
       const input = await startRename(w, 'Button/Primary#container/icon')
+      const label = '[data-address="Button/Primary#container/icon"] .label'
+      expect(w.find(label).exists()).toBe(false)
       await input.setValue('Taken')
       await input.trigger('keydown', { key: 'Enter' })
       expect(w.emitted('patches')).toBeUndefined()
       expect(w.get('.refusal').text()).toBe('Already taken')
       // The field stands in for the label, with the message up as well.
-      expect(w.find('[data-address="Button/Primary#container/icon"] .label').exists()).toBe(false)
+      expect(w.find(label).exists()).toBe(false)
 
       await input.setValue('label')
       expect(w.find('.refusal').exists()).toBe(false)

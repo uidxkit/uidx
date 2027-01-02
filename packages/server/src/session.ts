@@ -239,6 +239,11 @@ export class FileSession {
     return run
   }
 
+  /** Resolves once every edit and reload asked for so far has landed. */
+  async settled(): Promise<void> {
+    await this.queue
+  }
+
   private async patchNow(request: PatchRequest): Promise<ServerMessage> {
     const state = this.state
     const { patchId } = request

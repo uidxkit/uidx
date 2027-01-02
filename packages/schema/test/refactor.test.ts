@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { applyPatches, inversePatches, parseOrThrow, type UidxDocument } from '@uidx/format'
+import {
+  applyPatches,
+  componentNameProblem,
+  inversePatches,
+  parseOrThrow,
+  tokenNameProblem,
+  type UidxDocument,
+} from '@uidx/format'
 
 import { buildTokenIndex } from '../src/token-index.js'
 import { buildDependentsIndex } from '../src/symbol-deps.js'
-import {
-  componentNameProblem,
-  deleteCollection,
-  deleteToken,
-  renameComponent,
-  renameToken,
-  tokenNameProblem,
-} from '../src/refactor.js'
+import { deleteCollection, deleteToken, renameComponent, renameToken } from '../src/refactor.js'
 import { defaultTuple, TokenResolver } from '../src/resolve-modes.js'
 
 const doc = (id: string, body: string) =>

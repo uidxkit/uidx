@@ -305,3 +305,119 @@ describe('node:patch over the socket (C1)', () => {
     socket.close()
   })
 })
+
+/**
+ * Two windows rename two components to one name before either hears of the
+ * other (issue #97). Each is right about the pages it sees.
+ */
+describe('renames over several pages (pages:patch)', () => {
+  const component = (name: string) =>
+    `---\nid: ${name.toLowerCase()}\n---\n\n## Visual Contract\n\n<Page>\n  <Component name="${name}">\n    <Frame name="root" />\n  </Component>\n</Page>\n`
+  const USES = `---\nid: uses\n---\n\n## Visual Contract\n\n<Page>\n  <Instance name="a" component="Button" />\n  <Instance name="b" component="Payment" />\n</Page>\n`
+  const part = (file: string, patchId: string, address: string, prop: string, value: string) => ({
+    file,
+    patchId,
+    baseRevision: 1,
+    patches: [{ op: 'set', address, prop, value }],
+  })
+  const read = (name: string) => readFile(join(dir, name), 'utf8')
+
+  async function open(port: number) {
+    await rm(file)
+    await writeFile(join(dir, 'uidx.json'), JSON.stringify({ id: 'project', files: ['*.uidx'] }))
+    await writeFile(join(dir, 'button.uidx'), component('Button'))
+    await writeFile(join(dir, 'payment.uidx'), component('Payment'))
+    await writeFile(join(dir, 'uses.uidx'), USES)
+    server = await createUidxServer({
+      file: join(dir, 'uses.uidx'),
+      root: dir,
+      port,
+      stabilityThreshold: 10,
+    })
+    const clients = [await connect(server.url!), await connect(server.url!)] as const
+    for (const { messages } of clients) {
+      await waitFor(() => messages.filter((m) => m.type === 'file:changed').length >= 3)
+    }
+    return clients
+  }
+  const answers = (messages: ServerMessage[]) =>
+    messages.flatMap((m) => (m.type.startsWith('patch:') ? [m.type] : []))
+
+  it('lets one of two windows have the name, and refuses the other in full', async () => {
+    const [a, b] = await open(4720)
+    a.socket.send(
+      JSON.stringify({
+        type: 'pages:patch',
+        parts: [
+          part('uses.uidx', 'p1', 'a', 'component', 'Knob'),
+          part('button.uidx', 'p2', 'Button', 'name', 'Knob'),
+        ],
+      }),
+    )
+    b.socket.send(
+      JSON.stringify({
+        type: 'pages:patch',
+        parts: [
+          part('uses.uidx', 'p1', 'b', 'component', 'Knob'),
+          part('payment.uidx', 'p2', 'Payment', 'name', 'Knob'),
+        ],
+      }),
+    )
+    await waitFor(() => answers(a.messages).length === 2 && answers(b.messages).length === 2)
+
+    const [won, lost] = answers(a.messages)[0] === 'patch:applied' ? [a, b] : [b, a]
+    expect(answers(won.messages)).toEqual(['patch:applied', 'patch:applied'])
+    expect(answers(lost.messages)).toEqual(['patch:rejected', 'patch:rejected'])
+    expect(lost.messages.find((m) => m.type === 'patch:rejected')).toMatchObject({
+      reason: 'There is already a component called Knob',
+    })
+    const all = (await read('button.uidx')) + (await read('payment.uidx'))
+    expect(all.match(/<Component name="Knob"/g)).toHaveLength(1)
+    const uses = await read('uses.uidx')
+    expect(uses.match(/component="Knob"/g)).toHaveLength(1)
+    expect(uses).toContain(won === a ? 'component="Payment"' : 'component="Button"')
+    a.socket.close()
+    b.socket.close()
+  })
+
+  it('holds a rename on a single page to the same rule', async () => {
+    const [a] = await open(4730)
+    a.socket.send(
+      JSON.stringify({
+        type: 'node:patch',
+        ...part('payment.uidx', 'p1', 'Payment', 'name', 'Button'),
+      }),
+    )
+    await waitFor(() => answers(a.messages).length === 1)
+    expect(answers(a.messages)).toEqual(['patch:rejected'])
+    expect(await read('payment.uidx')).toContain('name="Payment"')
+  })
+
+  it('writes nothing when the page that holds the name has moved on', async () => {
+    const [a, b] = await open(4740)
+    b.socket.send(
+      JSON.stringify({
+        type: 'node:patch',
+        ...part('button.uidx', 'p1', 'Button', 'name', 'Switch'),
+      }),
+    )
+    a.socket.send(
+      JSON.stringify({
+        type: 'pages:patch',
+        parts: [
+          part('uses.uidx', 'p1', 'a', 'component', 'Knob'),
+          part('button.uidx', 'p2', 'Button', 'name', 'Knob'),
+        ],
+      }),
+    )
+    // Whichever comes second is refused; neither leaves half a rename behind.
+    await waitFor(() => answers(a.messages).length === 2 && answers(b.messages).length === 1)
+    const uses = await read('uses.uidx')
+    if (answers(b.messages)[0] === 'patch:applied') {
+      expect(answers(a.messages)).toEqual(['patch:rejected', 'patch:rejected'])
+      expect(uses).toContain('component="Button"')
+    } else {
+      expect(answers(a.messages)).toEqual(['patch:applied', 'patch:applied'])
+    }
+  })
+})

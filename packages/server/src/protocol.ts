@@ -83,12 +83,23 @@ export type ServerMessage =
    */
   | ({ type: 'page:reresolve' } & PageRef)
 
-export type NodePatchMessage = {
-  type: 'node:patch'
+/** One page's part of an edit. */
+export type PagePatch = {
   patchId: string
   baseRevision: number
   patches: UidxPatch[]
 } & PageRef
+
+export type NodePatchMessage = { type: 'node:patch' } & PagePatch
+
+/**
+ * One edit over several pages, such as renaming a component and its instances.
+ *
+ * Written in order, and answered page by page, as if each part had come as a
+ * `node:patch`. What the single message adds is that a name somebody else took
+ * first is found out before any of the pages is written.
+ */
+export type PagesPatchMessage = { type: 'pages:patch'; parts: PagePatch[] }
 
 /**
  * The canvas telling the server what is selected right now, so an agent
@@ -104,7 +115,8 @@ export type SelectionChangedMessage = {
 /** Asks for a page's whole document — after a delta the client could not apply. */
 export type PageRequestMessage = { type: 'page:request' } & PageRef
 
-export type ClientMessage = NodePatchMessage | SelectionChangedMessage | PageRequestMessage
+export type ClientMessage =
+  NodePatchMessage | PagesPatchMessage | SelectionChangedMessage | PageRequestMessage
 
 export function isClientMessage(value: unknown): value is ClientMessage {
   if (typeof value !== 'object' || value === null) return false
@@ -113,8 +125,14 @@ export function isClientMessage(value: unknown): value is ClientMessage {
     return typeof m.file === 'string' && Array.isArray(m.addresses)
   }
   if (m.type === 'page:request') return typeof m.file === 'string'
+  if (m.type === 'pages:patch') return Array.isArray(m.parts) && m.parts.every(isPagePatch)
+  return m.type === 'node:patch' && isPagePatch(m)
+}
+
+function isPagePatch(value: unknown): value is PagePatch {
+  if (typeof value !== 'object' || value === null) return false
+  const m = value as Record<string, unknown>
   return (
-    m.type === 'node:patch' &&
     typeof m.patchId === 'string' &&
     typeof m.file === 'string' &&
     typeof m.baseRevision === 'number' &&

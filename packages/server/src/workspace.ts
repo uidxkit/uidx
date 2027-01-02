@@ -474,8 +474,8 @@ export class Workspace {
     )
   }
 
-  /** Documents that currently parse, for the symbol table. */
-  private parsedPages(): { file: string; doc: UidxDocument }[] {
+  /** Documents that currently parse. */
+  parsedPages(): { file: string; doc: UidxDocument }[] {
     const out: { file: string; doc: UidxDocument }[] = []
     for (const [page, session] of this.sessions) {
       const state = session.current

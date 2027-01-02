@@ -76,13 +76,11 @@ export {
 export { applyTokens, tokenAddresses, resolveTokenValues, type TokenResult } from './tokens.js'
 export { buildDependentsIndex, type Dependent, type DependentsIndex } from './symbol-deps.js'
 export {
-  componentNameProblem,
   deleteCollection,
   deleteToken,
   renameComponent,
   renameToken,
   rewriteAliases,
-  tokenNameProblem,
   type DeletePlan,
   type DeleteCollectionPlan,
   type RefactorPlan,

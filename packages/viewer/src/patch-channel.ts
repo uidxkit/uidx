@@ -1,5 +1,5 @@
 import type { UidxDocument, UidxPatch } from '@uidx/format'
-import type { ServerMessage } from '@uidx/server/protocol'
+import type { NodePatchMessage, PagesPatchMessage, ServerMessage } from '@uidx/server/protocol'
 
 /**
  * The client half of the write path (stories C1 and C3).
@@ -37,18 +37,20 @@ export interface InFlight {
   rebases: number
 }
 
+/** One page's part of an edit, as the caller hands it over. */
+export interface PageEdit {
+  file: string
+  baseRevision: number
+  patches: readonly UidxPatch[]
+  baseDoc?: UidxDocument
+}
+
 /** A fast external writer could stale the same patch forever; three is plenty. */
 const MAX_REBASES = 3
 
 export interface PatchChannelOptions {
   /** Returns false when the connection is down, which is a `dropped` outcome. */
-  send(message: {
-    type: 'node:patch'
-    file: string
-    patchId: string
-    baseRevision: number
-    patches: UidxPatch[]
-  }): boolean
+  send(message: NodePatchMessage | PagesPatchMessage): boolean
   /**
    * Called when in-flight optimistic state must be thrown away — a stale
    * rejection, a refusal, or a patch that never left. The authoritative document
@@ -76,6 +78,12 @@ export interface PatchChannel {
     patches: readonly UidxPatch[],
     baseDoc?: UidxDocument,
   ): string | null
+  /**
+   * Sends one edit over several pages as one message, so the server can refuse
+   * it before writing any of them. Returns an id per part, null where nothing
+   * was sent.
+   */
+  dispatchAll(edits: readonly PageEdit[]): (string | null)[]
   /** Feed every server message here; unrelated ones are ignored. */
   accept(message: ServerMessage): void
   /** The connection went down: whatever is unanswered will never be answered. */
@@ -100,6 +108,8 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
    */
   const sending = new Map<string, string>()
   const waiting = new Map<string, InFlight[]>()
+  /** Edits over several pages, which leave once every one of their pages is free. */
+  const groups = new Map<string, InFlight[]>()
 
   const next = (file: string, patchId: string, revision: number): void => {
     if (sending.get(file) !== patchId) return
@@ -108,7 +118,16 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
     if (!entry) return
     entry.baseRevision = revision
     sending.set(file, entry.patchId)
-    post(entry)
+    release(entry)
+  }
+
+  /** Sends an edit whose page is free, or its whole group once all pages are. */
+  const release = (entry: InFlight): boolean => {
+    const group = groups.get(entry.patchId)
+    if (!group) return post([entry])
+    if (group.some((part) => sending.get(part.file) !== part.patchId)) return true
+    for (const part of group) groups.delete(part.patchId)
+    return post(group)
   }
 
   const settle = (patchId: string, outcome: Exclude<PatchOutcome, 'applied'>, message: string) => {
@@ -119,40 +138,54 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
     options.onNotice({ kind: outcome, message })
   }
 
-  const post = (entry: InFlight): boolean => {
-    const sent = options.send({
-      type: 'node:patch',
-      file: entry.file,
-      patchId: entry.patchId,
-      baseRevision: entry.baseRevision,
-      patches: [...entry.patches],
-    })
+  const post = (entries: readonly InFlight[]): boolean => {
+    const parts = entries.map(({ file, patchId, baseRevision, patches }) => ({
+      file,
+      patchId,
+      baseRevision,
+      patches: [...patches],
+    }))
+    const sent = options.send(
+      parts.length === 1 ? { type: 'node:patch', ...parts[0]! } : { type: 'pages:patch', parts },
+    )
     if (!sent) {
-      sending.delete(entry.file)
-      settle(
-        entry.patchId,
-        'dropped',
-        'Not connected to the uidx server — that edit did not reach the file.',
-      )
+      for (const entry of entries) {
+        sending.delete(entry.file)
+        settle(
+          entry.patchId,
+          'dropped',
+          'Not connected to the uidx server — that edit did not reach the file.',
+        )
+      }
     }
     return sent
   }
 
-  return {
-    dispatch(file, baseRevision, patches, baseDoc) {
-      if (patches.length === 0) return null
+  const dispatchAll = (edits: readonly PageEdit[]): (string | null)[] => {
+    const entries = edits.map((edit): InFlight | null =>
       // Unique within this client, which is all it has to be: the server echoes
       // it back untouched and never compares ids across connections.
-      const patchId = `p${++counter}`
-      const entry: InFlight = { patchId, file, baseRevision, patches, baseDoc, rebases: 0 }
-      inFlight.set(patchId, entry)
-      if (sending.has(file)) {
-        waiting.set(file, [...(waiting.get(file) ?? []), entry])
-        return patchId
-      }
-      sending.set(file, patchId)
-      return post(entry) ? patchId : null
+      edit.patches.length ? { ...edit, patchId: `p${++counter}`, rebases: 0 } : null,
+    )
+    const group = entries.filter((entry) => entry !== null)
+    for (const entry of group) {
+      inFlight.set(entry.patchId, entry)
+      if (group.length > 1) groups.set(entry.patchId, group)
+      if (sending.has(entry.file)) {
+        waiting.set(entry.file, [...(waiting.get(entry.file) ?? []), entry])
+      } else sending.set(entry.file, entry.patchId)
+    }
+    // The last page to come free sends them all, so one of them is enough.
+    const ready = group.every((entry) => sending.get(entry.file) === entry.patchId)
+    if (ready && group.length) release(group[0]!)
+    return entries.map((entry) => (entry && inFlight.has(entry.patchId) ? entry.patchId : null))
+  }
+
+  return {
+    dispatch(file, baseRevision, patches, baseDoc) {
+      return dispatchAll([{ file, baseRevision, patches, baseDoc }])[0] ?? null
     },
+    dispatchAll,
 
     accept(message) {
       switch (message.type) {
@@ -176,7 +209,7 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
               entry.baseRevision = message.revision
               entry.patches = rebased
               entry.rebases += 1
-              post(entry)
+              post([entry])
               return
             }
             settle(
@@ -212,6 +245,7 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
       const lost = [...inFlight.keys()]
       sending.clear()
       waiting.clear()
+      groups.clear()
       for (const patchId of lost) {
         settle(
           patchId,

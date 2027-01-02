@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { rootFontSizeOf, type UidxNode } from '@uidx/format'
+import { rootFontSizeOf, type UidxNode, tokenNameProblem } from '@uidx/format'
 import {
   computed,
   nextTick,
@@ -19,7 +19,6 @@ import {
   deleteCollection,
   deleteToken,
   renameToken,
-  tokenNameProblem,
   TokenResolver,
   tupleAt,
   type Dependent,
@@ -1173,35 +1172,49 @@ function withText(
  * screen, not the confirmed value both started from.
  */
 function dispatch(file: string, patches: readonly UidxPatch[], record: boolean): string | null {
-  const at = revisions.value.get(file)
-  const base = pages.value.get(file)
-  if (at === undefined || !base) return null
-  const baseline = file === entry.value ? (shown.value ?? base) : base
-  let inverse: UidxPatch[] | null = null
-  if (record) {
-    try {
-      inverse = inversePatches(withText(file, baseline, patches), patches)
-    } catch {
-      inverse = null // a batch we cannot invert up front; the confirmation will
+  return dispatchAll([[file, patches]], record)[0] ?? null
+}
+
+/** `dispatch` for an edit over several pages, which the server takes as one. */
+function dispatchAll(
+  batches: readonly (readonly [file: string, patches: readonly UidxPatch[]])[],
+  record: boolean,
+): (string | null)[] {
+  const edits = batches.flatMap(([file, patches]) => {
+    const at = revisions.value.get(file)
+    const base = pages.value.get(file)
+    if (at === undefined || !base) return []
+    const baseline = file === entry.value ? (shown.value ?? base) : base
+    let inverse: UidxPatch[] | null = null
+    if (record) {
+      try {
+        inverse = inversePatches(withText(file, baseline, patches), patches)
+      } catch {
+        inverse = null // a batch we cannot invert up front; the confirmation will
+      }
     }
-  }
-  const patchId = channel.dispatch(file, at, patches, base)
-  if (!patchId) return null
-  if (file === entry.value) inFlight.push(patchId, patches)
-  if (!record) historyPatchIds.add(patchId)
-  else if (inverse) undoStack.pushAuthor(file, [...patches], inverse, labelFor(patches))
-  else pendingInverse.set(patchId, { file, forward: [...patches], before: base })
-  return patchId
+    return [{ file, baseRevision: at, patches, baseDoc: base, inverse }]
+  })
+  const ids = channel.dispatchAll(edits)
+  edits.forEach(({ file, patches, baseDoc, inverse }, i) => {
+    const patchId = ids[i]
+    if (!patchId) return
+    if (file === entry.value) inFlight.push(patchId, patches)
+    if (!record) historyPatchIds.add(patchId)
+    else if (inverse) undoStack.pushAuthor(file, [...patches], inverse, labelFor(patches))
+    else pendingInverse.set(patchId, { file, forward: [...patches], before: baseDoc })
+  })
+  return ids
 }
 
 function applyHistory(item: StackEntry, direction: 'undo' | 'redo'): void {
   const open = entry.value
   const files = [...item.files.keys()].sort((a, b) => Number(a === open) - Number(b === open))
-  for (const file of files) {
-    const patches =
-      direction === 'undo' ? item.files.get(file)!.inverse : item.files.get(file)!.forward
-    if (patches.length) dispatch(file, patches, false)
-  }
+  const batches = files.map((file) => {
+    const { inverse, forward } = item.files.get(file)!
+    return [file, direction === 'undo' ? inverse : forward] as const
+  })
+  dispatchAll(batches, false)
 }
 
 function undo(): void {
@@ -1224,9 +1237,10 @@ function confirmComponentRename(): void {
 /**
  * One edit that lands in several files (story F9).
  *
- * Deliberately several envelopes rather than one: C1's envelope is
- * page-addressed and carries the revision it was written against, and two pages
- * do not share a revision. So this is not atomic across files, and cannot be —
+ * One message with a part per page: each part carries the revision its page was
+ * at, and is answered on its own, because two pages do not share a revision. The
+ * server refuses a name that was taken meanwhile before it writes any of them,
+ * but past that point this is not atomic across files, and cannot be —
  * a rename whose second envelope goes stale leaves the document briefly
  * disagreeing with itself, which `uidx check` reports precisely (UIDX405-407)
  * rather than leaving anyone to guess.
@@ -1249,11 +1263,10 @@ function onRefused(reason: string): void {
 function commitAcrossPages(byFile: ReadonlyMap<string, readonly UidxPatch[]>): void {
   const open = entry.value
   const files = [...byFile.keys()].sort((a, b) => Number(a === open) - Number(b === open))
-  for (const file of files) {
-    const patches = byFile.get(file)
-    if (!patches?.length) continue
-    dispatch(file, patches, true)
-  }
+  dispatchAll(
+    files.map((file) => [file, byFile.get(file) ?? []] as const),
+    true,
+  )
 }
 
 function onPreview(address: string, prop: string, value: JsonValue): void {

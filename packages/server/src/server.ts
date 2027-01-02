@@ -9,9 +9,10 @@ import { allowsLocalRequest, localAccessPlugin } from './local-access.js'
 import type { FoundManifest } from './document.js'
 import { WebSocketServer, type WebSocket } from 'ws'
 
+import { PatchDesk } from './patch-desk.js'
 import { FileSession } from './session.js'
 import { Workspace } from './workspace.js'
-import { isClientMessage, WS_PATH, type NodePatchMessage, type ServerMessage } from './protocol.js'
+import { isClientMessage, WS_PATH, type ServerMessage } from './protocol.js'
 import { SELECTION_ROUTE, selectionReply, type SelectionState } from './selection.js'
 import { removeDiscovery, writeDiscovery } from './discovery.js'
 import { createStaticViewer, type MiddlewareHost, type ViewerPlugin } from './static-viewer.js'
@@ -88,6 +89,9 @@ async function openWorkspace(options: UidxServerOptions): Promise<Workspace | nu
     return null
   }
 }
+
+/** Room for an edit that reaches many pages in one message. */
+const MAX_MESSAGE_BYTES = 16 * 1024 * 1024
 
 /**
  * The viewer's HTTP server plus the UIDX socket (spec §4.3).
@@ -184,7 +188,7 @@ async function attach(
 ): Promise<UidxServer> {
   const log = options.log
   const sockets = new Set<WebSocket>()
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 })
+  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES })
 
   /**
    * The session a patch envelope names (ADR 0004, story C1).
@@ -198,17 +202,34 @@ async function attach(
     return page === session.page ? session : undefined
   }
 
+  const desk = new PatchDesk({
+    session: sessionFor,
+    pages: () => {
+      if (workspace) return new Map(workspace.parsedPages().map(({ file, doc }) => [file, doc]))
+      const state = session.current
+      return new Map(state.kind === 'ok' ? [[session.page, state.doc]] : [])
+    },
+  })
+
   let httpPatches = 0
   if (patchRoute) {
     patchRoute.apply = async (body) => {
       const target = sessionFor(body.file)
       if (!target)
         return { status: 404, body: { error: `no page "${body.file}" in this document` } }
-      const reply = await target.patch({
-        patchId: `http-${++httpPatches}`,
-        baseRevision: body.baseRevision ?? target.revision,
-        patches: body.patches,
-      })
+      const replies: ServerMessage[] = []
+      await desk.apply(
+        [
+          {
+            file: body.file,
+            patchId: `http-${++httpPatches}`,
+            baseRevision: body.baseRevision ?? target.revision,
+            patches: body.patches,
+          },
+        ],
+        (message) => replies.push(message),
+      )
+      const reply = replies[0]!
       log?.(`http patch ${body.file} → ${reply.type}`)
       switch (reply.type) {
         case 'patch:applied': {
@@ -235,28 +256,6 @@ async function attach(
           return { status: 500, body: { error: 'unexpected reply' } }
       }
     }
-  }
-
-  const handlePatch = async (socket: WebSocket, message: NodePatchMessage): Promise<void> => {
-    const target = sessionFor(message.file)
-    if (!target) {
-      send(
-        socket,
-        {
-          type: 'patch:rejected',
-          file: message.file,
-          patchId: message.patchId,
-          revision: 0,
-          reason: `no page "${message.file}" in this document`,
-        },
-        log,
-      )
-      return
-    }
-    // The reply goes to the sender alone. A rejection is about one client's
-    // in-flight gesture and means nothing to the others; what they need is the
-    // `file:changed` the session broadcasts when a write lands.
-    send(socket, await target.patch(message), log)
   }
 
   wss.on('connection', (socket, request) => {
@@ -300,12 +299,19 @@ async function attach(
         selection.current = { file: parsed.file, addresses: parsed.addresses, at: Date.now() }
         return
       }
-      log?.(`ws ← node:patch ${parsed.file} base=${parsed.baseRevision} ${parsed.patchId}`)
+      const parts = parsed.type === 'pages:patch' ? parsed.parts : [parsed]
+      for (const part of parts) {
+        log?.(`ws ← ${parsed.type} ${part.file} base=${part.baseRevision} ${part.patchId}`)
+      }
+      // A reply goes to the sender alone. A rejection is about one client's
+      // in-flight gesture and means nothing to the others; what they need is the
+      // `file:changed` the session broadcasts when a write lands.
+      //
       // Errors inside are already turned into a `patch:rejected`; anything that
       // escapes must not take the socket — or the connection down with it.
-      void handlePatch(socket, parsed).catch((err: unknown) => {
-        log?.(`ws patch handler failed: ${String(err)}`)
-      })
+      void desk
+        .apply(parts, (message) => send(socket, message, log))
+        .catch((err: unknown) => log?.(`ws patch handler failed: ${String(err)}`))
     })
     socket.on('close', () => {
       sockets.delete(socket)

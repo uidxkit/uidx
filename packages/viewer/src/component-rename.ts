@@ -1,10 +1,10 @@
-import type { UidxDocument, UidxNode, UidxPatch } from '@uidx/format'
 import {
   componentNameProblem,
-  renameComponent,
-  type DependentsIndex,
-  type RefactorPlan,
-} from '@uidx/schema'
+  type UidxDocument,
+  type UidxNode,
+  type UidxPatch,
+} from '@uidx/format'
+import { renameComponent, type DependentsIndex, type RefactorPlan } from '@uidx/schema'
 
 /**
  * Component rename on the refactor engine (spec §14).

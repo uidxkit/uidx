@@ -1,7 +1,9 @@
 import {
   aliasTarget,
+  componentNameProblem,
   isAlias,
   toAlias,
+  tokenNameProblem,
   type JsonValue,
   type UidxDocument,
   type UidxNode,
@@ -30,54 +32,6 @@ export interface RefactorPlan {
   byFile: ReadonlyMap<string, readonly UidxPatch[]>
   /** For the blast-radius UI. */
   dependents: readonly Dependent[]
-}
-
-/**
- * Why a token can't take `newName`, in the author's words, or null when it can.
- *
- * Asked before anything is written. A rename is one batch per page, so a name
- * the declaring page refuses would be found out after the other pages already
- * point at it, and a name another token holds is not refused by them at all:
- * every reference quietly moves to that other token.
- */
-export function tokenNameProblem(
-  pages: ReadonlyMap<string, UidxDocument>,
-  address: string,
-  newName: string,
-): string | null {
-  const collection = address.slice(0, address.indexOf('#'))
-  const shape = nameShapeProblem(newName)
-  if (shape) return shape
-  const mark = /[#/{}]/.exec(newName)
-  if (mark) return `A token name can't contain ${mark[0]}`
-  const wanted = `${collection}#${newName}`
-  if (wanted !== address && fileDeclaringToken(pages, wanted) !== null) {
-    return `There is already a token called ${newName} in ${collection}`
-  }
-  return null
-}
-
-/** `tokenNameProblem` for a component, whose name is global to the document. */
-export function componentNameProblem(
-  pages: ReadonlyMap<string, UidxDocument>,
-  name: string,
-  newName: string,
-): string | null {
-  const shape = nameShapeProblem(newName)
-  if (shape) return shape
-  if (newName.includes('#')) return "A component name can't contain #"
-  // `component="{x}"` would read back as a reference to a token.
-  if (isAlias(newName)) return "A component name can't be wrapped in { }"
-  if (newName !== name && fileDeclaringComponent(pages, newName) !== null) {
-    return `There is already a component called ${newName}`
-  }
-  return null
-}
-
-function nameShapeProblem(name: string): string | null {
-  if (name.trim() === '') return 'Type a name'
-  // A reference is read with the spaces at its ends dropped, so it would miss.
-  return name === name.trim() ? null : "A name can't start or end with a space"
 }
 
 export function renameToken(
