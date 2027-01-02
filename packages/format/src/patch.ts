@@ -2,7 +2,7 @@ import MagicString from 'magic-string'
 
 import { positionAt } from './diagnostics.js'
 import { autoName, emitTree, INDENT_UNIT } from './emit.js'
-import { lowerAt, pathTo } from './fragment.js'
+import { lowerAt, pathTo, readsAs } from './fragment.js'
 import { isWithin, parse, parseOrThrow, resolve, resolveParent } from './parse.js'
 import { serializeValue } from './values.js'
 import {
@@ -132,13 +132,13 @@ function applyOne(doc: UidxDocument, s: MagicString, patch: UidxPatch, eol: '\r\
   {
     switch (patch.op) {
       case 'set':
-        return setProp(doc, s, patch.address, patch.prop, patch.value)
+        return setProp(doc, s, patch.address, patch.prop, writtenValue(patch))
       case 'add':
-        return addProp(doc, s, patch.address, patch.prop, patch.value, eol, patch.was)
+        return addProp(doc, s, patch.address, patch.prop, writtenValue(patch), eol, patch.was)
       case 'remove':
         return removeProp(doc, s, patch.address, patch.prop)
       case 'set-mode':
-        return setMode(doc, s, patch.address, patch.mode, patch.value)
+        return setMode(doc, s, patch.address, patch.mode, writtenValue(patch))
       case 'insert-node':
         return insertNode(doc, s, patch.parent, patch.index, patch.node, patch.was, eol)
       case 'remove-node':
@@ -295,12 +295,24 @@ function mustResolve(doc: UidxDocument, address: string, what = 'node'): UidxNod
 
 // ---------------------------------------------------------------- properties
 
+/** The value as the patch spells it, as long as that is the value it names. */
+function writtenValue(patch: { value: JsonValue; text?: string }): string {
+  return patch.text !== undefined && readsAs(patch.text, patch.value)
+    ? patch.text
+    : serializeValue(patch.value)
+}
+
+/** What an undo needs to write a value back as it was spelled, if uidx would not. */
+export function spelling(attr: UidxAttr): { text?: string } {
+  return attr.raw === serializeValue(attr.value) ? {} : { text: attr.raw }
+}
+
 function setProp(
   doc: UidxDocument,
   s: MagicString,
   address: string,
   prop: string,
-  value: UidxNodeSpec['attrs'][string],
+  written: string,
 ): Range {
   const node = mustResolve(doc, address)
   const attr = node.attrs[prop]
@@ -309,7 +321,7 @@ function setProp(
       `${address || '<root>'} has no attribute "${prop}"; use the "add" op to create it`,
     )
   }
-  s.overwrite(attr.valueLoc.start, attr.valueLoc.end, serializeValue(value))
+  s.overwrite(attr.valueLoc.start, attr.valueLoc.end, written)
   return attr.valueLoc
 }
 
@@ -318,7 +330,7 @@ function addProp(
   s: MagicString,
   address: string,
   prop: string,
-  value: UidxNodeSpec['attrs'][string],
+  written: string,
   eol: '\r\n' | '\n',
   was?: UidxAttrPlace,
 ): Range {
@@ -329,7 +341,7 @@ function addProp(
     )
   }
 
-  const text = `${prop}=${serializeValue(value)}`
+  const text = `${prop}=${written}`
 
   // An undo: back where it stood, as long as what it followed is still there.
   const place = was && /^\s+$/.test(was.gap) ? endOfAttr(doc, node, was.after) : null
@@ -365,7 +377,7 @@ function setMode(
   s: MagicString,
   address: string,
   mode: string,
-  value: UidxNodeSpec['attrs'][string],
+  written: string,
 ): Range {
   const variable = mustResolve(doc, address, 'variable')
   if (variable.element !== 'Variable') {
@@ -386,7 +398,7 @@ function setMode(
     // Reachable only through an already-invalid file; still a clear refusal.
     throw new PatchError(`mode ${JSON.stringify(mode)} of ${JSON.stringify(address)} has no value`)
   }
-  s.overwrite(attr.valueLoc.start, attr.valueLoc.end, serializeValue(value))
+  s.overwrite(attr.valueLoc.start, attr.valueLoc.end, written)
   return attr.valueLoc
 }
 
@@ -766,8 +778,8 @@ function retagNode(
       if (node.attrs[name]) removeProp(doc, s, address, name)
       continue
     }
-    if (node.attrs[name]) setProp(doc, s, address, name, value)
-    else addProp(doc, s, address, name, value, eol)
+    if (node.attrs[name]) setProp(doc, s, address, name, serializeValue(value))
+    else addProp(doc, s, address, name, serializeValue(value), eol)
   }
 
   return { start: node.loc.start, end: node.loc.end }

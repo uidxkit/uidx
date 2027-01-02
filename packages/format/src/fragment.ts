@@ -1,6 +1,13 @@
-import { FLOW_MODES, isWithin, Lowerer, parseFragmentRoot, resolve } from './parse.js'
+import {
+  findOpenTagEnd,
+  FLOW_MODES,
+  isWithin,
+  Lowerer,
+  parseFragmentRoot,
+  resolve,
+} from './parse.js'
 import { componentVariants } from './variants.js'
-import type { Range, UidxAttr, UidxDocument, UidxNode } from './types.js'
+import type { JsonValue, Range, UidxAttr, UidxDocument, UidxNode } from './types.js'
 
 /**
  * Lowering one element on its own, with the context the real tree gives it.
@@ -151,4 +158,25 @@ export function lowerAt(
   const by = lineStart - WRAP_OPEN.length
   if (fresh.loc.end + by !== end) return null
   return shifted(fresh, by)
+}
+
+/** Whether `text` is one attribute value, and the one that reads as `value`. */
+export function readsAs(text: string, value: JsonValue): boolean {
+  const open = `<Frame x=${text} />`
+  const wrapped = `${WRAP_OPEN}${open}${WRAP_CLOSE}`
+  // The patcher finds the end of a tag this way, so it has to agree.
+  if (findOpenTagEnd(wrapped, WRAP_OPEN.length) !== WRAP_OPEN.length + open.length) return false
+  const page = parseFragmentRoot(wrapped)?.children?.find(
+    (c: { type: string }) => c.type === 'mdxJsxFlowElement',
+  )
+  const elements = (page?.children ?? []).filter((c: { type: string }) => c.type !== 'text')
+  if (elements.length !== 1 || elements[0].type !== 'mdxJsxFlowElement') return false
+  const lowerer = new Lowerer(wrapped)
+  const attrs = lowerer.attributes(elements[0])
+  return (
+    lowerer.diagnostics.length === 0 &&
+    Object.keys(attrs).length === 1 &&
+    attrs.x?.raw === text &&
+    JSON.stringify(attrs.x.value) === JSON.stringify(value)
+  )
 }

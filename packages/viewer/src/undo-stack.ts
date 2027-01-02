@@ -26,8 +26,11 @@ export interface UndoStack {
   attributeTurn(turn: string, written: readonly string[]): void
   undo(): StackEntry | null
   redo(): StackEntry | null
-  /** The undo or redo just handed out wrote nothing: it is still there to ask for. */
-  putBack(entry: StackEntry): void
+  /**
+   * Nothing came of what was last asked of the entry, so it is back where it
+   * was: still to be undone when its change stands, still to be redone when not.
+   */
+  putBack(entry: StackEntry, stands: boolean): void
   readonly canUndo: boolean
   readonly canRedo: boolean
   readonly entries: readonly StackEntry[]
@@ -72,12 +75,8 @@ export function historyBatches(
 export function createUndoStack(): UndoStack {
   const past: StackEntry[] = []
   const future: StackEntry[] = []
-  /**
-   * Where each undone or redone entry came from. Kept apart from the two lists,
-   * because an edit that lands before the answer clears redo, and an undo that
-   * is refused after that would be in neither.
-   */
-  const taken = new WeakMap<StackEntry, { from: StackEntry[]; order: number }>()
+  /** When each entry was last undone or redone, to put several back in order. */
+  const taken = new WeakMap<StackEntry, number>()
   /** Entries handed back: when they were taken, and how many were by their return. */
   const returned = new WeakMap<StackEntry, { order: number; takes: number }>()
   let takes = 0
@@ -160,7 +159,7 @@ export function createUndoStack(): UndoStack {
     undo() {
       const entry = past.pop() ?? null
       if (entry) {
-        taken.set(entry, { from: past, order: ++takes })
+        taken.set(entry, ++takes)
         future.push(entry)
         bump()
       }
@@ -169,31 +168,32 @@ export function createUndoStack(): UndoStack {
     redo() {
       const entry = future.pop() ?? null
       if (entry) {
-        taken.set(entry, { from: future, order: ++takes })
+        taken.set(entry, ++takes)
         past.push(entry)
         bump()
       }
       return entry
     },
-    putBack(entry) {
-      const take = taken.get(entry)
-      if (!take) return
-      taken.delete(entry)
+    putBack(entry, stands) {
       for (const list of [past, future]) {
         const at = list.indexOf(entry)
         if (at !== -1) list.splice(at, 1)
       }
-      // On top, also when somebody else's edit landed in the meantime: the key
-      // that asked for it should find it. Several come back in their old order.
-      const { from, order } = take
-      let at = from.length
-      const above = (other: StackEntry): boolean => {
-        const back = returned.get(other)
-        return back !== undefined && back.order < order && back.takes >= order
+      const order = taken.get(entry)
+      // An edit that was refused itself has left nothing to undo.
+      if (order !== undefined && entry.files.size) {
+        // On top, also when somebody else's edit landed in the meantime: the key
+        // that asked for it should find it. Several come back in their old order.
+        const list = stands ? past : future
+        const above = (other: StackEntry): boolean => {
+          const back = returned.get(other)
+          return back !== undefined && back.order < order && back.takes >= order
+        }
+        let at = list.length
+        while (at > 0 && above(list[at - 1]!)) at -= 1
+        list.splice(at, 0, entry)
+        returned.set(entry, { order, takes })
       }
-      while (at > 0 && above(from[at - 1]!)) at -= 1
-      from.splice(at, 0, entry)
-      returned.set(entry, { order, takes })
       bump()
     },
     get canUndo() {
@@ -210,6 +210,75 @@ export function createUndoStack(): UndoStack {
     },
     get version() {
       return version.value
+    },
+  }
+}
+
+/** One undo or redo of one entry, from the key press to the answer. */
+export interface HistoryStep {
+  readonly entry: StackEntry
+  readonly direction: 'undo' | 'redo'
+}
+
+export interface HistoryRunner {
+  request(direction: HistoryStep['direction']): void
+  /** Call once per step that was sent. `written` is false when it changed nothing. */
+  answered(step: HistoryStep, written: boolean): void
+}
+
+/**
+ * Sends undos and redos, one at a time for each entry.
+ *
+ * The stack moves at once, so ten quick Ctrl+Z take ten entries. But a redo
+ * pressed before its undo is answered can't be sent yet. Should the undo be
+ * refused, there is nothing to redo, and sending it anyway could make a second
+ * copy of a layer that never left. So it waits, with everything asked after it,
+ * and a step whose result is there already is not sent at all.
+ */
+export function createHistoryRunner(
+  stack: UndoStack,
+  send: (step: HistoryStep) => void,
+): HistoryRunner {
+  const queue: HistoryStep[] = []
+  const sent = new Map<StackEntry, HistoryStep>()
+  /** For an entry with steps under way: whether its change is in the files now. */
+  const stands = new WeakMap<StackEntry, boolean>()
+
+  const busy = (entry: StackEntry): boolean =>
+    sent.has(entry) || queue.some((step) => step.entry === entry)
+
+  /** Once nothing more is asked of the entry, its place follows from the files. */
+  const finish = ({ entry, direction }: HistoryStep): void => {
+    if (busy(entry)) return
+    const stood = stands.get(entry)!
+    if (stood !== (direction === 'redo')) stack.putBack(entry, stood)
+  }
+
+  const drain = (): void => {
+    while (queue.length && !sent.has(queue[0]!.entry)) {
+      const step = queue.shift()!
+      if (stands.get(step.entry) === (step.direction === 'redo')) finish(step)
+      else {
+        sent.set(step.entry, step)
+        send(step)
+      }
+    }
+  }
+
+  return {
+    request(direction) {
+      const entry = stack[direction]()
+      if (!entry) return
+      if (!busy(entry)) stands.set(entry, direction === 'undo')
+      queue.push({ entry, direction })
+      drain()
+    },
+    answered(step, written) {
+      if (sent.get(step.entry) !== step) return
+      sent.delete(step.entry)
+      if (written) stands.set(step.entry, step.direction === 'redo')
+      finish(step)
+      drain()
     },
   }
 }

@@ -62,7 +62,13 @@ import {
 import { newSlotFor, slotTargetFor } from './slot-edits'
 import { isDeleteKey, isTextTarget, isTypingTarget, toolFor } from './tool-keys'
 import { createInFlight } from './in-flight'
-import { createUndoStack, historyBatches, type AuthorStep, type StackEntry } from './undo-stack'
+import {
+  createHistoryRunner,
+  createUndoStack,
+  historyBatches,
+  type AuthorStep,
+  type HistoryStep,
+} from './undo-stack'
 import { createPatchChannel, type PatchNotice } from './patch-channel'
 import { rebasePatches } from './patch-rebase'
 import { HOME, pageInUrl, upgradedView, urlWithView, viewToOpen, type View } from './page-url'
@@ -427,7 +433,10 @@ const socket = createUidxSocket({
   },
   onMessage: (message) => {
     channel.accept(message)
-    if (message.type === 'patch:applied') unanswered.delete(message.patchId)
+    if (message.type === 'patch:applied') {
+      unanswered.delete(message.patchId)
+      historyAnswered(message.patchId, true)
+    }
     switch (message.type) {
       /**
        * The document's shape — sent on connect, and again whenever its
@@ -516,7 +525,6 @@ const socket = createUidxSocket({
         if (message.patchId) {
           // Our own write landing: the prediction is now the document.
           inFlight.settle(message.patchId)
-          historyPatchIds.delete(message.patchId)
           const pending = pendingInverse.get(message.patchId)
           if (pending) {
             pendingInverse.delete(message.patchId)
@@ -1055,19 +1063,14 @@ const channel = createPatchChannel({
     if (outcome !== 'dropped') recorded?.step.drop(recorded.file)
     unanswered.delete(entry.patchId)
     pendingInverse.delete(entry.patchId)
-    const replayed = historyPatchIds.get(entry.patchId)
-    historyPatchIds.delete(entry.patchId)
-    // Nothing was written, so the same key should ask for it again.
-    if (replayed && retryable) {
-      for (const [id, item] of historyPatchIds) if (item === replayed) historyPatchIds.delete(id)
-      undoStack.putBack(replayed)
-    }
     // The predicted attributes leave with the batch; the re-render below is
     // for what `shown` does not hold — a canvas gesture's own result.
     inFlight.settle(entry.patchId)
     const authoritative = doc.value
     doc.value = null
     doc.value = authoritative
+    // Last, because it can send the next undo or redo that was waiting for this.
+    historyAnswered(entry.patchId, !retryable)
   },
   onNotice: (next) => (patchNotice.value = next),
   /**
@@ -1133,7 +1136,7 @@ function commitPatches(patches: UidxPatch[]): void {
  */
 const undoStack = createUndoStack()
 /** Patch ids dispatched *by* undo or redo: their confirmations must not push entries. */
-const historyPatchIds = new Map<string, StackEntry>()
+const historyPatchIds = new Map<string, HistoryStep>()
 /** Author batches whose inverse waits for the confirmed document (structural ops). */
 const pendingInverse = new Map<
   string,
@@ -1196,7 +1199,7 @@ function dispatch(
 /** `dispatch` for an edit over several pages, which the server takes as one. */
 function dispatchAll(
   batches: readonly (readonly [file: string, patches: readonly UidxPatch[]])[],
-  step: AuthorStep | StackEntry,
+  step: AuthorStep | HistoryStep,
 ): (string | null)[] {
   const edits = batches.flatMap(([file, patches]) => {
     const at = revisions.value.get(file)
@@ -1229,18 +1232,34 @@ function dispatchAll(
   return ids
 }
 
-function applyHistory(item: StackEntry, direction: 'undo' | 'redo'): void {
-  dispatchAll(historyBatches(item, direction, entry.value), item)
+const undoRuns = createHistoryRunner(undoStack, (step) => {
+  const batches = historyBatches(step.entry, step.direction, entry.value)
+  const ids = dispatchAll(batches, step)
+  // Nothing is on its way: the page is gone, or the connection is down. Only
+  // the second is worth asking for again.
+  if (!ids.some((id) => id)) undoRuns.answered(step, !ids.length)
+})
+
+/**
+ * One page's answer to an undo or redo. The step is over with the last of them,
+ * or with the first that says nothing was written, which then holds for all.
+ */
+function historyAnswered(patchId: string, written: boolean): void {
+  const step = historyPatchIds.get(patchId)
+  if (!step) return
+  historyPatchIds.delete(patchId)
+  if (!written) {
+    for (const [id, other] of historyPatchIds) if (other === step) historyPatchIds.delete(id)
+  } else if ([...historyPatchIds.values()].includes(step)) return
+  undoRuns.answered(step, written)
 }
 
 function undo(): void {
-  const top = undoStack.undo()
-  if (top) applyHistory(top, 'undo')
+  undoRuns.request('undo')
 }
 
 function redo(): void {
-  const next = undoStack.redo()
-  if (next) applyHistory(next, 'redo')
+  undoRuns.request('redo')
 }
 
 function confirmComponentRename(): void {

@@ -3,6 +3,7 @@ import { applyPatchesIncremental } from './incremental.js'
 import {
   PatchError,
   attrPlaceOf,
+  spelling,
   placeOf,
   tagTail,
   travellingSpan,
@@ -78,7 +79,15 @@ function invertOne(doc: UidxDocument, patch: UidxPatch): UidxPatch[] {
       if (!attr) {
         throw new PatchError(`${patch.address} has no attribute "${patch.prop}" to restore`)
       }
-      return [{ op: 'set', address: addressAfter(doc, patch), prop: patch.prop, value: attr.value }]
+      return [
+        {
+          op: 'set',
+          address: addressAfter(doc, patch),
+          prop: patch.prop,
+          value: attr.value,
+          ...spelling(attr),
+        },
+      ]
     }
     case 'add':
       return [{ op: 'remove', address: addressAfter(doc, patch), prop: patch.prop }]
@@ -95,6 +104,7 @@ function invertOne(doc: UidxDocument, patch: UidxPatch): UidxPatch[] {
           address: patch.address,
           prop: patch.prop,
           value: attr.value,
+          ...spelling(attr),
           ...(was && { was }),
         },
       ]
@@ -104,11 +114,19 @@ function invertOne(doc: UidxDocument, patch: UidxPatch): UidxPatch[] {
       const mode = variable.children.find(
         (c) => c.element === 'Mode' && c.attrs.name?.value === patch.mode,
       )
-      const value = mode?.attrs.value?.value
-      if (value === undefined) {
+      const attr = mode?.attrs.value
+      if (!attr) {
         throw new PatchError(`${patch.address} has no mode "${patch.mode}" to restore`)
       }
-      return [{ op: 'set-mode', address: patch.address, mode: patch.mode, value }]
+      return [
+        {
+          op: 'set-mode',
+          address: patch.address,
+          mode: patch.mode,
+          value: attr.value,
+          ...spelling(attr),
+        },
+      ]
     }
     case 'insert-node': {
       const name = patch.node.attrs.name

@@ -7,6 +7,7 @@ import {
   parseOrThrow,
   PatchError,
   predictDocument,
+  type JsonValue,
   type UidxNode,
   type UidxPatch,
 } from '../src/index.js'
@@ -336,5 +337,79 @@ id: p
     const was = { after: 'name', gap: ' x={1} ' }
     const patch: UidxPatch = { op: 'add', address: 'one', prop: 'width', value: 10, was }
     expect(applyPatches(gone, [patch]).source).not.toContain('x={1}')
+  })
+})
+
+describe('a value an undo writes back', () => {
+  const ODD = parseOrThrow(`---
+id: p
+---
+
+## Visual Contract
+
+<Page>
+  <Frame name="one" modes={{theme:'dark'}} width={ 10 } description={"d"}
+    fills={[
+      // the brand
+      { type: "SOLID", color: '{theme#accent}' },
+    ]} />
+</Page>
+`)
+  const set = (prop: string, value: JsonValue): UidxPatch => ({
+    op: 'set',
+    address: 'one',
+    prop,
+    value,
+  })
+  it.each<[string, UidxPatch[]]>([
+    ['removed', [{ op: 'remove', address: 'one', prop: 'modes' }]],
+    ['changed', [set('modes', { theme: 'light' }), set('width', 20), set('description', 'e')]],
+    ['with a comment in it', [set('fills', [])]],
+    ['changed twice', [set('width', 20), set('width', 30)]],
+  ])('is spelled as it was: %s', (_, patches) => {
+    const gone = parseOrThrow(applyPatches(ODD.source, patches).source)
+    for (const undo of [inversePatches(ODD, patches), diffToPatches(gone, ODD)]) {
+      expect(applyPatches(gone.source, undo).source).toBe(ODD.source)
+      const back = applyPatchesIncremental(gone, undo).doc
+      expect(back.source).toBe(ODD.source)
+      expect(back.tree).toEqual(ODD.tree)
+    }
+  })
+
+  it('keeps the spelling of one mode of a token', () => {
+    const doc = parseOrThrow(`---
+id: t
+---
+
+## Visual Contract
+
+<Tokens>
+  <Collection name="c" tier="semantic" modes={['a', 'b']}>
+    <Variable name="v" type="STRING">
+      <Mode name="a" value={'x'} />
+      <Mode name="b" value="y" />
+    </Variable>
+  </Collection>
+</Tokens>
+`)
+    const patches: UidxPatch[] = [{ op: 'set-mode', address: 'c#v', mode: 'a', value: 'z' }]
+    const gone = applyPatches(doc.source, patches).source
+    expect(gone).not.toBe(doc.source)
+    expect(applyPatches(gone, inversePatches(doc, patches)).source).toBe(doc.source)
+  })
+
+  it.each([
+    '{ 11 }',
+    '{10} height={5}',
+    '{10} /><Frame name="x"',
+    '{10}>',
+    '10',
+    '',
+    '{10',
+    ' {10}',
+    '"10"',
+  ])('takes no other value for it: %j', (text) => {
+    const doc = applyPatches(ODD.source, [{ ...set('width', 10), text } as UidxPatch])
+    expect(doc.source).toBe(ODD.source.replace('{ 10 }', '{10}'))
   })
 })

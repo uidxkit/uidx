@@ -1,6 +1,6 @@
 import { toNodeSpec } from './inverse.js'
 import { isWithin } from './parse.js'
-import { attrPlaceOf, placeOf, travellingSpan, withLeadingWhitespace } from './patch.js'
+import { attrPlaceOf, placeOf, spelling, travellingSpan, withLeadingWhitespace } from './patch.js'
 import type { JsonValue, UidxDocument, UidxNode, UidxPatch } from './types.js'
 
 type Entry = { node: UidxNode; parent: string | null; index: number }
@@ -70,9 +70,16 @@ export function diffToPatches(prev: UidxDocument, next: UidxDocument): UidxPatch
       const old = previous.node.attrs[prop]
       if (!old) {
         const was = attrPlaceOf(next, entry.node, prop)
-        out.push({ op: 'add', address, prop, value: attr.value, ...(was && { was }) })
+        out.push({
+          op: 'add',
+          address,
+          prop,
+          value: attr.value,
+          ...spelling(attr),
+          ...(was && { was }),
+        })
       } else if (!sameValue(old.value, attr.value))
-        out.push({ op: 'set', address, prop, value: attr.value })
+        out.push({ op: 'set', address, prop, value: attr.value, ...spelling(attr) })
     }
     for (const prop of Object.keys(previous.node.attrs)) {
       if (!(prop in entry.node.attrs)) out.push({ op: 'remove', address, prop })
