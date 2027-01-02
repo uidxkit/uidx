@@ -434,6 +434,8 @@ const socket = createUidxSocket({
   onMessage: (message) => {
     channel.accept(message)
     if (message.type === 'patch:applied') {
+      // No `file:changed` came first, so the file said this already.
+      if (!landed.delete(message.patchId)) changedNothing(message.patchId)
       unanswered.delete(message.patchId)
       historyAnswered(message.patchId, true)
     }
@@ -500,6 +502,7 @@ const socket = createUidxSocket({
             unanswered.has(message.patchId) ||
             historyPatchIds.has(message.patchId) ||
             pendingInverse.has(message.patchId))
+        if (own && message.patchId) landed.add(message.patchId)
         // Our own edit landing on the document we already predicted, and the
         // hash agrees: adopting that exact object leaves `shown` unchanged, so
         // the canvas, the rail and the inspector do no second pass. It only
@@ -1062,13 +1065,9 @@ const channel = createPatchChannel({
     const recorded = unanswered.get(entry.patchId)
     if (outcome !== 'dropped') recorded?.step.drop(recorded.file)
     unanswered.delete(entry.patchId)
+    landed.delete(entry.patchId)
     pendingInverse.delete(entry.patchId)
-    // The predicted attributes leave with the batch; the re-render below is
-    // for what `shown` does not hold — a canvas gesture's own result.
-    inFlight.settle(entry.patchId)
-    const authoritative = doc.value
-    doc.value = null
-    doc.value = authoritative
+    dropPrediction(entry.patchId)
     // Last, because it can withdraw a redo that was waiting for this.
     historyAnswered(entry.patchId, !retryable)
   },
@@ -1142,6 +1141,8 @@ const pendingInverse = new Map<
   string,
   { file: string; forward: UidxPatch[]; before: UidxDocument; step: AuthorStep }
 >()
+/** Our own batches whose change has arrived, and whose answer comes next. */
+const landed = new Set<string>()
 /**
  * The undo step each unanswered batch belongs to. A refused batch leaves its
  * step, and a page other than the open one is known by this to be our own write
@@ -1256,6 +1257,34 @@ function correctInverse(patchId: string, previous: UidxDocument): void {
     if (asked !== corrected || direction !== 'undo' || channel.fileOf(id) !== made.file) continue
     if (channel.rewrite(id, inverse) && inFlight.has(id)) inFlight.push(id, inverse)
   }
+}
+
+/**
+ * The predicted attributes leave with the batch; the re-render is for what
+ * `shown` does not hold — a canvas gesture's own result.
+ */
+function dropPrediction(patchId: string): void {
+  inFlight.settle(patchId)
+  const authoritative = doc.value
+  doc.value = null
+  doc.value = authoritative
+}
+
+/**
+ * An edit that left the file as it was, such as a value typed again after an undo
+ * of it was refused. There is nothing to undo, and a prediction left standing
+ * would hide every later change to the value.
+ */
+function changedNothing(patchId: string): void {
+  const recorded = unanswered.get(patchId)
+  const page = recorded && pages.value.get(recorded.file)
+  if (recorded && page) {
+    correctInverse(patchId, page)
+    recorded.step.drop(recorded.file)
+  }
+  pendingInverse.delete(patchId)
+  pendingCollections.delete(patchId)
+  if (inFlight.has(patchId)) dropPrediction(patchId)
 }
 
 const undoRuns = createHistoryRunner(
