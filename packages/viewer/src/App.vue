@@ -58,6 +58,7 @@ import {
   componentRenamePlan,
   componentRenameProblem,
   offerableComponents,
+  previewRename,
 } from './component-rename'
 import { newSlotFor, slotTargetFor } from './slot-edits'
 import { isDeleteKey, isTextTarget, isTypingTarget, toolFor } from './tool-keys'
@@ -1094,11 +1095,15 @@ const channel = createPatchChannel({
  * Cancelling leaves the file exactly as it was — the rail's optimistic
  * remap of its collapsed set is cosmetic and self-heals on the next rename.
  */
-const pendingRename = shallowRef<{
-  from: string
-  to: string
-  plan: import('@uidx/schema').RefactorPlan
-} | null>(null)
+const pendingRename = shallowRef<{ from: string; to: string } | null>(null)
+/**
+ * Worked out again whenever a page changes: another window can take the name,
+ * or place one more instance, while the dialog waits for its answer.
+ */
+const renamePreview = computed(() => {
+  const pending = pendingRename.value
+  return pending && previewRename(pages.value, dependents.value, pending.from, pending.to)
+})
 
 function commitPatches(patches: UidxPatch[]): void {
   const page = entry.value
@@ -1108,7 +1113,7 @@ function commitPatches(patches: UidxPatch[]): void {
   const plan = componentRenamePlan(pages.value, dependents.value, patches)
   if (plan) {
     const patch = patches[0] as { address: string; value: string }
-    pendingRename.value = { from: patch.address, to: patch.value, plan }
+    pendingRename.value = { from: patch.address, to: patch.value }
     return
   }
   dispatch(page, patches, true)
@@ -1210,10 +1215,10 @@ function redo(): void {
 }
 
 function confirmComponentRename(): void {
-  const pending = pendingRename.value
-  if (!pending) return
+  const plan = renamePreview.value?.plan
+  if (!plan) return
   pendingRename.value = null
-  commitAcrossPages(pending.plan.byFile)
+  commitAcrossPages(plan.byFile)
 }
 
 /**
@@ -1648,28 +1653,45 @@ onUnmounted(() => socket.close())
     />
 
     <!-- Spec §14: the rename waits here until its radius has been seen. -->
-    <div v-if="pendingRename" class="rename-confirm" role="dialog" aria-modal="true">
+    <div
+      v-if="pendingRename && renamePreview"
+      class="rename-confirm"
+      role="dialog"
+      aria-modal="true"
+    >
       <div class="rename-card">
-        <p>
-          Rename <strong>{{ pendingRename.from }}</strong> to
-          <strong>{{ pendingRename.to }}</strong> — updates
-          {{ pendingRename.plan.dependents.length }} instance{{
-            pendingRename.plan.dependents.length === 1 ? '' : 's'
-          }}
-          in {{ new Set(pendingRename.plan.dependents.map((d) => d.file)).size }} file{{
-            new Set(pendingRename.plan.dependents.map((d) => d.file)).size === 1 ? '' : 's'
-          }}:
+        <p v-if="renamePreview.problem" class="rename-problem" role="alert">
+          {{ renamePreview.problem }}
         </p>
-        <ul>
-          <li
-            v-for="dependent in pendingRename.plan.dependents"
-            :key="dependent.file + dependent.address"
-          >
-            {{ dependent.address }} — {{ dependent.file }}
-          </li>
-        </ul>
+        <template v-else-if="renamePreview.plan">
+          <p>
+            Rename <strong>{{ pendingRename.from }}</strong> to
+            <strong>{{ pendingRename.to }}</strong> — updates
+            {{ renamePreview.plan.dependents.length }} instance{{
+              renamePreview.plan.dependents.length === 1 ? '' : 's'
+            }}
+            in {{ new Set(renamePreview.plan.dependents.map((d) => d.file)).size }} file{{
+              new Set(renamePreview.plan.dependents.map((d) => d.file)).size === 1 ? '' : 's'
+            }}:
+          </p>
+          <ul>
+            <li
+              v-for="dependent in renamePreview.plan.dependents"
+              :key="dependent.file + dependent.address"
+            >
+              {{ dependent.address }} — {{ dependent.file }}
+            </li>
+          </ul>
+        </template>
         <div class="rename-actions">
-          <button type="button" class="go" @click="confirmComponentRename">Rename</button>
+          <button
+            type="button"
+            class="go"
+            :disabled="renamePreview.problem !== null"
+            @click="confirmComponentRename"
+          >
+            Rename
+          </button>
           <button type="button" @click="pendingRename = null">Cancel</button>
         </div>
       </div>
@@ -2028,6 +2050,14 @@ onUnmounted(() => socket.close())
   list-style: none;
   margin: 0 0 var(--pad);
   padding: 0;
+}
+.rename-problem {
+  color: var(--danger-text);
+  overflow-wrap: anywhere;
+}
+.rename-actions button:disabled {
+  cursor: default;
+  opacity: 0.5;
 }
 .rename-actions {
   display: flex;

@@ -6,6 +6,7 @@ import {
   componentRenamePlan,
   componentRenameProblem,
   offerableComponents,
+  previewRename,
 } from '../src/component-rename'
 
 const doc = (id: string, body: string) =>
@@ -90,5 +91,35 @@ describe('componentRenameProblem', () => {
     expect(componentRenameProblem(pages, 'Lonely', 'Card')).toContain('already a component')
     expect(componentRenameProblem(pages, 'Card', 'Panel')).toBeNull()
     expect(componentRenameProblem(pages, 'plain', 'Card')).toBeNull()
+  })
+})
+
+/** The dialog waits for an answer while another window edits the same pages. */
+describe('previewRename', () => {
+  const withLib = (edit: (source: string) => string) =>
+    new Map([...pages, ['lib.uidx', parseOrThrow(edit(LIB.source))]])
+
+  it('refuses once another window has taken the name', () => {
+    expect(previewRename(pages, deps(), 'Card', 'Knob').problem).toBeNull()
+    const now = withLib((s) => s.replace('"Lonely"', '"Knob"'))
+    expect(previewRename(now, buildDependentsIndex(now), 'Card', 'Knob')).toEqual({
+      plan: null,
+      problem: 'There is already a component called Knob',
+    })
+  })
+
+  it('refuses once the component itself is gone', () => {
+    const now = withLib((s) => s.replace('"Card"', '"Panel"'))
+    expect(previewRename(now, buildDependentsIndex(now), 'Card', 'Knob').problem).toContain(
+      'no component called Card',
+    )
+  })
+
+  it('takes in an instance placed since', () => {
+    const more = doc('more', '<Page>\n  <Instance name="b" component="Card" />\n</Page>')
+    const now = new Map([...pages, ['more.uidx', more]])
+    const { plan } = previewRename(now, buildDependentsIndex(now), 'Card', 'Knob')
+    expect(plan!.dependents).toHaveLength(2)
+    expect(plan!.byFile.has('more.uidx')).toBe(true)
   })
 })

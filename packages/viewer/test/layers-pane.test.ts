@@ -364,6 +364,8 @@ describe('LayersPane', () => {
       await input.trigger('keydown', { key: 'Enter' })
       expect(w.emitted('patches')).toBeUndefined()
       expect(w.get('.refusal').text()).toBe('Already taken')
+      // The field stands in for the label, with the message up as well.
+      expect(w.find('[data-address="Button/Primary#container/icon"] .label').exists()).toBe(false)
 
       await input.setValue('label')
       expect(w.find('.refusal').exists()).toBe(false)

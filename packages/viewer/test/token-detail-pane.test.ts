@@ -110,6 +110,16 @@ describe('TokenDetailPane', () => {
     expect(pane.find('.confirm').exists()).toBe(false)
   })
 
+  it('drops the spaces around a typed name before it is checked or sent', async () => {
+    const asked: string[] = []
+    const pane = mounted({ nameProblem: (name: string) => (asked.push(name), null) })
+    await pane.get('.rename').trigger('click')
+    await pane.get('.confirm input').setValue('  padded  ')
+    await pane.get('.go').trigger('click')
+    expect(asked).toEqual(['padded'])
+    expect(pane.emitted('rename')).toEqual([['padded']])
+  })
+
   it('drops a half-typed rename when another token is opened', async () => {
     const pane = mounted()
     await pane.get('.rename').trigger('click')

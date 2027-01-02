@@ -379,7 +379,7 @@ h3 {
 }
 
 .confirm .refusal {
-  color: var(--danger);
+  color: var(--danger-text);
   margin: 0 0 var(--gap-sm);
   overflow-wrap: anywhere;
 }

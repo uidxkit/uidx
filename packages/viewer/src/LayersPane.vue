@@ -603,25 +603,26 @@ function reset(): void {
             />
           </svg>
 
-          <input
-            v-if="editing === row.address"
-            v-model="draft"
-            class="rename-input"
-            @vue:mounted="focusRename"
-            @input="invalid = null"
-            @keydown.enter.stop="commitRename(row)"
-            @keydown.esc.stop="cancelRename(row.address)"
-            @blur="blurRename(row)"
-            @click.stop
-          />
-          <p
-            v-if="invalid === row.address"
-            class="refusal"
-            role="alert"
-            @vue:mounted="revealRefusal"
-          >
-            {{ refusal }}
-          </p>
+          <template v-if="editing === row.address">
+            <input
+              v-model="draft"
+              class="rename-input"
+              @vue:mounted="focusRename"
+              @input="invalid = null"
+              @keydown.enter.stop="commitRename(row)"
+              @keydown.esc.stop="cancelRename(row.address)"
+              @blur="blurRename(row)"
+              @click.stop
+            />
+            <p
+              v-if="invalid === row.address"
+              class="refusal"
+              role="alert"
+              @vue:mounted="revealRefusal"
+            >
+              {{ refusal }}
+            </p>
+          </template>
           <!--
         A generated row is shown and does nothing (F3). It has no line in the
         file, so selecting it would fill the inspector with properties no patch
@@ -830,7 +831,7 @@ function reset(): void {
   border: 1px solid var(--danger);
   border-radius: var(--radius);
   background: var(--panel);
-  color: var(--danger);
+  color: var(--danger-text);
   overflow-wrap: anywhere;
 }
 .row:hover .eye,

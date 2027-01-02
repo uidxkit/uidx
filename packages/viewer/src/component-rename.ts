@@ -43,6 +43,23 @@ export function componentRenameProblem(
   return isComponent(pages, address) ? componentNameProblem(pages, address, name) : null
 }
 
+export type RenamePreview = { plan: RefactorPlan; problem: null } | { plan: null; problem: string }
+
+/** The rename as it would go against the pages as they are now, or why it can't. */
+export function previewRename(
+  pages: ReadonlyMap<string, UidxDocument>,
+  deps: DependentsIndex,
+  from: string,
+  to: string,
+): RenamePreview {
+  const problem = isComponent(pages, from)
+    ? componentNameProblem(pages, from, to)
+    : `There is no component called ${from} any more`
+  return problem
+    ? { plan: null, problem }
+    : { plan: renameComponent(pages, deps, from, to), problem: null }
+}
+
 /** A top-level component's address is its bare name, so one scan answers it. */
 function isComponent(pages: ReadonlyMap<string, UidxDocument>, address: string): boolean {
   for (const doc of pages.values()) {

@@ -37,6 +37,8 @@
   --accent: #0d99ff;
   --accent-dim: #0d99ff33;
   --danger: #f24822;
+  /* The same red for words, light enough to read on `--panel` and `--raised`. */
+  --danger-text: #ff8a70;
   --warn: #ffcd29;
   --ok: #14ae5c;
   /* A value that comes from a design token rather than a literal. */
