@@ -1,6 +1,6 @@
 import { isAlias } from './alias.js'
 import { resolve } from './parse.js'
-import type { UidxDocument, UidxPatch } from './types.js'
+import type { UidxDocument, UidxNode, UidxPatch } from './types.js'
 
 type Pages = ReadonlyMap<string, UidxDocument>
 
@@ -86,4 +86,52 @@ export function renameProblem(pages: Pages, file: string, patch: UidxPatch): str
     default:
       return null
   }
+}
+
+/**
+ * `renameProblem` for an edit that is worked out but not written: judged by the
+ * document it would leave behind. Several names may change in one edit, so two
+ * can collide with each other, and one can take a name another just gave up.
+ */
+export function renamedProblem(
+  before: Pages,
+  after: Pages,
+  file: string,
+  patch: UidxPatch,
+): string | null {
+  const doc = after.get(file)
+  if (!doc || patch.op !== 'set' || patch.prop !== 'name') return null
+  for (const node of declarations(doc)) {
+    if (node.name !== patch.value) continue
+    const problem =
+      node.element === 'Variable'
+        ? tokenNameProblem(after, node.address, node.name)
+        : componentNameProblem(after, node.address, node.name)
+    if (problem) return problem
+    // A project that already holds a name twice can still be edited.
+    const count = countOf(after, node)
+    if (count > 1 && count > countOf(before, node)) {
+      const where = node.element === 'Variable' ? ` in ${node.address.split('#')[0]}` : ''
+      const kind = node.element === 'Variable' ? 'token' : 'component'
+      return `There is already a ${kind} called ${node.name}${where}`
+    }
+  }
+  return null
+}
+
+function countOf(pages: Pages, { element, address }: UidxNode): number {
+  let count = 0
+  for (const doc of pages.values()) {
+    for (const node of declarations(doc)) {
+      if (node.element === element && node.address === address) count += 1
+    }
+  }
+  return count
+}
+
+/** The tokens of a tokens page, or the components of any other. */
+function declarations(doc: UidxDocument): UidxNode[] {
+  return doc.tree.element === 'Tokens'
+    ? doc.tree.children.flatMap((c) => c.children.filter((n) => n.element === 'Variable'))
+    : doc.tree.children.filter((n) => n.element === 'Component')
 }

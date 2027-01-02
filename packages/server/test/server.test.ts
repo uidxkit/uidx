@@ -464,4 +464,37 @@ describe('renames over several pages (pages:patch)', () => {
     expect(await read('button.uidx')).toContain('name="Button"')
     a.socket.close()
   })
+
+  it('refuses two renames in one edit that end up with the same name', async () => {
+    const [a] = await open(4770)
+    const files = ['button.uidx', 'payment.uidx', 'uses.uidx']
+    const before = await Promise.all(files.map(read))
+    const send = (button: string, payment: string, id: string) =>
+      a.socket.send(
+        JSON.stringify({
+          type: 'pages:patch',
+          parts: [
+            part('button.uidx', `${id}1`, 'Button', 'name', button),
+            part('payment.uidx', `${id}2`, 'Payment', 'name', payment),
+            {
+              ...part('uses.uidx', `${id}3`, 'a', 'component', button),
+              patches: [
+                { op: 'set', address: 'a', prop: 'component', value: button },
+                { op: 'set', address: 'b', prop: 'component', value: payment },
+              ],
+            },
+          ],
+        }),
+      )
+    send('Knob', 'Knob', 'p')
+    await waitFor(() => answers(a.messages).length === 3)
+    expect(new Set(answers(a.messages))).toEqual(new Set(['patch:rejected']))
+    expect(await Promise.all(files.map(read))).toEqual(before)
+
+    // Trading names leaves each of them used once.
+    send('Payment', 'Button', 'q')
+    await waitFor(() => answers(a.messages).length === 6)
+    expect(answers(a.messages).slice(3)).toEqual(Array(3).fill('patch:applied'))
+    a.socket.close()
+  })
 })

@@ -1,4 +1,4 @@
-import { isRename, renameProblem, type UidxDocument } from '@uidx/format'
+import { isRename, renamedProblem, renameProblem, type UidxDocument } from '@uidx/format'
 import type { PagePatch, ServerMessage } from './protocol.js'
 import type { FileSession } from './session.js'
 
@@ -64,15 +64,8 @@ export class PatchDesk {
 
   /** What writes each part, or the first answer that refuses one. */
   private prepare(parts: readonly PagePatch[]): (() => Promise<ServerMessage>)[] | ServerMessage {
-    // Names first: "that name is taken" says more than "the page changed", and
-    // both are true for the second of two windows.
-    const pages = this.options.pages()
-    for (const part of parts) {
-      for (const patch of part.patches) {
-        const problem = renameProblem(pages, part.file, patch)
-        if (problem) return this.refusal(part, problem)
-      }
-    }
+    const before = this.options.pages()
+    const after = new Map(before)
     const seen = new Set<string>()
     const ready: (() => Promise<ServerMessage>)[] = []
     for (const part of parts) {
@@ -81,10 +74,34 @@ export class PatchDesk {
       if (seen.has(part.file)) return this.refusal(part, `${part.file} is in this edit twice`)
       seen.add(part.file)
       const prepared = session.prepare(part)
-      if ('type' in prepared) return prepared
+      if ('type' in prepared) {
+        // "That name is taken" says more than "the page changed", and both are
+        // true for the second of two windows.
+        const taken = prepared.type === 'patch:stale' && parts.length > 1 && this.taken(parts)
+        return taken || prepared
+      }
+      after.set(part.file, prepared.doc)
       ready.push(() => session.commit(part, prepared.doc))
     }
+    for (const part of parts) {
+      for (const patch of part.patches) {
+        const problem = renamedProblem(before, after, part.file, patch)
+        if (problem) return this.refusal(part, problem)
+      }
+    }
     return ready
+  }
+
+  /** The refusal of a name somebody holds already, or null. */
+  private taken(parts: readonly PagePatch[]): ServerMessage | null {
+    const pages = this.options.pages()
+    for (const part of parts) {
+      for (const patch of part.patches) {
+        const problem = renameProblem(pages, part.file, patch)
+        if (problem) return this.refusal(part, problem)
+      }
+    }
+    return null
   }
 
   private refusal(part: PagePatch, reason: string): ServerMessage {

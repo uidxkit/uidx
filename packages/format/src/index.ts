@@ -108,4 +108,10 @@ export {
 } from './types.js'
 export { SCOPE_FOR_PROP, scopesForProp } from './scope-for-prop.js'
 export * from './lengths.js'
-export { componentNameProblem, isRename, renameProblem, tokenNameProblem } from './names.js'
+export {
+  componentNameProblem,
+  isRename,
+  renamedProblem,
+  renameProblem,
+  tokenNameProblem,
+} from './names.js'
