@@ -260,6 +260,20 @@ describe('patch channel', () => {
     expect(notices).toEqual([null])
   })
 
+  it('gives two clients different ids, as every window hears every id', () => {
+    const [one, other] = ['a-', 'b-'].map((client) =>
+      createPatchChannel({
+        client,
+        send: () => true,
+        onRollback: () => {},
+        onNotice: () => {},
+      }),
+    )
+    const theirs = other!.dispatch('page.uidx', 1, [PATCH])!
+    one!.dispatch('page.uidx', 1, [PATCH])
+    expect(one!.isPending(theirs)).toBe(false)
+  })
+
   it('does not send when the caller supplies no patches at all', () => {
     const send = vi.fn(() => true)
     const channel = createPatchChannel({ send, onRollback: () => {}, onNotice: () => {} })

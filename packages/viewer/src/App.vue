@@ -400,8 +400,23 @@ const tokensPane = ref<InstanceType<typeof TokensPane> | null>(null)
 /** What the Tokens tab shows once its write is confirmed, by patch id. */
 const pendingReveals = new Map<
   string,
-  { file: string; kind: 'collection' | 'token'; address: string }
+  | { file: string; kind: 'collection'; address: string }
+  | {
+      file: string
+      kind: 'token'
+      address: string
+      from: { selected: string; focus: Element | null }
+    }
 >()
+
+/** Whether the author went on to something else since, which a late save must not take over. */
+function movedOn(from: { selected: string; focus: Element | null }): boolean {
+  const focus = document.activeElement
+  return (
+    selection.value.join() !== from.selected ||
+    (focus !== from.focus && focus !== document.body && focus !== null)
+  )
+}
 /**
  * What the shell is telling the author, shown as a banner.
  *
@@ -577,8 +592,10 @@ const socket = createUidxSocket({
           pendingReveals.delete(message.patchId)
           if (view.value.kind === 'tokens' && view.value.file === created.file) {
             if (created.kind === 'token') {
-              selection.value = [created.address]
-              void tokensPane.value?.revealToken(created.address)
+              if (!movedOn(created.from)) {
+                selection.value = [created.address]
+                void tokensPane.value?.revealToken(created.address)
+              }
             } else void tokensPane.value?.revealCollection(created.address)
           }
         }
@@ -905,12 +922,15 @@ function onAddToken(collection: string, type: VariableType): void {
   const [patchId] = commitAcrossPages(new Map([[built.file, built.patches]]))
   // Selected and shown when it is written. Another window may yet add a token
   // of this name, and after a refusal that one is not ours to show.
-  if (patchId)
-    pendingReveals.set(patchId, {
-      file: built.file,
-      kind: 'token',
-      address: `${collection}#${name}`,
-    })
+  if (!patchId) return
+  // Of several adds on their way, the last is the one to show.
+  for (const [id, { kind }] of pendingReveals) if (kind === 'token') pendingReveals.delete(id)
+  pendingReveals.set(patchId, {
+    file: built.file,
+    kind: 'token',
+    address: `${collection}#${name}`,
+    from: { selected: selection.value.join(), focus: document.activeElement },
+  })
 }
 
 /** The token row the detail pane describes, when the selection is one of ours. */
@@ -1068,6 +1088,8 @@ function onAddCollection(): void {
 }
 
 const channel = createPatchChannel({
+  // Not `randomUUID`, which a page opened over the network does not have.
+  client: `${Math.random().toString(36).slice(2, 10)}-`,
   send: (message) => socket.send(message),
   /**
    * Optimistic state is thrown away by re-rendering the document the server

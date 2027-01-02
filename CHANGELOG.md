@@ -13,6 +13,8 @@ describe migrations when an existing document or integration is affected.
   collection that holds texts or booleans offers those as well.
 - Adding a token clears a search or type filter that would hide it, and scrolls
   to the new token.
+- Two windows that make their first change at the same moment no longer take each
+  other's change for their own.
 
 ## 0.1.21 — 2027-01-02
 
