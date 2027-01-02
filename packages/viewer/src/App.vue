@@ -872,18 +872,16 @@ const TOKEN_SEED: Record<VariableType, JsonValue> = {
 }
 
 /**
- * A new token arrives named and typed like its neighbours — the collection's
- * first row picks the type, `new-token-N` picks the name — and is edited into
- * shape from there. (The design studies put the row straight into edit state;
+ * A new token arrives with the type the author chose, a starting value and
+ * `new-token-N` for a name, and is edited into shape from there. (The design studies put the row straight into edit state;
  * that refinement rides on the rename flow rather than a dialog here.)
  */
-function onAddToken(collection: string): void {
+function onAddToken(collection: string, type: VariableType): void {
   const group = tokenGroups.value.find((g) => g.name === collection)
   if (!group) return
   const declaring = pages.value.get(group.file)
   const node = declaring?.tree.children.find((c) => c.name === collection)
   if (!declaring || !node) return
-  const type = group.rows[0]?.type ?? 'FLOAT'
   const name = freshName('new-token', (candidate) =>
     tokenIndex.value.entries.has(`${collection}#${candidate}`),
   )

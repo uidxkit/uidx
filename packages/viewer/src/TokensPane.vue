@@ -22,6 +22,7 @@ import type {
   TokenRow,
   TokenTier,
 } from './tokens-view-model'
+import AddTokenMenu from './AddTokenMenu.vue'
 import TokenSpecimen from './TokenSpecimen.vue'
 import {
   TOKEN_TIERS,
@@ -55,7 +56,7 @@ export interface TokenEditIntent {
 const emit = defineEmits<{
   select: [address: string]
   edit: [payload: TokenEditIntent]
-  'add-token': [collection: string]
+  'add-token': [collection: string, type: VariableType]
   'add-collection': []
   'remove-collection': [collection: string]
   'open-tokens': [file: string]
@@ -187,6 +188,16 @@ function resetFilters(): void {
   activeTier.value = 'all'
   activeType.value = 'all'
   activeCollection.value = 'all'
+}
+/** From all its rows: a filter may hide the ones that say what it holds. */
+function typesIn(collection: string): VariableType[] {
+  return props.groups.find((group) => group.name === collection)?.rows.map((row) => row.type) ?? []
+}
+function addToken(collection: string, type: VariableType): void {
+  // The new token has to be in sight, whatever its kind and temporary name.
+  query.value = ''
+  activeType.value = 'all'
+  emit('add-token', collection, type)
 }
 function tierCount(tier: TokenTier): number {
   return props.groups
@@ -512,14 +523,11 @@ function chainText(cell: TokenCell): string {
             <span class="tier-badge" :data-tier="group.tier ?? 'unassigned'">{{
               tierLabel(group.tier)
             }}</span><span class="collection-count">{{ group.rows.length }} tokens</span
-            ><button
-              class="add"
-              type="button"
-              :aria-label="`Add token to ${group.name}`"
-              @click="emit('add-token', group.name)"
-            >
-              {{ group.rows.length ? '+ New token' : '+ Add first token' }}
-            </button>
+            ><AddTokenMenu
+              :collection="group.name"
+              :types="typesIn(group.name)"
+              @add="addToken(group.name, $event)"
+            />
             <button
               v-if="canCreateCollections"
               class="remove-collection"
@@ -1156,11 +1164,6 @@ h3 {
   font-size: 12px;
   font-weight: 500;
   margin: 0;
-}
-.collection-heading .add {
-  margin-left: auto;
-  padding: 4px 8px;
-  background: transparent;
 }
 .remove-collection {
   display: grid;
