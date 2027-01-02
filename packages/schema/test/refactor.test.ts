@@ -3,7 +3,14 @@ import { applyPatches, inversePatches, parseOrThrow, type UidxDocument } from '@
 
 import { buildTokenIndex } from '../src/token-index.js'
 import { buildDependentsIndex } from '../src/symbol-deps.js'
-import { deleteCollection, deleteToken, renameComponent, renameToken } from '../src/refactor.js'
+import {
+  componentNameProblem,
+  deleteCollection,
+  deleteToken,
+  renameComponent,
+  renameToken,
+  tokenNameProblem,
+} from '../src/refactor.js'
 import { defaultTuple, TokenResolver } from '../src/resolve-modes.js'
 
 const doc = (id: string, body: string) =>
@@ -388,5 +395,50 @@ describe('renameComponent', () => {
       prop: 'props',
       value: { icon: 'Icon/Tick' },
     })
+  })
+})
+
+describe('a name that can not be taken', () => {
+  it('refuses a token name its collection already has, and plans nothing', () => {
+    const message = 'There is already a token called lonely in palette'
+    expect(tokenNameProblem(pages, 'palette#blue-500', 'lonely')).toBe(message)
+    expect(() => renameToken(pages, deps(), 'palette#blue-500', 'lonely')).toThrow(message)
+  })
+
+  it('allows a name only another collection has, and the name the token holds', () => {
+    expect(tokenNameProblem(pages, 'palette#blue-500', 'brand')).toBeNull()
+    expect(tokenNameProblem(pages, 'palette#blue-500', 'blue-500')).toBeNull()
+  })
+
+  it('finds the collection in another tokens page too', () => {
+    const more = doc(
+      'more',
+      `<Tokens>
+  <Collection name="palette">
+    <Variable name="red" type="FLOAT" value={1} />
+  </Collection>
+</Tokens>`,
+    )
+    const both = new Map([...pages, ['more.uidx', more]])
+    expect(tokenNameProblem(both, 'palette#blue-500', 'red')).toContain('already a token')
+  })
+
+  it.each(['a#b', 'a/b', 'a}b', '{a}', '', '  ', ' a'])('refuses the token name %j', (name) => {
+    expect(tokenNameProblem(pages, 'palette#blue-500', name)).not.toBeNull()
+    expect(() => renameToken(pages, deps(), 'palette#blue-500', name)).toThrow()
+  })
+
+  it('refuses a component name any page already has', () => {
+    const lib = new Map([
+      ['a.uidx', doc('a', `<Page><Component name="Card"><Frame name="r" /></Component></Page>`)],
+      ['b.uidx', doc('b', `<Page><Component name="Row"><Frame name="r" /></Component></Page>`)],
+    ])
+    const message = 'There is already a component called Row'
+    expect(componentNameProblem(lib, 'Card', 'Row')).toBe(message)
+    expect(() => renameComponent(lib, buildDependentsIndex(lib), 'Card', 'Row')).toThrow(message)
+    expect(componentNameProblem(lib, 'Card', 'App/Card')).toBeNull()
+    for (const name of ['a#b', '{a}', '']) {
+      expect(componentNameProblem(lib, 'Card', name)).not.toBeNull()
+    }
   })
 })

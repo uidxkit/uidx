@@ -19,6 +19,7 @@ import {
   deleteCollection,
   deleteToken,
   renameToken,
+  tokenNameProblem,
   TokenResolver,
   tupleAt,
   type Dependent,
@@ -53,7 +54,11 @@ import FontsPane from './FontsPane.vue'
 import { fontGeneration, fontsInFileKey, openFontsKey } from './font-library'
 import WorkspaceStatus from './WorkspaceStatus.vue'
 import { canRemove, componentFrom, remapAddress } from './layer-moves'
-import { componentRenamePlan, offerableComponents } from './component-rename'
+import {
+  componentRenamePlan,
+  componentRenameProblem,
+  offerableComponents,
+} from './component-rename'
 import { newSlotFor, slotTargetFor } from './slot-edits'
 import { isDeleteKey, isTextTarget, isTypingTarget, toolFor } from './tool-keys'
 import { createInFlight } from './in-flight'
@@ -916,9 +921,21 @@ const deletePreview = computed(() => {
   }
 })
 
+function tokenRenameProblem(newName: string): string | null {
+  const row = selectedTokenRow.value
+  return row ? tokenNameProblem(pages.value, row.address, newName) : null
+}
+
+/** Why a layer can't take a name another page has a say in, or null. */
+function layerNameProblem(address: string, newName: string): string | null {
+  return componentRenameProblem(pages.value, address, newName)
+}
+
 function onTokenRename(newName: string): void {
   const row = selectedTokenRow.value
   if (!row) return
+  const problem = tokenRenameProblem(newName)
+  if (problem) return onRefused(problem)
   const plan = renameToken(pages.value, dependents.value, row.address, newName)
   commitAcrossPages(plan.byFile)
   selection.value = [`${row.address.slice(0, row.address.indexOf('#'))}#${newName}`]
@@ -1731,6 +1748,7 @@ onUnmounted(() => socket.close())
             :doc="sceneDoc"
             :selection="selection"
             :components="components"
+            :name-problem="layerNameProblem"
             :vector-editing="vertexEditing"
             :writable="connection === 'open'"
             @edit-vector="editVector"
@@ -1851,6 +1869,7 @@ onUnmounted(() => socket.close())
             :dependents="selectedTokenDeps"
             :delete-warnings="deletePreview?.plan?.flattened ?? []"
             :delete-blocked="deletePreview?.blocked ?? null"
+            :name-problem="tokenRenameProblem"
             @close="selection = []"
             @jump="onTokenJump"
             @rename="onTokenRename"

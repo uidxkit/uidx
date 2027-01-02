@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { parseOrThrow } from '@uidx/format'
 import { buildDependentsIndex } from '@uidx/schema'
 
-import { componentRenamePlan, offerableComponents } from '../src/component-rename'
+import {
+  componentRenamePlan,
+  componentRenameProblem,
+  offerableComponents,
+} from '../src/component-rename'
 
 const doc = (id: string, body: string) =>
   parseOrThrow(`---\nid: ${id}\n---\n\n## Visual Contract\n\n${body}\n`)
@@ -77,5 +81,14 @@ describe('offerableComponents', () => {
         .map((node) => [node.name, node] as const),
     )
     expect(offerableComponents(components)).toEqual(['Card', 'Lonely'])
+  })
+})
+
+describe('componentRenameProblem', () => {
+  it('speaks for components, used or not, and leaves other layers alone', () => {
+    expect(componentRenameProblem(pages, 'Card', 'Lonely')).toContain('already a component')
+    expect(componentRenameProblem(pages, 'Lonely', 'Card')).toContain('already a component')
+    expect(componentRenameProblem(pages, 'Card', 'Panel')).toBeNull()
+    expect(componentRenameProblem(pages, 'plain', 'Card')).toBeNull()
   })
 })

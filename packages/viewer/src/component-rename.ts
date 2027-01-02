@@ -1,5 +1,10 @@
 import type { UidxDocument, UidxNode, UidxPatch } from '@uidx/format'
-import { renameComponent, type DependentsIndex, type RefactorPlan } from '@uidx/schema'
+import {
+  componentNameProblem,
+  renameComponent,
+  type DependentsIndex,
+  type RefactorPlan,
+} from '@uidx/schema'
 
 /**
  * Component rename on the refactor engine (spec §14).
@@ -24,6 +29,18 @@ export function componentRenamePlan(
   if (!isComponent(pages, patch.address)) return null
   if ((deps.ofComponent.get(patch.address) ?? []).length === 0) return null
   return renameComponent(pages, deps, patch.address, patch.value)
+}
+
+/**
+ * Why the component at `address` can't take `name`, or null: also null for a
+ * layer that is not a component, whose name only has to be free on its page.
+ */
+export function componentRenameProblem(
+  pages: ReadonlyMap<string, UidxDocument>,
+  address: string,
+  name: string,
+): string | null {
+  return isComponent(pages, address) ? componentNameProblem(pages, address, name) : null
 }
 
 /** A top-level component's address is its bare name, so one scan answers it. */
