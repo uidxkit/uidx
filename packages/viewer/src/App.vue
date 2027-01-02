@@ -409,6 +409,20 @@ const pendingReveals = new Map<
     }
 >()
 
+/** Another add on its way has this name already, though no page shows it yet. */
+function onItsWay(kind: 'collection' | 'token', address: string): boolean {
+  return [...pendingReveals.values()].some((add) => add.kind === kind && add.address === address)
+}
+
+/** Selects a token that was just written, and brings its row into view. */
+async function showNewToken(address: string): Promise<void> {
+  selection.value = [address]
+  await tokensPane.value?.revealToken(address)
+  // That was us, not the author moving on, so a later add still gets its turn.
+  const from = { selected: selection.value.join(), focus: document.activeElement }
+  for (const add of pendingReveals.values()) if (add.kind === 'token') add.from = from
+}
+
 /** Whether the author went on to something else since, which a late save must not take over. */
 function movedOn(from: { selected: string; focus: Element | null }): boolean {
   const focus = document.activeElement
@@ -592,10 +606,7 @@ const socket = createUidxSocket({
           pendingReveals.delete(message.patchId)
           if (view.value.kind === 'tokens' && view.value.file === created.file) {
             if (created.kind === 'token') {
-              if (!movedOn(created.from)) {
-                selection.value = [created.address]
-                void tokensPane.value?.revealToken(created.address)
-              }
+              if (!movedOn(created.from)) void showNewToken(created.address)
             } else void tokensPane.value?.revealCollection(created.address)
           }
         }
@@ -907,8 +918,11 @@ function onAddToken(collection: string, type: VariableType): void {
   const declaring = pages.value.get(group.file)
   const node = declaring?.tree.children.find((c) => c.name === collection)
   if (!declaring || !node) return
-  const name = freshName('new-token', (candidate) =>
-    tokenIndex.value.entries.has(`${collection}#${candidate}`),
+  const name = freshName(
+    'new-token',
+    (candidate) =>
+      tokenIndex.value.entries.has(`${collection}#${candidate}`) ||
+      onItsWay('token', `${collection}#${candidate}`),
   )
   const built = addTokenPatch({
     collection,
@@ -923,8 +937,6 @@ function onAddToken(collection: string, type: VariableType): void {
   // Selected and shown when it is written. Another window may yet add a token
   // of this name, and after a refusal that one is not ours to show.
   if (!patchId) return
-  // Of several adds on their way, the last is the one to show.
-  for (const [id, { kind }] of pendingReveals) if (kind === 'token') pendingReveals.delete(id)
   pendingReveals.set(patchId, {
     file: built.file,
     kind: 'token',
@@ -1081,7 +1093,10 @@ function onAddCollection(): void {
   if (now.kind !== 'tokens') return
   const declaring = pages.value.get(now.file)
   if (!declaring || declaring.tree.element !== 'Tokens') return
-  const name = freshName('collection', (candidate) => tokenIndex.value.collections.has(candidate))
+  const name = freshName(
+    'collection',
+    (candidate) => tokenIndex.value.collections.has(candidate) || onItsWay('collection', candidate),
+  )
   const built = addCollectionPatch({ file: now.file, name, at: declaring.tree.children.length })
   const patchId = dispatch(built.file, built.patches)
   if (patchId) pendingReveals.set(patchId, { file: built.file, kind: 'collection', address: name })

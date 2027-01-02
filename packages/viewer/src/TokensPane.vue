@@ -119,9 +119,10 @@ async function revealCollection(name: string): Promise<void> {
 }
 
 /**
- * Called only after the shell receives the new token's successful write. Scrolls
- * this pane only, and only as far as the row needs. The keyboard follows from
- * the button that added it, which the scroll may have taken out of view.
+ * Called only after the shell receives the new token's successful write, and
+ * only when the author has not moved on. Scrolls this pane only, and only as far
+ * as the row needs. The keyboard follows, as the scroll may have taken the
+ * button that added the token out of view.
  */
 async function revealToken(address: string): Promise<void> {
   await nextTick()
@@ -136,9 +137,7 @@ async function revealToken(address: string): Promise<void> {
   const below = at.bottom - (view.bottom - 12)
   if (above < 0) pane.scrollTo({ top: pane.scrollTop + above })
   else if (below > 0) pane.scrollTo({ top: pane.scrollTop + Math.min(below, above) })
-  const trigger = row.closest('[data-collection]')?.querySelector('.add')
-  if (trigger && trigger === document.activeElement)
-    row.querySelector<HTMLButtonElement>('td.value button')?.focus({ preventScroll: true })
+  row.querySelector<HTMLButtonElement>('td.value button')?.focus({ preventScroll: true })
 }
 
 function focusCollectionTools(): void {

@@ -264,13 +264,9 @@ describe('TokensPane', () => {
     expect(document.activeElement).toBe(value.element)
     expect(focus).toHaveBeenLastCalledWith({ preventScroll: true })
 
-    // Whoever moved on meanwhile keeps their place.
-    const search = pane.find<HTMLInputElement>('input[type="search"]').element
-    search.focus()
-    await pane.vm.revealToken('palette#stale')
-    expect(document.activeElement).toBe(search)
     await pane.vm.revealToken('palette#gone')
-    expect(scrollTo).toHaveBeenCalledTimes(2)
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(value.element)
     rects.mockRestore()
     focus.mockRestore()
   })
