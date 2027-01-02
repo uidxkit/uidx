@@ -432,10 +432,13 @@ const socket = createUidxSocket({
     if (state === 'open') reportSelection()
   },
   onMessage: (message) => {
+    // No `file:changed` came first, so the file said this already. Before the
+    // channel hears of it, which sends what was waiting for this answer.
+    if (message.type === 'patch:applied' && !landed.delete(message.patchId)) {
+      changedNothing(message.patchId)
+    }
     channel.accept(message)
     if (message.type === 'patch:applied') {
-      // No `file:changed` came first, so the file said this already.
-      if (!landed.delete(message.patchId)) changedNothing(message.patchId)
       unanswered.delete(message.patchId)
       historyAnswered(message.patchId, true)
     }
@@ -1280,7 +1283,7 @@ function changedNothing(patchId: string): void {
   const page = recorded && pages.value.get(recorded.file)
   if (recorded && page) {
     correctInverse(patchId, page)
-    recorded.step.drop(recorded.file)
+    undoRuns.skip(recorded.step, recorded.file)
   }
   pendingInverse.delete(patchId)
   pendingCollections.delete(patchId)

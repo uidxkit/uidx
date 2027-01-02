@@ -267,6 +267,53 @@ describe('the history runner', () => {
     expect(entry.files.get('p.uidx')).toEqual({ forward: [set(false)], inverse })
   })
 
+  it('undoes the change before an edit that changed nothing', () => {
+    const { stack, runner, log } = setup('one')
+    const same = stack.authorStep('same')
+    same.add('p.uidx', [set(false)], [set(false)])
+    runner.request('undo')
+    runner.skip(same, 'p.uidx')
+    expect(log()).toEqual(['undo same', 'not undo same', 'undo one'])
+    expect([stack.canUndo, stack.next?.label]).toEqual([false, 'one'])
+  })
+
+  it('forgets an edit that changed nothing when nothing was asked of it', () => {
+    const { stack, runner, log } = setup('one')
+    const same = stack.authorStep('same')
+    same.add('p.uidx', [set(false)], [set(false)])
+    runner.skip(same, 'p.uidx')
+    expect(log()).toEqual([])
+    expect(stack.entries.map((e) => e.label)).toEqual(['one'])
+  })
+
+  it('undoes nothing else when the author went on, or asked it back', () => {
+    for (const then of ['edit', 'redo'] as const) {
+      const { stack, runner, log } = setup('one')
+      const same = stack.authorStep('same')
+      same.add('p.uidx', [set(false)], [set(false)])
+      runner.request('undo')
+      if (then === 'redo') runner.request('redo')
+      else stack.authorStep('later').add('p.uidx', [set(false)], [set(true)])
+      runner.skip(same, 'p.uidx')
+      expect(log()).not.toContain('undo one')
+      expect(stack.entries.map((e) => e.label)).toEqual(
+        then === 'redo' ? ['one'] : ['one', 'later'],
+      )
+      expect(stack.canRedo).toBe(false)
+    }
+  })
+
+  it('keeps the pages an edit did change', () => {
+    const { stack, runner, log } = setup()
+    const edit = stack.authorStep('two pages')
+    edit.add('a.uidx', [set(false)], [set(false)])
+    edit.add('b.uidx', [set(false)], [set(true)])
+    runner.request('undo')
+    runner.skip(edit, 'a.uidx')
+    expect(log()).toEqual(['undo two pages'])
+    expect([...stack.next!.files.keys()]).toEqual(['b.uidx'])
+  })
+
   it('does not bring back an edit that was refused itself', () => {
     const stack = createUndoStack()
     const edit = stack.authorStep('one')

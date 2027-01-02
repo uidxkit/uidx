@@ -13,6 +13,8 @@ export interface StackEntry {
 
 /** One author action: a single Ctrl+Z, however many pages it writes. */
 export interface AuthorStep {
+  /** Its entry, once a page has added its part. */
+  readonly entry: StackEntry | null
   /** Records one page's part. The first part puts the step on the stack. */
   add(file: string, forward: UidxPatch[], inverse: UidxPatch[]): void
   /**
@@ -37,6 +39,8 @@ export interface UndoStack {
    * was: still to be undone when its change stands, still to be redone when not.
    */
   putBack(entry: StackEntry, stands: boolean): void
+  /** What a redo would bring back. */
+  readonly next: StackEntry | null
   readonly canUndo: boolean
   readonly canRedo: boolean
   readonly entries: readonly StackEntry[]
@@ -109,6 +113,9 @@ export function createUndoStack(): UndoStack {
     authorStep(label) {
       let entry: StackEntry | null = null
       return {
+        get entry() {
+          return entry
+        },
         add(file, forward, inverse) {
           // A page's part can arrive after its confirmation. By then the step
           // may have been undone without it, and the part is its own step.
@@ -220,6 +227,10 @@ export function createUndoStack(): UndoStack {
       }
       bump()
     },
+    get next() {
+      void version.value
+      return future.at(-1) ?? null
+    },
     get canUndo() {
       void version.value
       return past.length > 0
@@ -246,6 +257,11 @@ export interface HistoryStep {
 
 export interface HistoryRunner {
   request(direction: HistoryStep['direction']): void
+  /**
+   * The edit turned out to have changed nothing, so it leaves the history. An
+   * undo of it that still waits is meant for the change before it.
+   */
+  skip(edit: AuthorStep, file: string): void
   /** Call once per step that was sent. `written` is false when it changed nothing. */
   answered(step: HistoryStep, written: boolean): void
 }
@@ -273,19 +289,32 @@ export function createHistoryRunner(
   /** And whether it will be if all of them work, which is where the stack has it. */
   const asked = new WeakMap<StackEntry, boolean>()
 
+  const request = (direction: HistoryStep['direction']): void => {
+    const entry = stack[direction]()
+    if (!entry) return
+    const step: HistoryStep = { entry, direction }
+    const steps = open.get(entry)
+    if (steps) steps.push(step)
+    else {
+      open.set(entry, [step])
+      stands.set(entry, direction === 'undo')
+    }
+    asked.set(entry, direction === 'redo')
+    send(step)
+  }
+
   return {
-    request(direction) {
-      const entry = stack[direction]()
-      if (!entry) return
-      const step: HistoryStep = { entry, direction }
-      const steps = open.get(entry)
-      if (steps) steps.push(step)
-      else {
-        open.set(entry, [step])
-        stands.set(entry, direction === 'undo')
-      }
-      asked.set(entry, direction === 'redo')
-      send(step)
+    request,
+    skip(edit, file) {
+      const { entry } = edit
+      const steps = entry && open.get(entry)
+      // On several pages the rest of it did change something.
+      if (!entry || !steps || entry.files.size > 1) return edit.drop(file)
+      const undone = stack.next === entry
+      if (!steps.every(withdraw)) return
+      open.delete(entry)
+      edit.drop(file)
+      if (undone) request('undo')
     },
     answered(step, written) {
       const { entry, direction } = step
