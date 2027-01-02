@@ -244,31 +244,35 @@ describe('TokensPane', () => {
     expect(focused()).toBe('COLOR')
   })
 
-  it('scrolls to the new token once it is written, and not for any other row', async () => {
-    const pane = mounted()
+  it('scrolls to a new token and moves the keyboard from its button to its value', async () => {
+    const pane = mount(TokensPane, { props: mounted().props(), attachTo: document.body })
     const scrollTo = vi.fn()
     pane.find<HTMLElement>('.tokens-pane').element.scrollTo = scrollTo
     const box = (top: number, bottom: number) => ({ top, bottom }) as DOMRect
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      return this.dataset.row ? box(2000, 2040) : box(0, 800)
-    })
-    const added = (name: string) => ({ ...BLUE, address: `palette#${name}`, name })
-    const grow = (row: TokenRow) =>
-      pane.props('groups').map((g) => (g.name === 'palette' ? { ...g, rows: [...g.rows, row] } : g))
+    const rects = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.dataset.row ? box(2000, 2040) : box(0, 800)
+      })
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    const add = pane.find<HTMLButtonElement>('[data-collection="palette"] .add')
+    const value = pane.find('[data-row="palette#stale"] td.value button')
 
-    await pane.setProps({ groups: grow(added('other')), selection: ['palette#other'] })
-    expect(scrollTo).not.toHaveBeenCalled()
-
-    await pane.find('.collection button.add').trigger('click')
-    await pane.find('[data-kind="COLOR"]').trigger('click')
-    await pane.setProps({ selection: ['palette#new-token'] })
-    expect(scrollTo).not.toHaveBeenCalled()
-    await pane.setProps({ groups: grow(added('new-token')) })
-    await pane.vm.$nextTick()
+    add.element.focus()
+    await pane.vm.revealToken('palette#stale')
     expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1252 })
-    vi.restoreAllMocks()
+    expect(document.activeElement).toBe(value.element)
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true })
+
+    // Whoever moved on meanwhile keeps their place.
+    const search = pane.find<HTMLInputElement>('input[type="search"]').element
+    search.focus()
+    await pane.vm.revealToken('palette#stale')
+    expect(document.activeElement).toBe(search)
+    await pane.vm.revealToken('palette#gone')
+    expect(scrollTo).toHaveBeenCalledTimes(2)
+    rects.mockRestore()
+    focus.mockRestore()
   })
 
   it('clears a search or type filter that would hide the new token', async () => {

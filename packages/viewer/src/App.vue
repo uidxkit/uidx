@@ -397,7 +397,11 @@ function renderThumb(card: PageCard): Promise<string | null> {
 /** The canvas, for applying an edit optimistically before the file answers. */
 const canvasPane = ref<InstanceType<typeof CanvasPane> | null>(null)
 const tokensPane = ref<InstanceType<typeof TokensPane> | null>(null)
-const pendingCollections = new Map<string, { file: string; name: string }>()
+/** What the Tokens tab shows once its write is confirmed, by patch id. */
+const pendingReveals = new Map<
+  string,
+  { file: string; kind: 'collection' | 'token'; address: string }
+>()
 /**
  * What the shell is telling the author, shown as a banner.
  *
@@ -568,11 +572,15 @@ const socket = createUidxSocket({
         // A page that merely declares a token the open page binds to still has
         // to reach here — but only the open page is what the canvas renders.
         if (entry.value === null || message.file === entry.value) showPage(message.file)
-        const created = message.patchId ? pendingCollections.get(message.patchId) : undefined
+        const created = message.patchId ? pendingReveals.get(message.patchId) : undefined
         if (created && message.patchId) {
-          pendingCollections.delete(message.patchId)
-          if (view.value.kind === 'tokens' && view.value.file === created.file)
-            void tokensPane.value?.revealCollection(created.name)
+          pendingReveals.delete(message.patchId)
+          if (view.value.kind === 'tokens' && view.value.file === created.file) {
+            if (created.kind === 'token') {
+              selection.value = [created.address]
+              void tokensPane.value?.revealToken(created.address)
+            } else void tokensPane.value?.revealCollection(created.address)
+          }
         }
         break
       }
@@ -894,8 +902,15 @@ function onAddToken(collection: string, type: VariableType): void {
     at: node.children.length,
     modes: group.modes,
   })
-  commitAcrossPages(new Map([[built.file, built.patches]]))
-  selection.value = [`${collection}#${name}`]
+  const [patchId] = commitAcrossPages(new Map([[built.file, built.patches]]))
+  // Selected and shown when it is written. Another window may yet add a token
+  // of this name, and after a refusal that one is not ours to show.
+  if (patchId)
+    pendingReveals.set(patchId, {
+      file: built.file,
+      kind: 'token',
+      address: `${collection}#${name}`,
+    })
 }
 
 /** The token row the detail pane describes, when the selection is one of ours. */
@@ -1049,7 +1064,7 @@ function onAddCollection(): void {
   const name = freshName('collection', (candidate) => tokenIndex.value.collections.has(candidate))
   const built = addCollectionPatch({ file: now.file, name, at: declaring.tree.children.length })
   const patchId = dispatch(built.file, built.patches)
-  if (patchId) pendingCollections.set(patchId, { file: built.file, name })
+  if (patchId) pendingReveals.set(patchId, { file: built.file, kind: 'collection', address: name })
 }
 
 const channel = createPatchChannel({
@@ -1060,7 +1075,7 @@ const channel = createPatchChannel({
    * `doc` is still the authoritative version, so re-applying it is the rollback.
    */
   onRollback: (entry, outcome, retryable) => {
-    pendingCollections.delete(entry.patchId)
+    pendingReveals.delete(entry.patchId)
     // Nothing was written, so there is nothing to undo. An edit lost with the
     // connection may have been, and keeps its step.
     const recorded = unanswered.get(entry.patchId)
@@ -1284,7 +1299,7 @@ function changedNothing(patchId: string): void {
     undoRuns.drop(recorded.step, recorded.file, true)
   }
   pendingInverse.delete(patchId)
-  pendingCollections.delete(patchId)
+  pendingReveals.delete(patchId)
   if (inFlight.has(patchId)) dropPrediction(patchId)
 }
 
@@ -1365,13 +1380,13 @@ function onRefused(reason: string): void {
 function commitAcrossPages(
   byFile: ReadonlyMap<string, readonly UidxPatch[]>,
   last: string | null = entry.value,
-): void {
+): (string | null)[] {
   const batches = [...byFile]
     .filter(([, patches]) => patches.length > 0)
     .sort(([a], [b]) => Number(a === last) - Number(b === last))
-  if (!batches.length) return
+  if (!batches.length) return []
   const step = undoStack.authorStep(labelFor(batches.at(-1)![1]))
-  dispatchAll(batches, step)
+  return dispatchAll(batches, step)
 }
 
 function onPreview(address: string, prop: string, value: JsonValue): void {
