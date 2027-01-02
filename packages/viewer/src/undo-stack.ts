@@ -11,13 +11,23 @@ export interface StackEntry {
   hashes: string[]
 }
 
+/** One author action: a single Ctrl+Z, however many pages it writes. */
+export interface AuthorStep {
+  /** Records one page's part. The first part puts the step on the stack. */
+  add(file: string, forward: UidxPatch[], inverse: UidxPatch[]): void
+  /** The page refused its part, so there is nothing to undo in it. */
+  drop(file: string): void
+}
+
 export interface UndoStack {
-  pushAuthor(file: string, forward: UidxPatch[], inverse: UidxPatch[], label: string): void
+  authorStep(label: string): AuthorStep
   pushExternal(file: string, forward: UidxPatch[], inverse: UidxPatch[], sourceHash: string): void
   /** Merges the run of external entries whose hashes a turn wrote into one turn entry. */
   attributeTurn(turn: string, written: readonly string[]): void
   undo(): StackEntry | null
   redo(): StackEntry | null
+  /** The undo or redo just handed out wrote nothing: it is still there to ask for. */
+  putBack(entry: StackEntry): void
   readonly canUndo: boolean
   readonly canRedo: boolean
   readonly entries: readonly StackEntry[]
@@ -25,6 +35,30 @@ export interface UndoStack {
 }
 
 const MAX_ENTRIES = 200
+
+/**
+ * What undoing or redoing an entry sends, page by page, in order.
+ *
+ * The author's own actions are written so that a page interrupted halfway never
+ * points at something already gone: a deleted token goes after the pages that
+ * used it. Undo walks that order backwards, so the token is there again before
+ * they ask for it. Entries from other writers carry no such order, and for them
+ * the open page goes last, so the canvas settles on it.
+ */
+export function historyBatches(
+  entry: StackEntry,
+  direction: 'undo' | 'redo',
+  open: string | null,
+): [file: string, patches: UidxPatch[]][] {
+  const files = [...entry.files.keys()]
+  if (entry.origin !== 'author') files.sort((a, b) => Number(a === open) - Number(b === open))
+  else if (direction === 'undo') files.reverse()
+  return files.flatMap((file) => {
+    const { forward, inverse } = entry.files.get(file)!
+    const patches = direction === 'undo' ? inverse : forward
+    return patches.length ? [[file, patches] as [string, UidxPatch[]]] : []
+  })
+}
 
 /**
  * One linear history for every writer (spec §5). Undo hands back the entry;
@@ -51,8 +85,28 @@ export function createUndoStack(): UndoStack {
   }
 
   return {
-    pushAuthor(file, forward, inverse, label) {
-      push({ label, origin: 'author', files: new Map([[file, { forward, inverse }]]), hashes: [] })
+    authorStep(label) {
+      let entry: StackEntry | null = null
+      return {
+        add(file, forward, inverse) {
+          // A page's part can arrive after its confirmation. By then the step
+          // may have been undone without it, and the part is its own step.
+          if (!entry || !past.includes(entry)) {
+            entry = { label, origin: 'author', files: new Map(), hashes: [] }
+            push(entry)
+          }
+          entry.files.set(file, { forward, inverse })
+          bump()
+        },
+        drop(file) {
+          if (!entry?.files.delete(file) || entry.files.size) return
+          for (const list of [past, future]) {
+            const at = list.indexOf(entry)
+            if (at !== -1) list.splice(at, 1)
+          }
+          bump()
+        },
+      }
     },
     pushExternal(file, forward, inverse, sourceHash) {
       const label = forward.length
@@ -109,6 +163,12 @@ export function createUndoStack(): UndoStack {
         bump()
       }
       return entry
+    },
+    putBack(entry) {
+      const [from, to] = past.at(-1) === entry ? [past, future] : [future, past]
+      if (from.at(-1) !== entry) return
+      to.push(from.pop()!)
+      bump()
     },
     get canUndo() {
       void version.value

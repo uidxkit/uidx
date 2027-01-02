@@ -62,7 +62,7 @@ import {
 import { newSlotFor, slotTargetFor } from './slot-edits'
 import { isDeleteKey, isTextTarget, isTypingTarget, toolFor } from './tool-keys'
 import { createInFlight } from './in-flight'
-import { createUndoStack, type StackEntry } from './undo-stack'
+import { createUndoStack, historyBatches, type AuthorStep, type StackEntry } from './undo-stack'
 import { createPatchChannel, type PatchNotice } from './patch-channel'
 import { rebasePatches } from './patch-rebase'
 import { HOME, pageInUrl, upgradedView, urlWithView, viewToOpen, type View } from './page-url'
@@ -427,6 +427,7 @@ const socket = createUidxSocket({
   },
   onMessage: (message) => {
     channel.accept(message)
+    if (message.type === 'patch:applied') unanswered.delete(message.patchId)
     switch (message.type) {
       /**
        * The document's shape — sent on connect, and again whenever its
@@ -487,6 +488,7 @@ const socket = createUidxSocket({
         const own =
           message.patchId !== undefined &&
           (inFlight.has(message.patchId) ||
+            unanswered.has(message.patchId) ||
             historyPatchIds.has(message.patchId) ||
             pendingInverse.has(message.patchId))
         // Our own edit landing on the document we already predicted, and the
@@ -518,13 +520,12 @@ const socket = createUidxSocket({
           const pending = pendingInverse.get(message.patchId)
           if (pending) {
             pendingInverse.delete(message.patchId)
-            undoStack.pushAuthor(
+            pending.step.add(
               pending.file,
               pending.forward,
               // What the page was just before this landed. `pending.before` is
               // older when other edits were queued ahead of it.
               diffToPatches(incoming, previous ?? pending.before),
-              labelFor(pending.forward),
             )
           }
         }
@@ -947,13 +948,8 @@ function onTokenDelete(): void {
   if (!row || !plan) return
   // The declaring file goes last (spec §11): an interruption then leaves
   // extra literals in other files, never a reference to a variable already
-  // gone. `commitAcrossPages` orders for the open page, which is a different
-  // concern, so the ordering is spelled out here.
-  for (const [file, patches] of plan.byFile) {
-    if (file === plan.declaringFile) continue
-    commitAcrossPages(new Map([[file, patches]]))
-  }
-  commitAcrossPages(new Map([[plan.declaringFile, plan.byFile.get(plan.declaringFile) ?? []]]))
+  // gone.
+  commitAcrossPages(plan.byFile, plan.declaringFile)
   selection.value = []
 }
 
@@ -985,10 +981,7 @@ function confirmCollectionRemoval(): void {
   if (!plan) return
   // Preserve outside references before removing their declarations, matching
   // individual token removal. The preview re-evaluates if the document changes.
-  for (const [file, patches] of plan.byFile) {
-    if (file !== plan.declaringFile) commitAcrossPages(new Map([[file, patches]]))
-  }
-  commitAcrossPages(new Map([[plan.declaringFile, plan.byFile.get(plan.declaringFile) ?? []]]))
+  commitAcrossPages(plan.byFile, plan.declaringFile)
   selection.value = selection.value.filter((address) => !plan.tokens.includes(address))
   removingCollection.value = null
   // The removed header cannot receive focus when its dialog closes.
@@ -1043,7 +1036,7 @@ function onAddCollection(): void {
   if (!declaring || declaring.tree.element !== 'Tokens') return
   const name = freshName('collection', (candidate) => tokenIndex.value.collections.has(candidate))
   const built = addCollectionPatch({ file: now.file, name, at: declaring.tree.children.length })
-  const patchId = dispatch(built.file, built.patches, true)
+  const patchId = dispatch(built.file, built.patches)
   if (patchId) pendingCollections.set(patchId, { file: built.file, name })
 }
 
@@ -1054,8 +1047,21 @@ const channel = createPatchChannel({
    * last confirmed. The canvas has been showing an edit that did not land, and
    * `doc` is still the authoritative version, so re-applying it is the rollback.
    */
-  onRollback: (entry) => {
+  onRollback: (entry, outcome) => {
     pendingCollections.delete(entry.patchId)
+    // Nothing was written, so there is nothing to undo. An edit lost with the
+    // connection may have been, and keeps its step.
+    const recorded = unanswered.get(entry.patchId)
+    if (outcome !== 'dropped') recorded?.step.drop(recorded.file)
+    unanswered.delete(entry.patchId)
+    pendingInverse.delete(entry.patchId)
+    const replayed = historyPatchIds.get(entry.patchId)
+    historyPatchIds.delete(entry.patchId)
+    // None of its pages were written, so the same key should ask for it again.
+    if (replayed && entry.grouped && outcome === 'stale') {
+      for (const [id, item] of historyPatchIds) if (item === replayed) historyPatchIds.delete(id)
+      undoStack.putBack(replayed)
+    }
     // The predicted attributes leave with the batch; the re-render below is
     // for what `shown` does not hold — a canvas gesture's own result.
     inFlight.settle(entry.patchId)
@@ -1117,7 +1123,7 @@ function commitPatches(patches: UidxPatch[]): void {
     pendingRename.value = { file: page, from: patch.address, to: patch.value }
     return
   }
-  dispatch(page, patches, true)
+  dispatch(page, patches)
 }
 
 /**
@@ -1127,12 +1133,18 @@ function commitPatches(patches: UidxPatch[]): void {
  */
 const undoStack = createUndoStack()
 /** Patch ids dispatched *by* undo or redo: their confirmations must not push entries. */
-const historyPatchIds = new Set<string>()
+const historyPatchIds = new Map<string, StackEntry>()
 /** Author batches whose inverse waits for the confirmed document (structural ops). */
 const pendingInverse = new Map<
   string,
-  { file: string; forward: UidxPatch[]; before: UidxDocument }
+  { file: string; forward: UidxPatch[]; before: UidxDocument; step: AuthorStep }
 >()
+/**
+ * The undo step each unanswered batch belongs to. A refused batch leaves its
+ * step, and a page other than the open one is known by this to be our own write
+ * when it lands, not somebody else's to record again.
+ */
+const unanswered = new Map<string, { file: string; step: AuthorStep }>()
 
 function labelFor(patches: readonly UidxPatch[]): string {
   const first = patches[0]
@@ -1164,8 +1176,8 @@ function withText(
 }
 
 /**
- * Sends one page's patches and records them — unless they are history
- * replaying itself, which records nothing.
+ * Sends one page's patches and records them in `step`, unless that is an
+ * entry of the history replaying itself.
  *
  * The document the patches were written against rides along, so a stale
  * answer can ask whether their targets survived the change (E4). The inverse
@@ -1173,14 +1185,18 @@ function withText(
  * — so two quick edits to one property each record the value that was on
  * screen, not the confirmed value both started from.
  */
-function dispatch(file: string, patches: readonly UidxPatch[], record: boolean): string | null {
-  return dispatchAll([[file, patches]], record)[0] ?? null
+function dispatch(
+  file: string,
+  patches: readonly UidxPatch[],
+  step: AuthorStep = undoStack.authorStep(labelFor(patches)),
+): string | null {
+  return dispatchAll([[file, patches]], step)[0] ?? null
 }
 
 /** `dispatch` for an edit over several pages, which the server takes as one. */
 function dispatchAll(
   batches: readonly (readonly [file: string, patches: readonly UidxPatch[]])[],
-  record: boolean,
+  step: AuthorStep | StackEntry,
 ): (string | null)[] {
   const edits = batches.flatMap(([file, patches]) => {
     const at = revisions.value.get(file)
@@ -1188,7 +1204,7 @@ function dispatchAll(
     if (at === undefined || !base) return []
     const baseline = file === entry.value ? (shown.value ?? base) : base
     let inverse: UidxPatch[] | null = null
-    if (record) {
+    if ('add' in step) {
       try {
         inverse = inversePatches(withText(file, baseline, patches), patches)
       } catch {
@@ -1202,21 +1218,19 @@ function dispatchAll(
     const patchId = ids[i]
     if (!patchId) return
     if (file === entry.value) inFlight.push(patchId, patches)
-    if (!record) historyPatchIds.add(patchId)
-    else if (inverse) undoStack.pushAuthor(file, [...patches], inverse, labelFor(patches))
-    else pendingInverse.set(patchId, { file, forward: [...patches], before: baseDoc })
+    if (!('add' in step)) {
+      historyPatchIds.set(patchId, step)
+      return
+    }
+    unanswered.set(patchId, { file, step })
+    if (inverse) step.add(file, [...patches], inverse)
+    else pendingInverse.set(patchId, { file, forward: [...patches], before: baseDoc, step })
   })
   return ids
 }
 
 function applyHistory(item: StackEntry, direction: 'undo' | 'redo'): void {
-  const open = entry.value
-  const files = [...item.files.keys()].sort((a, b) => Number(a === open) - Number(b === open))
-  const batches = files.map((file) => {
-    const { inverse, forward } = item.files.get(file)!
-    return [file, direction === 'undo' ? inverse : forward] as const
-  })
-  dispatchAll(batches, false)
+  dispatchAll(historyBatches(item, direction, entry.value), item)
 }
 
 function undo(): void {
@@ -1237,19 +1251,6 @@ function confirmComponentRename(): void {
 }
 
 /**
- * One edit that lands in several files (story F9).
- *
- * One message with a part per page: each part carries the revision its page was
- * at, and is answered on its own, because two pages do not share a revision. The
- * server writes all of them or, when a name was taken or a page moved on in the
- * meantime, none. Only a write that fails halfway leaves the document
- * disagreeing with itself, which `uidx check` reports precisely (UIDX405-407)
- * rather than leaving anyone to guess.
- *
- * The open page goes last, so its `file:changed` is the one the canvas settles
- * on after the others have landed.
- */
-/**
  * An edit the panel refused before sending anything (F9).
  *
  * Shown through the same banner a server rejection uses, and typed as one:
@@ -1261,13 +1262,30 @@ function onRefused(reason: string): void {
   patchNotice.value = { kind: 'rejected', message: reason }
 }
 
-function commitAcrossPages(byFile: ReadonlyMap<string, readonly UidxPatch[]>): void {
-  const open = entry.value
-  const files = [...byFile.keys()].sort((a, b) => Number(a === open) - Number(b === open))
-  dispatchAll(
-    files.map((file) => [file, byFile.get(file) ?? []] as const),
-    true,
-  )
+/**
+ * One edit that lands in several files (story F9).
+ *
+ * One message with a part per page: each part carries the revision its page was
+ * at, and is answered on its own, because two pages do not share a revision. The
+ * server writes all of them or, when a name was taken or a page moved on in the
+ * meantime, none. Only a write that fails halfway leaves the document
+ * disagreeing with itself, which `uidx check` reports precisely (UIDX405-407)
+ * rather than leaving anyone to guess.
+ *
+ * It is one step in the history all the same: one Ctrl+Z takes the whole action
+ * back. `last` is written after the other pages. By default that is the open
+ * page, so its `file:changed` is the one the canvas settles on.
+ */
+function commitAcrossPages(
+  byFile: ReadonlyMap<string, readonly UidxPatch[]>,
+  last: string | null = entry.value,
+): void {
+  const batches = [...byFile]
+    .filter(([, patches]) => patches.length > 0)
+    .sort(([a], [b]) => Number(a === last) - Number(b === last))
+  if (!batches.length) return
+  const step = undoStack.authorStep(labelFor(batches.at(-1)![1]))
+  dispatchAll(batches, step)
 }
 
 function onPreview(address: string, prop: string, value: JsonValue): void {

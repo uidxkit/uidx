@@ -328,4 +328,14 @@ describe('an edit over several pages', () => {
     expect(rollbacks.map((r) => r.outcome)).toEqual(['dropped', 'dropped'])
     expect(channel.pending).toBe(0)
   })
+
+  it('is not sent again page by page when one of its pages moved on', () => {
+    const { channel, sent, rollbacks, notices } = harness(true, (entry) => [...entry.patches])
+    channel.dispatchAll([edit('a.uidx'), edit('b.uidx')])
+    channel.accept({ ...stale('p1', 2), file: 'a.uidx' } as ServerMessage)
+    channel.accept({ ...stale('p2', 1), file: 'b.uidx' } as ServerMessage)
+    expect(sent).toHaveLength(1)
+    expect(rollbacks.map((r) => r.outcome)).toEqual(['stale', 'stale'])
+    expect(notices.at(-1)!.message).toContain('nothing was written')
+  })
 })

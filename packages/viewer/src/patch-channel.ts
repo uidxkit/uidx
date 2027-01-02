@@ -35,6 +35,8 @@ export interface InFlight {
   baseDoc?: UidxDocument
   /** How many times this patch has been re-sent after a stale answer. */
   rebases: number
+  /** Sent with other pages, which land together or not at all. */
+  grouped: boolean
 }
 
 /** One page's part of an edit, as the caller hands it over. */
@@ -162,10 +164,11 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
   }
 
   const dispatchAll = (edits: readonly PageEdit[]): (string | null)[] => {
+    const grouped = edits.filter((edit) => edit.patches.length).length > 1
     const entries = edits.map((edit): InFlight | null =>
       // Unique within this client, which is all it has to be: the server echoes
       // it back untouched and never compares ids across connections.
-      edit.patches.length ? { ...edit, patchId: `p${++counter}`, rebases: 0 } : null,
+      edit.patches.length ? { ...edit, patchId: `p${++counter}`, rebases: 0, grouped } : null,
     )
     const group = entries.filter((entry) => entry !== null)
     for (const entry of group) {
@@ -203,6 +206,15 @@ export function createPatchChannel(options: PatchChannelOptions): PatchChannel {
           // re-applies against the revision the server actually has, and the
           // author never hears about the race.
           const entry = inFlight.get(message.patchId)
+          if (entry?.grouped) {
+            settle(
+              message.patchId,
+              'stale',
+              'A page changed at the same moment, so nothing was written. Try again.',
+            )
+            next(message.file, message.patchId, message.revision)
+            return
+          }
           if (entry && options.rebase && entry.rebases < MAX_REBASES) {
             const rebased = options.rebase(entry, message.revision)
             if (rebased) {

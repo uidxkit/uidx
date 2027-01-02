@@ -52,8 +52,13 @@ export class PatchDesk {
       if (!Array.isArray(ready)) {
         // On its own, a page's answer stands: a stale one is sent again.
         if (parts.length === 1) return reply(ready)
-        const reason = ready.type === 'patch:rejected' ? ready.reason : movedOn(ready)
-        for (const part of parts) reply(this.refusal(part, reason))
+        for (const part of parts) {
+          reply(
+            ready.type === 'patch:stale'
+              ? { ...ready, ...this.addressed(part) }
+              : this.refusal(part, ready.type === 'patch:rejected' ? ready.reason : ''),
+          )
+        }
         return
       }
       for (const commit of ready) reply(await commit())
@@ -105,17 +110,16 @@ export class PatchDesk {
   }
 
   private refusal(part: PagePatch, reason: string): ServerMessage {
+    return { type: 'patch:rejected', ...this.addressed(part), reason }
+  }
+
+  private addressed(part: PagePatch): { file: string; patchId: string; revision: number } {
     return {
-      type: 'patch:rejected',
       file: part.file,
       patchId: part.patchId,
       revision: this.options.session(part.file)?.revision ?? 0,
-      reason,
     }
   }
 }
 
 const noPage = (file: string): string => `no page "${file}" in this document`
-
-const movedOn = (message: ServerMessage): string =>
-  `${'file' in message ? message.file : 'A page'} changed at the same moment, so nothing was written. Try again.`

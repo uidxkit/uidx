@@ -13,6 +13,8 @@ describe migrations when an existing document or integration is affected.
 - A text with a single `{` or `}`, such as the label of a button, can be saved
   and read back. Before, it was refused, or the page could not be opened any
   more. Texts that end in a backslash or spell out `&amp;` also stay as typed.
+- One Ctrl+Z undoes a whole token rename, token delete, collection delete or
+  component rename. Before, every page it changed took its own Ctrl+Z.
 
 ## 0.1.20 — 2027-01-01
 

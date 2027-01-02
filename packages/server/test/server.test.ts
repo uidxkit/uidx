@@ -410,7 +410,7 @@ describe('renames over several pages (pages:patch)', () => {
 
     const [won, lost] = answers(a.messages)[0] === 'patch:applied' ? [a, b] : [b, a]
     expect(answers(won.messages)).toEqual(['patch:applied', 'patch:applied'])
-    expect(answers(lost.messages)).toEqual(['patch:rejected', 'patch:rejected'])
+    expect(answers(lost.messages)).toEqual(['patch:stale', 'patch:stale'])
     const all = (await read('button.uidx')) + (await read('payment.uidx'))
     const uses = await read('uses.uidx')
     const names = won === a ? ['Knob', 'Payment'] : ['Button', 'Receipt']
