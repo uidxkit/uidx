@@ -442,3 +442,25 @@ describe('a name that can not be taken', () => {
     }
   })
 })
+
+describe('the page a component is renamed on', () => {
+  const card = '<Page><Component name="Card"><Frame name="r" /></Component></Page>'
+  const all = new Map([
+    ['a.uidx', doc('a', card)],
+    ['frame.uidx', doc('frame', '<Page><Frame name="Card" /></Page>')],
+    ['use.uidx', doc('use', '<Page><Instance name="i" component="Card" /></Page>')],
+  ])
+
+  it.each(['frame.uidx', 'nowhere.uidx'])('has to declare it: %s does not', (file) => {
+    const index = buildDependentsIndex(all)
+    expect(() => renameComponent(all, index, 'Card', 'Knob', file)).toThrow(`in ${file}`)
+    expect(renameComponent(all, index, 'Card', 'Knob', 'a.uidx').dependents).toHaveLength(1)
+  })
+
+  it('is the only one that changes when another declares the name as well', () => {
+    const twice = new Map([...all, ['b.uidx', doc('b', card)]])
+    const plan = renameComponent(twice, buildDependentsIndex(twice), 'Card', 'Knob', 'b.uidx')
+    expect([...plan.byFile.keys()]).toEqual(['b.uidx'])
+    expect(plan.dependents).toEqual([])
+  })
+})

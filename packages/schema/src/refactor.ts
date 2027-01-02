@@ -256,14 +256,20 @@ export function renameComponent(
   name: string,
   newName: string,
   /** The page it was picked on, for a project that declares the name twice. */
-  declaringFile: string | null = fileDeclaringComponent(pages, name),
+  pickedOn?: string,
 ): RefactorPlan {
-  if (declaringFile === null) {
-    throw new Error(`no <Component> named ${JSON.stringify(name)} in this document`)
+  const declaring = filesDeclaringComponent(pages, name)
+  const declaringFile = pickedOn ?? declaring[0]
+  if (declaringFile === undefined || !declaring.includes(declaringFile)) {
+    throw new Error(
+      `no <Component> named ${JSON.stringify(name)} in ${pickedOn ?? 'this document'}`,
+    )
   }
   const problem = componentNameProblem(pages, name, newName)
   if (problem) throw new Error(problem)
-  const dependents = deps.ofComponent.get(name) ?? []
+  // With the name declared twice nobody can say which one an instance means.
+  // They keep the name, which the other declaration still answers to.
+  const dependents = declaring.length > 1 ? [] : (deps.ofComponent.get(name) ?? [])
 
   const byFile = new Map<string, UidxPatch[]>()
   const batchFor = (file: string): UidxPatch[] => {
@@ -316,24 +322,10 @@ function rewriteStrings(value: JsonValue, from: string, to: string): JsonValue {
   return value
 }
 
-function fileDeclaringComponent(
-  pages: ReadonlyMap<string, UidxDocument>,
-  name: string,
-): string | null {
-  for (const [file, doc] of pages) {
-    let found = false
-    const walk = (node: (typeof doc)['tree']): void => {
-      if (found) return
-      if (node.element === 'Component' && node.name === name) {
-        found = true
-        return
-      }
-      for (const child of node.children) walk(child)
-    }
-    walk(doc.tree)
-    if (found) return file
-  }
-  return null
+function filesDeclaringComponent(pages: ReadonlyMap<string, UidxDocument>, name: string): string[] {
+  const declares = (node: UidxNode): boolean =>
+    (node.element === 'Component' && node.name === name) || node.children.some(declares)
+  return [...pages].filter(([, doc]) => declares(doc.tree)).map(([file]) => file)
 }
 
 /** The patch that repoints one dependent at `replacement` (an alias or a literal). */

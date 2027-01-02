@@ -145,16 +145,14 @@ describe('a frame that shares its name with a component elsewhere', () => {
     expect([...plan!.byFile.keys()].sort()).toEqual(['lib.uidx', 'use.uidx'])
   })
 
-  it('renames the component that was picked when two share a name', () => {
-    const twice = new Map([
-      [
-        'first.uidx',
-        doc('first', '<Page><Component name="Card"><Frame name="r" /></Component></Page>'),
-      ],
-      ...pages,
-    ])
-    const plan = componentRenamePlan(twice, buildDependentsIndex(twice), 'lib.uidx', rename('Knob'))
-    expect(plan!.byFile.has('lib.uidx')).toBe(true)
-    expect(plan!.byFile.has('first.uidx')).toBe(false)
+  it('renames only the component that was picked when two share a name', () => {
+    const body = '<Page><Component name="Card"><Frame name="r" /></Component></Page>'
+    const twice = new Map([['first.uidx', doc('first', body)], ...pages])
+    const index = buildDependentsIndex(twice)
+    // The instances keep the name, and the other component with it.
+    const { plan } = previewRename(twice, index, 'lib.uidx', 'Card', 'Knob')
+    expect([...plan!.byFile]).toEqual([['lib.uidx', rename('Knob')]])
+    // No radius to show, so the patch goes straight to its page.
+    expect(componentRenamePlan(twice, index, 'lib.uidx', rename('Knob'))).toBeNull()
   })
 })

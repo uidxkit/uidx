@@ -28,8 +28,9 @@ export function componentRenamePlan(
   const patch = patches[0]!
   if (patch.op !== 'set' || patch.prop !== 'name' || typeof patch.value !== 'string') return null
   if (!isComponent(pages, file, patch.address)) return null
-  if ((deps.ofComponent.get(patch.address) ?? []).length === 0) return null
-  return renameComponent(pages, deps, patch.address, patch.value, file)
+  if (componentNameProblem(pages, patch.address, patch.value)) return null
+  const plan = renameComponent(pages, deps, patch.address, patch.value, file)
+  return plan.dependents.length ? plan : null
 }
 
 /**
